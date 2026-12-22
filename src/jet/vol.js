@@ -15,10 +15,10 @@ void main(){ o=vec4(0.); vec2 q=u*2.-1.; vec3 f=uF.xyz, r=f+uA.xyz*q.x+uB.xyz*q.
   for(int i=0;i<STEPS;i++){ if(t>t1||T<.03) break; vec3 p=uC+d*t, g=(p-uO)/uS; vec4 s=textureLod(tG,g,0.); float st=dt; if(s.r+s.g>.006){
       vec3 w=vec3(p.x-uT*1.1,p.y-uT*1.7,p.z+uT*.7); vec4 n=textureLod(tN,w*.105,0.), m=textureLod(tN,w*.33+n.gba*.16,0.); s=textureLod(tG,g+(m.gba-.5)*2.2/uS,0.);
       // smoke: billows with solid cores and ragged rims; whatever hangs between the lens and the wreck is thinned
-      float bil=n.r*.45+m.r*.38+.17*textureLod(tN,w*.95+m.gba*.2,0.).r, D=s.r*4., den=D/(1.+D*.5)*smoothstep(.62-min(D,1.)*.42,.95-min(D,1.)*.35,bil+.12)*3.4; den*=smoothstep(2.,12.,t)*mix(.10,1.,smoothstep(.5,.95,t/uD));
+      float bil=n.r*.45+m.r*.38+.17*textureLod(tN,w*.95+m.gba*.2,0.).r, D=s.r*4., al=clamp(s.b/max(D,.02),0.,1.), den=pow(D,.8)/(1.+D*.6)*smoothstep(.46,.78,bil+min(D,1.)*.13)*mix(mix(6.,2.4,smoothstep(.06,.24,al)),.55,smoothstep(.36,.7,al)); den*=smoothstep(2.,12.,t)*mix(.10,1.,smoothstep(.5,.95,t/uD));
       // flame: tongues stretched upward and torn by two scales of fast rising noise
       float heat=0.; if(s.g>.01){ vec3 z=vec3(p.x,p.y-uT*5.,p.z); vec4 h1=textureLod(tN,z*vec3(.23,.13,.23)+m.gba*.10,0.), h2=textureLod(tN,z*vec3(.71,.36,.71)+h1.gba*.20,0.), h3=textureLod(tN,z*vec3(2.1,1.15,2.1)+h2.gba*.25,0.); float e=h1.r*.40+h2.r*.36+h3.r*.24, hh=s.g*4.; hh=hh/(.35+hh); heat=clamp(hh*.92+(e-.66)*3.1-.06,0.,1.); heat*=smoothstep(.5,3.,t); }
-      float ext=den*.62+heat*.45; if(ext>.001){ float al=clamp(s.b/max(D,.02),0.,1.); vec3 alb=al<.33?mix(SMOG,DUST,smoothstep(.06,.31,al)):mix(DUST,VAP,smoothstep(.33,.85,al));
+      float ext=den*.62+heat*.45; if(ext>.001){ vec3 alb=al<.33?mix(SMOG,DUST,smoothstep(.06,.31,al)):mix(DUST,VAP,smoothstep(.33,.85,al));
         vec3 li=uSunC*s.a*ph+uSky*(.55+.45*g.y); li+=vec3(1.,.33,.08)*min(s.g*4.,1.)*1.5; vec3 em=mix(vec3(.35,.022,.001),vec3(.95,.17,.012),smoothstep(.03,.40,heat)); em=mix(em,vec3(1.45,.56,.10),smoothstep(.40,.95,heat))*1.15;
         float k=exp(-ext*dt); vec3 src=(alb*li*den*.62+em*heat*.45)/ext; c+=T*src*(1.-k); T*=k; } }
     t+=st; }

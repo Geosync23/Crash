@@ -1,6 +1,6 @@
 // Recorder for the jet: node positions, the state of every tear, cargo and small debris are stored as they happened and
 // played back; smoke, sparks and scorch marks are re-emitted from a log.
-const lerp = (a, b, t) => a + (b - a) * t, LIMIT = matchMedia('(pointer:coarse)').matches ? 130e6 : 230e6, PAST = 5;
+const lerp = (a, b, t) => a + (b - a) * t, LIMIT = matchMedia('(pointer:coarse)').matches ? 130e6 : 230e6, PAST = 9;
 class Log { constructor(w) { this.w = w; this.n = 0; this.d = new Float32Array(w * 512); } push(...a) { const o = this.n * this.w; if (o + this.w > this.d.length) { const e = new Float32Array(this.d.length * 2); e.set(this.d); this.d = e; } this.d.set(a, o); this.n++; } t(i) { return this.d[i * this.w]; } row(i) { return this.d.subarray(i * this.w, (i + 1) * this.w); } after(t) { let a = 0, b = this.n; while (a < b) { const m = (a + b) >> 1; this.t(m) < t ? a = m + 1 : b = m; } return a; } }
 export class Tape {
   constructor(c) { this.c = c; const live = () => !this.on; c.sparks.tap = (...a) => live() && this.sp.push(c.S().time, ...a); c.smoke.tap = o => live() && this.sm.push([c.S().time, { ...o }]); this.reset(); }
@@ -23,7 +23,7 @@ export class Tape {
   exit() { const S = this.c.S(), { cargo, bits, sparks, smoke } = this.c, L = this.live; this.discrete(1e9); S.nn = L.n; S.p.set(L.p); S.v.set(L.v); S.dmg.set(L.dmg); S.soot.set(L.soot); S.t.set(L.t); S.torn.set(L.torn); S.topo = true; S.time = L.time; cargo.items.forEach((c, i) => { [c.p, c.q, c.on] = L.cargo[i]; }); bits.p.set(L.bp); bits.q.set(L.bq); bits.on.set(L.on); bits.cnt = L.cnt; bits.live = L.bl; bits.sync(0, true); smoke.P = L.sm; sparks.p.set(L.sp[0]); sparks.v.set(L.sp[1]); sparks.l.set(L.sp[2]); sparks.step(0); this.live = null; this.on = false; }
   seek(t) {
     const S = this.c.S(), { sparks, smoke, bits } = this.c; t = Math.min(Math.max(t, this.zero), this.end); const back = t < this.t, far = back || t - this.t > .4, dt = far ? 0 : t - this.t; if (back) { this.iE = this.iF = 0; this.c.rewind(); bits.on.fill(0); this.at.fill(-1); } this.discrete(t);
-    if (far) { sparks.clear(); smoke.clear(); this.iS = this.sp.after(t - 1.5); this.iM = 0; while (this.iM < this.sm.length && this.sm[this.iM][0] < t - PAST) this.iM++; for (let s = Math.max(this.zero, t - PAST); s < t - 1e-6;) { const e = Math.min(1 / 24, t - s); s += e; this.births(s); if (s > t - 1.6) sparks.step(e); smoke.advance(e); } } else { this.births(t); if (dt) { sparks.step(dt); smoke.advance(dt); } }
+    if (far) { sparks.clear(); smoke.clear(); this.iS = this.sp.after(t - 1.5); this.iM = 0; while (this.iM < this.sm.length && this.sm[this.iM][0] < t - PAST) this.iM++; for (let s = Math.max(this.zero, t - PAST); s < t - 1e-6;) { const e = Math.min(1 / 24, t - s); s += e; this.births(s); if (s > t - 1.6) sparks.step(e); smoke.now = s - e; smoke.advance(e); } } else { this.births(t); if (dt) { sparks.step(dt); smoke.now = t - dt; smoke.advance(dt); } }
     this.t = S.time = t; this.pose(t); this.pieces(t); this.done = t >= this.end; return dt;
   }
   discrete(t) { for (; this.iE < this.ev.length && this.ev[this.iE][0] <= t; this.iE++) this.ev[this.iE][1](); }
