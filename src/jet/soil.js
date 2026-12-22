@@ -1,6 +1,7 @@
 // Diggable ground: a 640 x 160 m strip of 25 cm cells laid along the crash. Each cell holds how far the surface has moved
 // and how churned it is. Wreckage that overloads the soil pushes it down; the spoil is shoved ahead and aside, then slumps.
 export const NX = 2560, NZ = 640, CELL = .25, TC = 40, TX = NX / TC, TZ = NZ / TC, PERIOD = 4096;
+export const GRIP = { wall: .5 }; // steepest wall wreckage feels: loose soil gives way instead of stopping it dead
 const wrap = d => d - PERIOD * Math.round(d / PERIOD), HX = NX * CELL / 2, HZ = NZ * CELL / 2;
 export class Soil {
   constructor(base) { this.base = base; this.D = new Float32Array(NX * NZ * 2); this.touched = new Uint8Array(TX * TZ); this.active = new Uint8Array(TX * TZ); this.dirtyT = new Uint8Array(TX * TZ); this.flag = new Uint8Array(NX * NZ); this.list = []; this.log = []; this.live = false; this.x = this.z = this.s = 0; this.c = 1; this.gx = this.gz = 0; this.last = 0; this.n = 0; this.maskDirty = true; this.moved = 0; }
@@ -11,7 +12,7 @@ export class Soil {
   // surface offset at a point; slope left in gx, gz (world axes)
   at(x, z) {
     this.gx = this.gz = 0; if (!this.live) return 0; const a = wrap(x - this.x), b = wrap(z - this.z), u = (a * this.c + b * this.s + HX) * 4 - .5, v = (b * this.c - a * this.s + HZ) * 4 - .5; if (!(u >= 0 && v >= 0 && u < NX - 1 && v < NZ - 1)) return 0;
-    const i = u | 0, j = v | 0; if (!this.touched[(j / TC | 0) * TX + (i / TC | 0)]) return 0; const D = this.D, o = (j * NX + i) * 2, p = u - i, q = v - j, A = D[o], B = D[o + 2], C = D[o + NX * 2], E = D[o + NX * 2 + 2]; let du = ((B - A) * (1 - q) + (E - C) * q) * 4, dv = ((C - A) * (1 - p) + (E - B) * p) * 4; const m = Math.hypot(du, dv); if (m > .9) { du *= .9 / m; dv *= .9 / m; }
+    const i = u | 0, j = v | 0; if (!this.touched[(j / TC | 0) * TX + (i / TC | 0)]) return 0; const D = this.D, o = (j * NX + i) * 2, p = u - i, q = v - j, A = D[o], B = D[o + 2], C = D[o + NX * 2], E = D[o + NX * 2 + 2]; let du = ((B - A) * (1 - q) + (E - C) * q) * 4, dv = ((C - A) * (1 - p) + (E - B) * p) * 4; const m = Math.hypot(du, dv); if (m > GRIP.wall) { du *= GRIP.wall / m; dv *= GRIP.wall / m; }
     this.gx = du * this.c - dv * this.s; this.gz = du * this.s + dv * this.c; return (A * (1 - p) + B * p) * (1 - q) + (C * (1 - p) + E * p) * q;
   }
   put(i, j, h, d) { // every write goes through here: keeps a clear margin so touched blocks always meet untouched ground level

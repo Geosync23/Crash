@@ -26,3 +26,8 @@ Each version is a commit, so you can go back to any of them:
 - `3d8c86e`: first jet
 - `cf13102`: digging soil, tougher hull, steadier wings
 - `8469e85`: thinner smoke, volumetric mode
+- `v4` eight failures, 3D fire, steady Director camera, free camera without tracking
+- `v5` fires that run on fuel, wind-blown smoke
+- `v6` "Dead center" failure
+
+(The last three are named in their commit messages.)

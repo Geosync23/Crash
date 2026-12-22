@@ -2,10 +2,10 @@
 // beam. When an edge fails, the node at the crack tip is split in two along the line of the tear, the sheets on either
 // side go their own way, and the load moves on to the next node. Joints fail one rivet at a time.
 export const H = 1 / 1200, G9 = 9.81;
-let seed = 7; export const srand = s => { seed = s >>> 0 || 1; }; export const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
-export const WEAR = { k: 5.2e-4 }, TUF = { e: 1.45 };
+let seed = 7; export const srand = s => { seed = Math.imul(s >>> 0 || 1, 2654435761) >>> 0 || 1; for (let i = 0; i < 12; i++) rnd(); }; export const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
+export const WEAR = { k: 4.2e-4 }, TUF = { e: 1.45 };
 export const SOIL = { q: 1.6e5, rho: 500 };
-export const DRAG = { mu: .55, plough: 9, bite: .16, deep: .45 };
+export const DRAG = { mu: .62, plough: 9, bite: .1, deep: .3 };
 export const EDGE = 0, BEND = 1, FRAME = 2;
 
 export class Shell {
