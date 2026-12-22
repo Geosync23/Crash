@@ -1,0 +1,9 @@
+// Makes the copied site self-contained: bundles the three.js files it imports and the font, and points the page at them.
+import fs from 'fs'; import path from 'path';
+const www = process.argv[2], T = 'node_modules/three/', done = new Set(), re = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+const take = f => { if (done.has(f)) return; done.add(f); const s = fs.readFileSync(T + f, 'utf8'), to = path.join(www, 'lib/three', f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, s); for (const m of s.matchAll(re)) follow(m[1] || m[2] || m[3], f); };
+const follow = (id, from) => { if (id === 'three') take('build/three.module.js'); else if (id.startsWith('three/addons/')) take('examples/jsm/' + id.slice(13)); else if (from && id.startsWith('.')) take(path.posix.join(path.posix.dirname(from), id)); };
+const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== 'lib') walk(p); } else if (p.endsWith('.js')) for (const m of fs.readFileSync(p, 'utf8').matchAll(re)) follow(m[1] || m[2] || m[3]); } }; walk(www);
+const F = 'node_modules/@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2'; let h = fs.readFileSync(www + '/index.html', 'utf8'); fs.copyFileSync(F, www + '/lib/archivo.woff2');
+h = h.replace(/<link rel="preconnect"[^>]*>\n?/g, '').replace(/<link rel="stylesheet" href="https:\/\/fonts[^>]*>/, '<style>@font-face{font-family:Archivo;src:url(lib/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}</style>').replaceAll('https://cdn.jsdelivr.net/npm/three@0.180.0/', './lib/three/');
+if (/https?:\/\//.test(h.replace(/<meta[^>]*>/g, ''))) throw new Error('the page still points at the network'); fs.writeFileSync(www + '/index.html', h); console.log(done.size, 'library files bundled');

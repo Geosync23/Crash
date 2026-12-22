@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><style name="App" parent="android:Theme.Material.NoActionBar.Fullscreen"><item name="android:windowBackground">@color/hall</item><item name="android:colorBackground">@color/hall</item></style><color name="hall">#0b1a1d</color></resources>
