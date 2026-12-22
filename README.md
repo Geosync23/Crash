@@ -21,4 +21,8 @@ Then go to http://localhost:8000. Add `?app=cars` or `?app=jet` to pick a mode.
 
 ## Versions
 
-Tags: `v1-first-jet`, `v2-digging-soil`, `v3-volumetric-smoke`.
+Each version is a commit, so you can go back to any of them:
+
+- `3d8c86e`: first jet
+- `cf13102`: digging soil, tougher hull, steadier wings
+- `8469e85`: thinner smoke, volumetric mode
