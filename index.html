@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Total Loss crash lab</title>
+<meta name="claude:search" content="Total Loss is a 3D car and plane crash simulator game with real-time soft-body physics, in the spirit of a beam-based driving sandbox and an arcade crash mode. Fly a private jet over farmland, pick a failure (engine fire, fuel out, broken controls, lost wing) and watch it tear apart rivet by rivet. Place cars, walls and ramps in a test hall, set speeds, press start and watch metal crumple, glass shatter and wheels fly off, then read the pink insurance claim form. Dark teal hall, pink panels.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body data-mode="load" data-app="jet">
+<div id="load"><h1>Total Loss</h1><p id="msg">Opening</p><div class="track"><div id="prog"></div></div></div>
+<header><strong>Total Loss</strong><nav><button data-app-go="cars">Cars</button><button data-app-go="jet">Jet</button></nav></header>
+<div id="cars">
+<canvas id="view" aria-label="Crash test hall. Drag a vehicle to move it, drag its white handle to turn it, drag the floor to look around."></canvas>
+<button id="unit" class="unit">mph</button>
+<div id="setup" hidden>
+  <aside id="inspect" class="sheet" hidden></aside>
+  <div class="dock">
+    <div class="lists"><div class="strip" id="tests" role="group" aria-label="Test set-ups"></div><div class="strip add" id="palette" role="group" aria-label="Add to the floor"></div></div>
+    <div class="go"><div><output id="when"></output><button id="belts" aria-pressed="true">Seat belts on</button></div><button id="go">Start</button></div>
+  </div>
+</div>
+<div id="run" hidden>
+  <div class="tally"><span>Claim so far</span><strong id="sum">$0</strong><dl><div><dt>Peak load</dt><dd id="pg">0 g</dd></div><div><dt>Metal bent</dt><dd id="kj">0 kJ</dd></div><div><dt>Glass pieces</dt><dd id="gl">0</dd></div></dl><ul id="feed" class="feed" aria-live="off"></ul></div>
+  <div class="deck">
+    <div id="reel" class="reel"><button id="play" class="play">Pause</button><div class="rail"><div id="ticks" class="ticks"></div><input id="scrub" class="scrub" type="range" step="any" aria-label="Replay position"></div><output id="clock" class="clock">0.000 s</output></div>
+    <div class="strip" id="cams" role="group" aria-label="Camera"></div>
+    <div class="strip" role="group" aria-label="Time"><button data-ts="auto" aria-pressed="true">Auto</button><button data-ts="1">1x</button><button data-ts="0.25">1/4</button><button data-ts="0.05">1/20</button><button data-ts="0.01">1/100</button><button data-ts="0.0025">1/400</button><button data-ts="0">Pause</button><output id="rate" class="rate">Real time</output></div>
+    <div class="strip acts"><button id="edit">Edit test</button><button id="again">Run again</button><button id="replay">Replay</button><button id="live">Exit replay</button><button id="boom">Detonate</button></div>
+  </div>
+</div>
+<aside id="report" class="report sheet" hidden aria-label="Claim form"><button id="hide" class="hide" aria-label="Close claim form">Close</button><h2>Motor claim form</h2><div class="fig"><strong id="rt">$0</strong><em id="stamp" class="stamp">Total loss</em></div><p id="rb"></p><div id="rows" class="rows"></div><div class="row"><button id="replay2">Watch replay</button><button id="again2">Run again</button><button id="edit2">Edit test</button></div></aside>
+<p id="note" class="note" role="status" hidden></p>
+</div>
+<div id="j-root">
+<canvas id="j-view" aria-label="A private jet in flight over farmland. Drag to look around."></canvas>
+<button id="j-unit" class="unit">kt, ft</button>
+<div class="tally"><span>Claim so far</span><strong id="j-sum">$0</strong><dl><div><dt>Speed</dt><dd id="j-spd">175 kt</dd></div><div><dt>Height</dt><dd id="j-alt">550 ft</dd></div><div><dt>Rivets popped</dt><dd id="j-riv">0</dd></div><div><dt>Pieces of hull</dt><dd id="j-pc">1</dd></div><div><dt>Peak load</dt><dd id="j-pk">0 g</dd></div></dl><ul id="j-feed" class="feed" aria-live="off"></ul></div>
+<div class="deck">
+  <div id="j-fails" role="group" aria-label="Choose what goes wrong"></div>
+  <div id="j-reel" class="reel"><button id="j-play" class="play">Pause</button><div class="rail"><div id="j-ticks" class="ticks"></div><input id="j-scrub" class="scrub" type="range" step="any" aria-label="Replay position"></div><output id="j-clock" class="clock">0.00 s</output></div>
+  <div class="strip" id="j-cams" role="group" aria-label="Camera"></div>
+  <div class="strip" role="group" aria-label="Time"><button data-jts="auto" aria-pressed="true">Auto</button><button data-jts="1">1x</button><button data-jts="0.25">1/4</button><button data-jts="0.05">1/20</button><button data-jts="0.01">1/100</button><button data-jts="0.0025">1/400</button><button data-jts="0">Pause</button><output id="j-rate" class="rate">Real time</output></div>
+  <div class="strip"><button id="j-again">Restart</button><button id="j-replay">Replay</button><button id="j-live">Exit replay</button></div>
+</div>
+<aside id="j-report" class="sheet report" hidden aria-label="Claim form"><button id="j-hide" class="hide" aria-label="Close claim form">Close</button><h2>Aircraft claim form</h2><div class="fig"><strong id="j-rt">$0</strong><em id="j-stamp" class="stamp">Total loss</em></div><p id="j-rb"></p><div id="j-rows" class="rows"></div><div class="row"><button id="j-replay2">Watch replay</button><button id="j-again2">Fly again</button></div></aside>
+<p id="j-note" class="note" role="status" hidden></p>
+</div>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
