@@ -7,9 +7,9 @@ const AIR = { jet: 'light', a320: 'a320', dolphin: 'dolphin' };
 async function open(want) {
   const name = AIR[want] ? 'jet' : want; if (busy || now === want) return; busy = true; document.body.dataset.app = name; for (const b of document.querySelectorAll('[data-app-go]')) b.setAttribute('aria-pressed', b.dataset.appGo === want); try { localStorage.setItem('tl-app', want); } catch { }
   for (const k in loaded) loaded[k].active(k === name);
-  if (!loaded[name]) { $('load').hidden = false; await progress(.02, name === 'jet' ? 'Preparing the aircraft' : 'Opening the test hall'); try { const m = name === 'jet' ? await import('./jet/main.js') : await import('./main.js'); await m.boot(progress, AIR[want]); loaded[name] = m; $('load').hidden = true; } catch (e) { console.error(e); $('msg').textContent = 'This could not start. It needs WebGL 2 and a connection to load its 3D library.'; busy = false; return; } }
+  if (!loaded[name]) { $('load').hidden = false; await progress(.02, name === 'jet' ? 'Preparing the aircraft' : name === 'ship' ? 'Casting off' : 'Opening the test hall'); try { const m = await (name === 'jet' ? import('./jet/main.js') : name === 'ship' ? import('./ship/main.js') : import('./main.js')); await m.boot(progress, AIR[want]); loaded[name] = m; $('load').hidden = true; } catch (e) { console.error(e); $('msg').textContent = 'This could not start. It needs WebGL 2 and a connection to load its 3D library.'; busy = false; return; } }
   else if (name === 'jet') { $('load').hidden = false; await progress(.3, 'Rolling out the ' + document.querySelector(`[data-app-go="${want}"]`).textContent); try { await loaded.jet.pick(AIR[want]); } catch (e) { console.error(e); } $('load').hidden = true; }
   now = want; busy = false;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-app-go]'); if (b) { b.blur(); open(b.dataset.appGo); } });
-open(q.get('app') || (AIR[kept()] && !document.querySelector(`[data-app-go="${kept()}"]`).hidden ? kept() : 'jet'));
+open(q.get('app') || ((AIR[kept()] || kept() === 'ship') && !document.querySelector(`[data-app-go="${kept()}"]`).hidden ? kept() : 'jet'));
