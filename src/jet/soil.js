@@ -4,10 +4,13 @@ export const NX = 2560, NZ = 640, CELL = .25, TC = 40, TX = NX / TC, TZ = NZ / T
 export const GRIP = { wall: .5 }; // steepest wall wreckage feels: loose soil gives way instead of stopping it dead
 const wrap = d => d - PERIOD * Math.round(d / PERIOD), HX = NX * CELL / 2, HZ = NZ * CELL / 2;
 export class Soil {
-  constructor(base) { this.base = base; this.D = new Float32Array(NX * NZ * 2); this.touched = new Uint8Array(TX * TZ); this.active = new Uint8Array(TX * TZ); this.dirtyT = new Uint8Array(TX * TZ); this.flag = new Uint8Array(NX * NZ); this.list = []; this.log = []; this.live = false; this.x = this.z = this.s = 0; this.c = 1; this.gx = this.gz = 0; this.last = 0; this.n = 0; this.maskDirty = true; this.moved = 0; }
-  place(x, z, c, s) { this.reset(); this.log.length = 0; const l = Math.hypot(c, s) || 1; this.x = x; this.z = z; this.c = c / l; this.s = s / l; this.live = true; this.last = 0; this.moved = 0; }
+  constructor(base) { this.base = base; this.D = new Float32Array(NX * NZ * 2); this.touched = new Uint8Array(TX * TZ); this.active = new Uint8Array(TX * TZ); this.dirtyT = new Uint8Array(TX * TZ); this.flag = new Uint8Array(NX * NZ); this.list = []; this.log = []; this.live = false; this.x = this.z = this.s = 0; this.c = 1; this.gx = this.gz = 0; this.last = 0; this.n = 0; this.maskDirty = true; this.moved = 0; this.floor = -2.2; }
+  place(x, z, c, s) { this.reset(); this.log.length = 0; const l = Math.hypot(c, s) || 1; this.x = x; this.z = z; this.c = c / l; this.s = s / l; this.live = true; this.last = 0; this.moved = 0; this.survey(); }
   off() { this.reset(); this.log.length = 0; this.live = false; }
   reset() { const { D, touched } = this; for (let t = 0; t < touched.length; t++) if (touched[t]) { const i0 = t % TX * TC, j0 = (t / TX | 0) * TC; for (let j = 0; j < TC; j++) D.fill(0, ((j0 + j) * NX + i0) * 2, ((j0 + j) * NX + i0 + TC) * 2); touched[t] = 0; this.dirtyT[t] = 1; } this.active.fill(0); for (const k of this.list) this.flag[k] = 0; this.list.length = 0; this.n = 0; this.maskDirty = true; }
+  stuck(i, j) { const u = (i + .5) * CELL - HX, v = (j + .5) * CELL - HZ; return this.lock(this.x + u * this.c - v * this.s, this.z + u * this.s + v * this.c); }
+  // is there anything in the strip that cannot be dug at all?
+  survey() { this.locked = false; if (this.lock) for (let j = 2; j < NZ && !this.locked; j += 24) for (let i = 2; i < NX; i += 24) if (this.stuck(i, j)) { this.locked = true; break; } }
   inside(x, z) { if (!this.live) return false; const a = wrap(x - this.x), b = wrap(z - this.z), u = a * this.c + b * this.s, v = b * this.c - a * this.s; return u > 1.5 - HX && u < HX - 1.5 && v > 1.5 - HZ && v < HZ - 1.5; }
   // surface offset at a point; slope left in gx, gz (world axes)
   at(x, z) {
@@ -16,7 +19,9 @@ export class Soil {
     this.gx = du * this.c - dv * this.s; this.gz = du * this.s + dv * this.c; return (A * (1 - p) + B * p) * (1 - q) + (C * (1 - p) + E * p) * q;
   }
   put(i, j, h, d) { // every write goes through here: keeps a clear margin so touched blocks always meet untouched ground level
-    if (i < 6 || j < 6 || i > NX - 7 || j > NZ - 7) return; const k = j * NX + i, D = this.D; if (h) D[k * 2] = Math.max(-2.2, Math.min(1.1, D[k * 2] + h)); if (d > D[k * 2 + 1]) D[k * 2 + 1] = d; if (!this.flag[k]) { this.flag[k] = 1; this.list.push(k); }
+    if (i < 6 || j < 6 || i > NX - 7 || j > NZ - 7) return;
+    if (h < 0 && this.locked && this.D[(j * NX + i) * 2] + h < 0 && this.stuck(i, j)) return; /* tarmac and rock do not dig */
+    const k = j * NX + i, D = this.D; if (h) D[k * 2] = Math.max(this.floor, Math.min(1.1, D[k * 2] + h)); if (d > D[k * 2 + 1]) D[k * 2 + 1] = d; if (!this.flag[k]) { this.flag[k] = 1; this.list.push(k); }
     const a = (i - 4) / TC | 0, b = (i + 4) / TC | 0, c = (j - 4) / TC | 0, e = (j + 4) / TC | 0; for (let y = c; y <= e; y++) for (let x = a; x <= b; x++) { const t = y * TX + x; if (!this.touched[t]) { this.touched[t] = 1; this.maskDirty = true; } this.active[t] = 1; }
   }
   // press a body of radius r at height y into the soil, moving at (vx, vz)
@@ -36,7 +41,7 @@ export class Soil {
   // settle and log what changed; returns the log entry number, or -1
   tick(t) { if (!this.live || t - this.last < 1 / 60) return -1; this.last = t; this.slump(); const L = this.list, n = L.length; if (!n) return -1; const I = new Int32Array(L), F = new Float32Array(n * 2); for (let q = 0; q < n; q++) { const k = I[q]; F[q * 2] = this.D[k * 2]; F[q * 2 + 1] = this.D[k * 2 + 1]; this.flag[k] = 0; this.see(k); } L.length = 0; this.log.push([I, F]); this.n = this.log.length; return this.n - 1; }
   see(k) { const i = k % NX, j = k / NX | 0; this.dirtyT[(j / TC | 0) * TX + (i / TC | 0)] = 1; }
-  play(e) { const [I, F] = this.log[e]; for (let q = 0; q < I.length; q++) { const k = I[q], i = k % NX, j = k / NX | 0; this.D[k * 2] = F[q * 2]; this.D[k * 2 + 1] = F[q * 2 + 1]; this.see(k); const a = (i - 4) / TC | 0, b = (i + 4) / TC | 0, c = (j - 4) / TC | 0, g = (j + 4) / TC | 0; for (let y = c; y <= g; y++) for (let x = a; x <= b; x++) if (!this.touched[y * TX + x]) { this.touched[y * TX + x] = 1; this.maskDirty = true; } } this.n = e + 1; }
+  play(e) { if (!this.log[e]) return; const [I, F] = this.log[e]; for (let q = 0; q < I.length; q++) { const k = I[q], i = k % NX, j = k / NX | 0; this.D[k * 2] = F[q * 2]; this.D[k * 2 + 1] = F[q * 2 + 1]; this.see(k); const a = (i - 4) / TC | 0, b = (i + 4) / TC | 0, c = (j - 4) / TC | 0, g = (j + 4) / TC | 0; for (let y = c; y <= g; y++) for (let x = a; x <= b; x++) if (!this.touched[y * TX + x]) { this.touched[y * TX + x] = 1; this.maskDirty = true; } } this.n = e + 1; }
   finish() { for (let e = this.n; e < this.log.length; e++) this.play(e); }
   get bytes() { let b = 0; for (const [I, F] of this.log) b += I.byteLength + F.byteLength; return b; }
 }

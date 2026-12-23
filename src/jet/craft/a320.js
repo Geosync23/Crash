@@ -4,6 +4,8 @@ import { TYPES, addTypes, box, cyl, pad, pill, glow, col, COL as C } from '../de
 import { K } from '../airframe.js';
 import { buildAirliner, surf, mid, near, at as stn, XS, NOSE, NA, W0, ENGY, ENGZ } from './a320-airframe.js';
 import { Flight, CRUISE } from './a320-flight.js';
+import { GearMesh, stowed } from '../gear-mesh.js';
+import { more, moreShots, said } from '../failures.js';
 import { atlas, uv, WIN, winS, hasWin } from './a320-paint.js';
 const SIDE = { L: 'Left', R: 'Right' }, FAILS = { // button, claim line, note, price
   fire: ['Engine fire', 'Engine fire', s => `${SIDE[s]} engine alight. The pylon is next.`, 14500000], fuel: ['Fuel out', 'All tanks empty', () => 'Both engines out. It is a very large glider now.', 0],
@@ -46,7 +48,7 @@ addTypes({
 addTypes({ gal1: [.32, .95, .44, TYPES.gal[3].map(g => g.clone().scale(1, 1, .7))] });
 const FL = -.53, ROWS = 26, rowX = i => 9.35 - i * .82; // cabin floor, seat rows
 export default {
-  id: 'a320', name: 'A320', price: 101000000, tank: 6200, cruise: CRUISE, alt: [190, 230], len: 37.6, boom: 2.1, reach: [3.5, 15, 17.5], lampX: 12.6, puff: .3, build: buildAirliner, Flight, fails: FAILS, atlas, uv,
+  id: 'a320', name: 'A320', price: 101000000, tank: 6200, cruise: CRUISE, alt: [190, 230], len: 37.6, boom: 2.1, reach: [3.5, 15, 17.5], lampX: 12.6, puff: .3, build: buildAirliner, Flight, fails: more(FAILS, 'a320', 101000000), atlas, uv,
   round: (J, i, kd) => (kd === K.SKIN && !!J.uv[i]) || kd === K.NAC,
   bulge(J, i, kd, q, P, [a, b, c], o) {
     if (kd === K.SKIN) { const cy = mid(q.x), y = q.y - cy, d = Math.hypot(y, q.z); if (d > .015) { const r = surf(q.x, Math.atan2(q.z, y)) - (Math.max(a, b, c) === .5 ? .014 : 0); /* halfway points are only sampled by the ribs inside: keep them clear of the skin */ o.set(0, y * (r / d - 1), q.z * (r / d - 1)); } }
@@ -80,7 +82,9 @@ export default {
       for (const [k, d] of [[2, .3], [6, .25], [9, .2]]) { const X = J.S.x0, n = J.wing[e.eng].loops[k][7] * 3; at('canoe', X[n] - .15, X[n + 1] - d + .06, X[n + 2], 0, 'wing', { side: e.eng }); }
       for (const d of [.45, .86]) at('bigwh', -.25, -1.82, d * s, 0, 'bay', { hold: 1 }); at('leg', -1.0, -1.7, 1.05 * s, .3 * s, 'bay', { hold: 1 }); at('nwheel', 10.2, -1.55, .16 * s, 0, 'bay', { hold: 1 }); } at('leg', 11.3, -1.55, 0, 0, 'bay', { hold: 1 });
   },
+  extras: (J, scene, world) => J.gear ? new GearMesh(J, scene, world, (x, z) => { let r = 2; for (let i = 0; i < 6; i++) r = surf(x, Math.PI - Math.asin(Math.max(-.95, Math.min(.95, z / r)))); return mid(x) - Math.sqrt(Math.max(0, r * r - z * z)); }) : null,
   hold(J, c) {
+    stowed(J, c);
     const X = J.S.x0, N = J.N, [x, y, z] = c.x, i = Math.max(1, Math.min(XS.length - 3, near(x))), j = x > XS[i] ? i - 1 : i + 1;
     if (c.how === 'eng' || c.how === 'wing') { const d = (c.how === 'eng' ? J.eng[c.eng].rs.flat() : J.wing[c.side].loops.slice(1, 12).flat()).map(n => [n, Math.hypot(X[n * 3] - x, X[n * 3 + 1] - y, X[n * 3 + 2] - z)]).sort((a, b) => a[1] - b[1]), a = [d[0][0], d[1][0], d[2][0]]; for (let k = 2; k < d.length; k++) { const [A, B, D] = [a[0], a[1], d[k][0]].map(n => new THREE.Vector3().fromArray(X, n * 3)); if (B.sub(A).cross(D.sub(A)).length() > .12) { a[2] = d[k][0]; break; } } return [a, [...new Set([...a, ...d.slice(0, 8).map(q => q[0])])]]; }
     const s = z >= 0 ? 1 : -1, w = a => s > 0 ? a : NA - a; let a;
@@ -92,7 +96,7 @@ export default {
   liner: [-13.7, 16.8], dado: FL + .5,
   cabinCam: [{ name: 'Cabin, aft seat', eye: [-11.4, .86, .04], look: [2, .1, 0], fov: 74 }, { name: 'Window seat', eye: [-2.92, .56, 1.68], look: [-2.42, .16, 3.0], fov: 72 }, { name: 'Flight deck', eye: [13.25, .9, 0], look: [16.4, .2, 0], fov: 80 }],
   wingCam: [[-7.5, 2.9, 3], [1, -.6, 13]],
-  shots: {
+  shots: moreShots({
     fire: ({ k, sd, body, cp, ct }) => { body(-17 + k * .8, 4.5, 17 * sd, cp); body(2, -1, 4.5 * sd, ct); return { fov: 42 }; },
     fuel: ({ k, body, cp, ct }) => { body(28 - k * 1.2, 1.5, 13, cp); body(3, -.5, 0, ct); },
     ctl: ({ sd, body, cp, ct, up, UP, tilt }) => { body(-20, 6, 17 * sd, cp); body(-1, .1, 7 * sd, ct); return { tilt: tilt.set(...up).lerp(UP, .6) }; },
@@ -102,6 +106,6 @@ export default {
     dive: ({ k, sd, rel, ct, focus }) => { rel(-17 - k * 2.6, 9, 36 * sd); ct.copy(focus); },
     stall: ({ k, sd, rel, ct, focus }) => { rel(-17 - k * 2.6, -4, 36 * sd); ct.copy(focus); },
     any: ({ k, sd, rel, body, ct }) => { rel(-15 - k * 2, 5, 34 * sd); body(0, 0, 6 * sd, ct); },
-  },
-  remarks: (f, G) => { const r = []; if (G.parts && G.parts['Right engine'] && G.parts['Left engine']) r.push('Both engines were recovered separately from each other, and from the aircraft.'); if (f.blow) r.push('Overhead bins may have shifted during flight. So did row 14.'); if (f.mid) r.push('The aircraft now qualifies as two carry-on items.'); if (f.stall) r.push('Passengers were asked to return their seats, and the wings, to the upright position.'); return r; },
+  }, 37.6),
+  remarks: (f, G) => { const r = said(f); if (G.parts && G.parts['Right engine'] && G.parts['Left engine']) r.push('Both engines were recovered separately from each other, and from the aircraft.'); if (f.blow) r.push('Overhead bins may have shifted during flight. So did row 14.'); if (f.mid) r.push('The aircraft now qualifies as two carry-on items.'); if (f.stall) r.push('Passengers were asked to return their seats, and the wings, to the upright position.'); return r; },
 };

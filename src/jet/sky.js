@@ -1,5 +1,6 @@
 // Sky: analytic golden-hour gradient, a once-baked raymarched cloud panorama, aerial haze, and low drifting wisps.
 import * as THREE from 'three';
+import { LOOK } from './maps.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const ELEV = 16.5 * Math.PI / 180, AZ = 57 * Math.PI / 180;              // sun: ahead and to the right (+z) of the +x flight path
@@ -14,16 +15,19 @@ vec3 h33(ivec3 p){ uint a=uh(uint(p.x)^uh(uint(p.y)^uh(uint(p.z)))); uint b=uh(a
 
 // Clear-sky radiance; the haze takes its colour from the same function so terrain dissolves into the horizon exactly.
 const SKYFN = /* glsl */`
+uniform vec3 uPal[7];
 vec3 skyGrad(vec3 d){
   float y=max(d.y,0.), mu=dot(d,uSun); vec2 h=d.xz/max(length(d.xz),1e-4), s=normalize(uSun.xz);
   float az=.5+.5*dot(h,s)*(1.-smoothstep(.6,1.,y));
-  vec3 zen=mix(vec3(.040,.115,.33),vec3(.065,.15,.35),az), mid=mix(vec3(.105,.23,.48),vec3(.30,.34,.42),az*az), hor=mix(vec3(.36,.39,.47),vec3(1.10,.73,.40),az*az*(.35+.65*az));
+  vec3 zen=mix(uPal[0],uPal[1],az), mid=mix(uPal[2],uPal[3],az*az), hor=mix(uPal[4],uPal[5],az*az*(.35+.65*az));
   vec3 c=mix(hor,mid,1.-exp(-y*7.)); c=mix(c,zen,1.-exp(-y*2.1));
   float m=max(mu,0.); m*=m; float m4=m*m, m16=m4*m4*m4*m4;
-  return c+vec3(1.,.62,.30)*(.10*m4+.30*m16);
+  return c+uPal[6]*(.10*m4+.30*m16);
 }`;
 
-export const hazeUniforms = { uSun: { value: SUN.clone() }, uHaze: { value: new THREE.Vector4(1 / 7000, 1 / 750, 6000, 7900) } };   // density, inverse scale height, fade-out start/end
+export const hazeUniforms = { uPal: { value: LOOK.valley.pal.map(p => V3(...p)) }, uSun: { value: SUN.clone() }, uHaze: { value: new THREE.Vector4(1 / 7000, 1 / 750, 6000, 7900) } };   // density, inverse scale height, fade-out start/end
+// change the light: SUN and the shared uniforms are updated in place, so every material follows
+export function setLook(L) { SUN.set(...L.sun).normalize(); hazeUniforms.uSun.value.copy(SUN); hazeUniforms.uHaze.value.set(...L.haze); L.pal.forEach((p, i) => hazeUniforms.uPal.value[i].set(...p)); }
 export const hazeChunk = /* glsl */`
 uniform vec3 uSun; uniform vec4 uHaze;
 ${SKYFN}
@@ -95,14 +99,14 @@ vec3 uv2dir(vec2 u){ u=u*2.-1.; vec2 q=vec2(u.x+u.y,u.x-u.y)*.5; float r=abs(q.x
 
 const CLOUDBAKE = /* glsl */`
 precision highp sampler3D;
-uniform sampler3D uN3; uniform vec3 uSun; uniform vec2 uOff; uniform float uSteps;
+uniform sampler3D uN3; uniform vec3 uSun, uCl[5]; uniform vec2 uOff; uniform float uSteps, uClear;
 ${GLHASH}${PANO}
 const float R=6371000., B=1050., T=3500.;
 float shell(vec3 d,float h){ float b=(R+150.)*d.y, c=(R+150.)*(R+150.)-(R+h)*(R+h); return -b+sqrt(max(b*b-c,0.)); }
 float rm(float v,float a,float b){ return clamp((v-a)/(b-a),0.,1.); }
 // x: coverage, y: tower height 0..1
 vec2 weather(vec2 p){ vec2 q=p+uOff; float a=texture(uN3,vec3(q/25000.,.13)).a, b=texture(uN3,vec3(q.yx/11000.,.61)).a, c=texture(uN3,vec3(q/47000.,.37)).a;
-  float m=a*.62+b*.38; float o=length(p); float cov=rm(m+(c-.5)*.35-.13*(1.-smoothstep(1500.,7500.,o)),.50,.71); cov=cov<.16?0.:cov; return vec2(cov,clamp(pow(cov,.8)*1.05+(c-.5)*.9,.14,1.)); }
+  float m=a*.62+b*.38; float o=length(p); float cov=rm(m+(c-.5)*.35-.13*(1.-smoothstep(1500.,7500.,o)),.50+uClear,.71+uClear); cov=cov<.16?0.:cov; return vec2(cov,clamp(pow(cov,.8)*1.05+(c-.5)*.9,.14,1.)); }
 float raw=0.;
 float dens(vec3 p,float lod){ raw=0.;
   float alt=length(vec3(p.x,p.y+R,p.z))-R, h=(alt-B)/(T-B); if(h<0.||h>1.) return 0.;
@@ -128,9 +132,9 @@ void main(){
           od*=sig; float s=0.; float a=1.,b=1.,c=1.; for(int o=0;o<4;o++){ s+=a*exp(-od*b)*mix(hg(mu,.72*c),hg(mu,-.22*c),.62); a*=.50; b*=.32; c*=.5; }
           float ex=x*sig*dt0; float powd=1.-.8*exp(-x*sig*170.); powd=mix(powd,1.,.35+.65*max(mu,0.));
           float up=clamp(h/.75,0.,1.);
-          vec3 amb=mix(vec3(.20,.235,.33),vec3(.30,.40,.62),up)*(.5+.5*exp(-x*2.));
-          amb+=vec3(.13,.095,.065)*(1.-up)*.7;
-          vec3 L=vec3(1.08,.755,.44)*s*powd+amb*.72;
+          vec3 amb=mix(uCl[1],uCl[2],up)*(.5+.5*exp(-x*2.));
+          amb+=uCl[3]*(1.-up)*.7;
+          vec3 L=uCl[0]*s*powd+amb*.72;
           float tr=exp(-ex); float g=Tr*(1.-tr); col+=L*g; zw+=g; zs+=g*t; Tr*=tr; }
         else if(rw>0.) emp=0; else if(++emp>3) { fine=false; lo=t; }
         t+=dt0; dt0=min(dt0*1.22,(34.+t*.005)*uSteps); } }
@@ -140,16 +144,16 @@ void main(){
     float tc=shell(d,9000.); if(tc<160000.){ vec2 c=(d.xz*tc+uOff*3.)/1000.; mat2 M=mat2(.86,-.5,.5,.86); c=M*c; vec2 wq=vec2(texture(uN3,vec3(c/95.,.2)).a,texture(uN3,vec3(c/95.,.7)).a)-.5; c+=wq*26.;
       float f=0.,am=.5; vec2 s=vec2(c.x/150.,c.y/34.); for(int i=0;i<5;i++){ f+=am*texture(uN3,vec3(s,.31+float(i)*.17)).a; s=s*vec2(2.1,1.9)+wq*.25; am*=.5; }
       float cv=texture(uN3,vec3(c/210.,.5)).a; float ci=rm(f+(cv-.5)*.75,.47,.86); ci=ci*ci*.62*exp(-tc/70000.);
-      vec3 cc=vec3(.80,.68,.56)*(.70+.25*hg(mu,.5)); col+=Tr*ci*cc; Tr*=1.-ci; }
+      vec3 cc=uCl[4]*(.70+.25*hg(mu,.5)); col+=Tr*ci*cc; Tr*=1.-ci; }
   }
   vec4 o=vec4(sqrt(clamp(col/4.,0.,1.)),1.-Tr); gl_FragColor=o+(vec4(jit,fract(jit*7.13),fract(jit*13.7),fract(jit*29.3))-.5)/255.; }`;
 
-const SKYFRAG = /* glsl */`
-in vec3 vD; uniform sampler2D uPano; uniform float uEnv, uDisc; uniform vec3 uSun; uniform vec3 uGroundCol;
+export const SKYFRAG = /* glsl */`
+in vec3 vD; uniform sampler2D uPano; uniform float uEnv, uDisc; uniform vec3 uSun; uniform vec3 uGroundCol, uDisc3, uCore;
 ${GLHASH}${PANO}${SKYFN}
 void main(){ vec3 d=normalize(vD); vec3 c=skyGrad(vec3(d.x,max(d.y,.015),d.z)); vec4 k=textureLod(uPano,dir2uv(d),0.); float a=k.a; vec3 kc=k.rgb*k.rgb*4.;
   float mu=max(dot(d,uSun),0.); float tr=1.-a;
-  c+=vec3(1.,.74,.46)*(.55*pow(mu,120.)+1.6*pow(mu,1400.))*uDisc; c+=vec3(1.,.86,.66)*48.*smoothstep(.999945,.999972,mu)*uDisc*tr*tr;
+  c+=uDisc3*(.55*pow(mu,120.)+1.6*pow(mu,1400.))*uDisc; c+=uCore*48.*smoothstep(.999945,.999972,mu)*uDisc*tr*tr;
   c=c*tr+kc; if(uEnv>.5) c=mix(c,uGroundCol,smoothstep(.02,-.10,d.y)*(d.y<-.02?1.:.85));
   else c+=(h21(ivec2(gl_FragCoord.xy))-.5)*.004;
   gl_FragColor=vec4(c,1.);
@@ -168,17 +172,17 @@ void main(){ vec2 t=vU*2.; vec2 c=floor(t); vec2 p=fract(t)*2.-1.; float s=c.x*.
   float A=1.-T; gl_FragColor=vec4(A>0.?R/A:.5,A>0.?U/A:.5,T,A); }`;
 
 export class Sky {
-  constructor(renderer, scene, baker, q, tile, size) { this.size = size; this.r = renderer; this.scene = scene; this.b = baker; this.q = q; this.T = tile; this.drift = new THREE.Vector2(); this.off = new THREE.Vector2(55433, 8395); }
+  constructor(renderer, scene, baker, q, tile, size, look = LOOK.valley) { this.look = look; this.size = size; this.r = renderer; this.scene = scene; this.b = baker; this.q = q; this.T = tile; this.drift = new THREE.Vector2(); this.off = new THREE.Vector2(...look.off); }
   async build(prog) {
     const b = this.b, q = this.q, n = q >= .5 ? 128 : 64;
     const n3 = this.n3 = new THREE.WebGL3DRenderTarget(n, n, n, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); const tx = n3.texture; tx.wrapS = tx.wrapT = tx.wrapR = THREE.RepeatWrapping;
     const nm = b.mat(NOISE3, { uZ: { value: 0 }, uN: { value: n } }); for (let z = 0; z < n; z++) { nm.uniforms.uZ.value = z; b.pass(n3, nm, z); if (z % 8 === 7) await b.pace(1); } nm.dispose(); prog(.08);
     this.puff = new THREE.WebGLRenderTarget(512, 512, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); const pm = b.mat(PUFFBAKE, { uN3: { value: tx } }); b.pass(this.puff, pm); pm.dispose(); await b.pace(0); prog(.1);
     const S = this.size = Math.min(this.size || 1e9, this.r.capabilities.maxTextureSize, q >= .9 ? 2560 : q >= .6 ? 2048 : q >= .3 ? 1280 : 768);
-    this.pano = new THREE.WebGLRenderTarget(S, S, { depthBuffer: false, generateMipmaps: false }); const cm = b.mat(CLOUDBAKE, { uN3: { value: tx }, uSun: hazeUniforms.uSun, uOff: { value: this.off }, uSteps: { value: q >= .9 ? 1 : 1.35 } });
+    this.pano = new THREE.WebGLRenderTarget(S, S, { depthBuffer: false, generateMipmaps: false }); const cm = b.mat(CLOUDBAKE, { uN3: { value: tx }, uSun: hazeUniforms.uSun, uOff: { value: this.off }, uSteps: { value: q >= .9 ? 1 : 1.35 }, uClear: { value: this.look.clear }, uCl: { value: this.look.cloud.map(c => V3(...c)) } });
     await b.tiles(this.pano, cm, 256, f => prog(.1 + f * .85)); cm.dispose(); n3.dispose();
     // sky triangle drawn at the far plane after the opaque world
-    const g = b.tri.geometry, u = { uPano: { value: this.pano.texture }, uEnv: { value: 0 }, uDisc: { value: 1 }, uSun: hazeUniforms.uSun, uGroundCol: { value: new THREE.Color(.20, .17, .085) } };
+    const g = b.tri.geometry, u = this.U = { uPal: hazeUniforms.uPal, uPano: { value: this.pano.texture }, uEnv: { value: 0 }, uDisc: { value: 1 }, uSun: hazeUniforms.uSun, uGroundCol: { value: V3(...this.look.under) }, uDisc3: { value: V3(...this.look.disc) }, uCore: { value: V3(...this.look.core) } };
     const vs = 'out vec3 vD; void main(){ vec4 v=inverse(projectionMatrix)*vec4(position.xy,1.,1.); vD=(vec4(v.xyz/v.w,0.)*viewMatrix).xyz; gl_Position=vec4(position.xy,1.,1.); }';
     const mk = env => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: SKYFRAG, uniforms: { ...u, uEnv: { value: env }, uDisc: { value: 1 - env } }, depthWrite: false, depthFunc: THREE.LessEqualDepth });
     this.mesh = new THREE.Mesh(g, mk(0)); this.mesh.frustumCulled = false; this.mesh.renderOrder = 50; this.scene.add(this.mesh);
@@ -188,24 +192,24 @@ export class Sky {
   // Low cloud puffs, periodic in the tile, wrapped around the camera in the vertex shader.
   wisps() {
     const T = this.T, A = [], B = []; let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 26; i++) { const x = r() * T, z = r() * T - T / 2, y = 255 + r() * 150 + (Math.abs(z) > 700 ? 40 + r() * 90 : 0), w = 60 + r() * 70, n = 3 + (r() * 5 | 0); for (let k = 0; k < n; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * w * 1.25; A.push(x + Math.cos(a) * d * 1.5, y + (r() - .35) * w * .28, z + Math.sin(a) * d, w * (.45 + r() * .75)); B.push(r() * 4 | 0, .45 + r() * .5, r() < .5 ? 1 : -1, r()); } }
+    for (let i = 0; i < this.look.low[1]; i++) { const x = r() * T, z = r() * T - T / 2, y = this.look.low[0] + r() * 150 + (Math.abs(z) > 700 ? 40 + r() * 90 : 0), w = 60 + r() * 70, n = 3 + (r() * 5 | 0); for (let k = 0; k < n; k++) { const a = r() * 6.28, d = Math.sqrt(r()) * w * 1.25; A.push(x + Math.cos(a) * d * 1.5, y + (r() - .35) * w * .28, z + Math.sin(a) * d, w * (.45 + r() * .75)); B.push(r() * 4 | 0, .45 + r() * .5, r() < .5 ? 1 : -1, r()); } }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('a', new THREE.InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('b', new THREE.InstancedBufferAttribute(new Float32Array(B), 4)); g.instanceCount = A.length / 4;
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { ...hazeUniforms, uT: { value: this.puff.texture }, uDrift: { value: this.drift } },
+      uniforms: { ...hazeUniforms, uT: { value: this.puff.texture }, uDrift: { value: this.drift }, uWs: { value: V3(...this.look.wisp) } },
       vertexShader: /* glsl */`in vec4 a,b; uniform vec2 uDrift; out vec2 vP; flat out vec4 vB; out vec3 vW; out float vF; flat out vec3 vR; flat out vec3 vUp;
         void main(){ vec3 c=a.xyz; c.xz=cameraPosition.xz+mod(c.xz+uDrift-cameraPosition.xz+${T / 2}.,${T}.)-${T / 2}.; vec3 v=c-cameraPosition; float d=length(v); v/=d;
           vF=b.y*smoothstep(a.w*.55,a.w*2.2,d)*smoothstep(1900.,1300.,length(c.xz-cameraPosition.xz)); 
           vec3 r=normalize(cross(v,vec3(0,1,0))+vec3(1e-4,0,0)), u=cross(r,v); vR=r; vUp=u; vP=position.xy; vB=b; vec2 q=position.xy; vW=c+(r*q.x*b.z+u*q.y*.8)*a.w; gl_Position=vF<.004?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-      fragmentShader: /* glsl */`in vec2 vP; flat in vec4 vB; in vec3 vW; in float vF; flat in vec3 vR; flat in vec3 vUp; uniform sampler2D uT; ${hazeChunk}
+      fragmentShader: /* glsl */`in vec2 vP; flat in vec4 vB; in vec3 vW; in float vF; flat in vec3 vR; flat in vec3 vUp; uniform sampler2D uT; uniform vec3 uWs; ${hazeChunk}
         void main(){ vec2 o=vec2(mod(vB.x,2.),floor(vB.x*.5)); vec2 q=clamp(vP*.5+.5,.006,.994); vec4 t=texture(uT,(o+q)*.5); float a=t.a*t.a*(1.7-.7*t.a)*vF; if(a<.004) discard;
           vec3 V=normalize(vW-cameraPosition); float mu=dot(V,uSun); float sr=dot(uSun,vR)*vB.z, su=dot(uSun,vUp);
           float R=mix(1.-t.r*.75,t.r,sr*.5+.5), U=mix(1.-t.g*.75,t.g,su*.5+.5); float lit=mix(U,R,abs(sr)/(abs(sr)+abs(su)+.2)); float f=max(-mu,0.);
-          float thin=t.b; vec3 c=vec3(1.,.77,.52)*(lit*lit*1.25*(.8+.45*f)+(.35+2.2*pow(max(mu,0.),6.))*thin*.75)+mix(vec3(.30,.31,.36),vec3(.40,.50,.70),t.g)*.62;
+          float thin=t.b; vec3 c=uWs*(lit*lit*1.25*(.8+.45*f)+(.35+2.2*pow(max(mu,0.),6.))*thin*.75)+mix(vec3(.30,.31,.36),vec3(.40,.50,.70),t.g)*.62;
           c=haze(c,vW); gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           gl_FragColor=vec4(gl_FragColor.rgb*a,a); }` });
     this.low = new THREE.Mesh(g, m); this.low.frustumCulled = false; this.low.renderOrder = 60; this.scene.add(this.low);
   }
-  dispose() { for (const m of [this.mesh, this.low]) if (m) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } this.pano?.dispose(); this.puff?.dispose(); this.envRT?.dispose(); }
+  dispose() { for (const m of [this.mesh, this.low]) if (m) { m.removeFromParent(); if (m !== this.mesh) m.geometry.dispose(); /* the full-screen triangle is the Baker's */ m.material.dispose(); } this.pano?.dispose(); this.puff?.dispose(); this.envRT?.dispose(); }
 }

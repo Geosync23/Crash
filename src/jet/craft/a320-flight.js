@@ -1,15 +1,18 @@
 // Airliner systems: autopilot, engines, hydraulics, and nine ways to lose them. Everything acts through nodes, sheets and
 // linkages. Heavier hands than the light jet: slower surfaces, slower engines, more momentum.
+import { EXTRA } from '../failures.js';
 import { rnd } from '../shell.js';
 import { Flight as Base } from '../flight.js';
+import { equip } from '../pilot.js';
 import { W0, NA, JOINTS, near, at } from './a320-airframe.js';
 const clamp = (x, a = -1, b = 1) => x < a ? a : x > b ? b : x;
 export const CRUISE = 110; const SETTLE = 12, DICE = ['bank', 'rud', 'rate', 'grip', 'late', 'steep', 'where', 'mix', 'sink', 'roll', 'yaw', 'cut', 'size', 'pop', 'pinL', 'pinR', 'crack'];
 export class Flight extends Base {
-  constructor(J, ground) {
+  constructor(J, ground, opts) {
     super({ ...J, N: J.N, ring: J.ring }, ground); this.J = J; const N = J.N; this.crown(W0 - 3, W0 + 8); this.ref = [W0 - 3, W0 - 2, W0 - 1].flatMap(i => J.ring[i]); this.aft = [W0 + 6, W0 + 7, W0 + 8].flatMap(i => J.ring[i]);
-    this.trim = -.03; this.thr = 60000; this.alt = 210; this.R = Object.fromEntries(DICE.map(k => [k, rnd()])); this.state();
+    this.trim = -.03; this.thr = 60000; this.alt = 210; this.R = Object.fromEntries(DICE.map(k => [k, rnd()])); this.state(); if (opts) equip(this, opts, 'a320');
   }
+  get kindOf() { return 'a320'; }
   crown(a, b) { const N = this.J.N; this.top = []; this.bot = []; for (let i = a; i < b; i++) { this.top.push(N(i, 0), N(i, 1), N(i, NA - 1)); this.bot.push(N(i, NA / 2), N(i, NA / 2 - 1), N(i, NA / 2 + 1)); } }
   state() { super.state(); this.pr *= 1.8 / 4.3; } // roll rate over this hull's depth
   settle(dt) { // flexing dies away relative to the rigid motion; anything failing or loose is left alone
@@ -23,12 +26,12 @@ export class Flight extends Base {
   }
   // called every 8 physics steps
   step(dt) {
-    const { S, J, f, c, R: V } = this; this.state(); if (!this.gone && this.agl < 3.6 + Math.abs(this.r3[1]) * 15 + Math.abs(this.f3[1]) * 17.5 && S.crashed && this.agl < 22) { this.gone = true; this.goneAt = S.time; this.onGone?.(); this.hitV = this.spd; }
+    if (this.o && this.crew_.run(dt)) return; const { S, J, f, c, R: V } = this; this.state(); if (!this.gone && this.agl < 3.6 + Math.abs(this.r3[1]) * 15 + Math.abs(this.f3[1]) * 17.5 && S.crashed && this.agl < 22) { this.gone = true; this.goneAt = S.time; this.onGone?.(); this.hitV = this.spd; }
     if (!this.gone) this.settle(dt);
     const t = S.time, since = k => t - this.t0[k], hyd = this.hyd ?? 1; let el, ail, rud;
     // guidance
-    let climb = clamp((this.alt - this.agl) * .08, -3, 3), bank = clamp(-(this.pos[2] - this.lane) * .002 - this.vel[2] * .014 - this.yaw * .5, -.3, .3);
-    if (f.fuel) { const d = since('fuel'), a = this.agl, sink = 17 + V.steep * 10, flare = 88 + V.late * 20; climb = a > flare ? -Math.min(sink, 3 + d * 6) : -Math.max(V.steep < .45 ? 1.6 : 2 + V.steep * 5, (a - 5) * .24); bank = clamp(-this.yaw * .4, -.12, .12) + (a < 60 ? (V.bank - .5) * .5 * Math.min(1, (60 - a) / 40) : 0); }
+    let climb = clamp((this.alt - this.agl) * .08, -3, 3), bank = clamp(-(this.across - this.lane) * .002 - this.slide * .014 - this.swing * .5, -.3, .3);
+    if (f.fuel) { const d = since('fuel'), a = this.agl, sink = 17 + V.steep * 10, flare = 88 + V.late * 20; climb = a > flare ? -Math.min(sink, 3 + d * 6) : -Math.max(V.steep < .45 ? 1.6 : 2 + V.steep * 5, (a - 5) * .24); bank = clamp(-this.swing * .4, -.12, .12) + (a < 60 ? (V.bank - .5) * .5 * Math.min(1, (60 - a) / 40) : 0); }
     if (f.fuel && this.agl < 120 && !this.gone && this.spd > 72) { const u = 1 - dt * (.02 + V.grip * .035); for (let i = 0; i < S.nn; i++) { S.v[i * 3] *= u; S.v[i * 3 + 2] *= u; } } // slats, flaps and spoilers
     if (f.fire && hyd < 1) climb = -15 - V.steep * 10;
     const th = clamp(.075 + (climb - this.vel[1]) * .014 + climb / this.spd, -.32, .23), e = th - this.pitch; if (!this.gone && hyd > .5) this.trim = clamp(this.trim - e * dt * .2, -.25, .25);
@@ -46,7 +49,7 @@ export class Flight extends Base {
     const put = (k, d) => { const q = c[k]; if (q.dead) return; if (q.jam !== undefined) d = q.jam; q.d += clamp(d - q.d, -dt * .9, dt * .9); q.set(q.d); };
     if (!this.gone) { put('elevL', el); put('elevR', el); put('ailR', -ail); put('ailL', ail); put('rud', rud); const fl = f.fuel && this.agl < 130 ? .13 : 0; for (const k of ['flapiR', 'flapiL', 'flapoR', 'flapoL']) put(k, fl); }
     // engines
-    this.thr = f.stall ? Math.max(0, this.thr - dt * 60000) : clamp(this.thr + (CRUISE - this.spd) * 5000 * dt, 12000, 150000);
+    this.thr = f.stall ? Math.max(0, this.thr - dt * 60000) : clamp(this.thr + ((this.vc ?? CRUISE) - this.spd) * 5000 * dt, 12000, 150000);
     for (const k of ['L', 'R']) { const E = J.eng[k], want = E.on && !this.gone ? this.thr / 2 : 0; E.thrust += (want - E.thrust) * Math.min(1, dt * (want ? 1.2 : .9)); E.rpm = (E.rpm ?? 1) + ((E.on ? 1 : .12) - (E.rpm ?? 1)) * dt * .5; if (E.thrust < 200) continue; const l = E.rs[2], a = this.avg(E.rs[0], S.p), b = this.avg(E.rs[4], S.p), m = Math.hypot(...[0, 1, 2].map(i => a[i] - b[i])) || 1, j = E.thrust * dt / l.length / m; for (const n of l) for (let i = 0; i < 3; i++) S.v[n * 3 + i] += (a[i] - b[i]) * j * S.w[n]; }
     if (this.gone && t - this.goneAt < 2.5) { const u = 1 - dt * 1.6; for (let i = 0; i < J.base.nt; i++) if (S.kind[i] === 1) S.cl[i] *= u; } // ground spoilers: the weight goes onto the belly
     // one or two production joints were always going to be the first to go
@@ -54,7 +57,10 @@ export class Flight extends Base {
         const aft = k > 2, x = S.x0[J.ring[r][0] * 3], side = (V.yaw < .5 ? -1 : 1) * (3 + V.size * 6), drag = 3 + V.cut * 5, wing = new Set([...J.outer.R, ...J.outer.L]); for (let n = 0; n < S.nn; n++) if ((aft ? S.x0[n * 3] < x : S.x0[n * 3] > x) && !wing.has(S.src[n])) for (let q = 0; q < 3; q++) S.v[n * 3 + q] += this.r3[q] * side - this.f3[q] * (aft ? drag : -1) - (q === 1 ? 2 * V.pop : 0); } } // the end that catches the ground goes its own way
     // engine mounts have fuse pins: a cowl that digs in shears off instead of taking the wing with it
     if (this.gone && t - this.goneAt < 9) for (const k of 'LR') { const E = J.eng[k]; if (E.pin === undefined) { let on = 0; for (const r of E.rs) for (const n of r) if (S.gh[n] > -1e8 && S.p[n * 3 + 1] < S.gh[n] + .1) on++; if (on > 3) E.pin = t + .05 + V['pin' + k] ** 2 * 1.4; } else if (t > E.pin && t < E.pin + .8 && this.spd > 8) { const u = Math.exp(-dt * 9); for (const b of E.py) { S.fb[b] *= u; S.fy[b] *= u; } for (const i of J.sets['pyl' + k]) for (let q = 0; q < 3; q++) for (const b of S.adjB[S.t[i * 3 + q]]) if (S.bt[b] === 0) { S.fb[b] *= 1 - dt * 2.4; S.fy[b] *= 1 - dt * 2.4; } } }
-    // failures in progress
+    this.progress(dt, since);
+  }
+  progress(dt, since = k => this.S.time - this.t0[k]) { // failures in progress
+    const { S, J, f, R: V } = this;
     if (f.fire) { const d = since('fire'), E = J.eng[f.fire], r = .5 + V.rate * .5; if (d < 9) { for (const b of E.py) { S.fb[b] *= 1 - dt * r; S.fy[b] *= 1 - dt * r; } for (const i of J.sets['pyl' + f.fire]) for (let k = 0; k < 3; k++) { const n = S.t[i * 3 + k]; for (const b of S.adjB[n]) if (S.bt[b] === 0) { const u = 1 - dt * r * .5; S.fy[b] *= u; S.fb[b] *= u; } S.dmg[n] += dt * .06; } } this.hyd = Math.min(f.ctl || f.blow || f.tail ? this.hyd ?? 1 : 1, clamp(1 - (d - 2 - V.late * 3) / 2.5, V.grip * .4, 1)); }
     if (f.wing && since('wing') < 2.5) this.weaken(J.wing[f.wing], dt, this.at0);
     if (f.tail && since('tail') < 2.6) for (const n of this.cutT) for (const b of S.adjB[n]) { const u = 1 - dt * (S.bt[b] === 2 ? 2.4 : 1.8); S.fy[b] *= u; S.fb[b] *= u; }
@@ -62,7 +68,7 @@ export class Flight extends Base {
   weaken(w, dt, a = 1) { const S = this.S; for (let s = a; s < a + 3; s++) for (const n of w.loops[s]) for (const b of S.adjB[n]) { const u = 1 - dt * (S.bt[b] === 2 ? 2.4 : 1.6); S.fy[b] *= u; S.fb[b] *= u; } }
   // ---- the buttons
   fail(kind) {
-    const { S, J, f, c, R: V } = this, other = k => f[k] === 'L' ? 'R' : 'L'; if (this.gone || f[kind]) return null; let s = null; const pick = () => rnd() < .5 ? 'L' : 'R';
+    if (this.o) { const own = this.crew_.fail(kind); if (own) return own === 'no' ? null : this.f[kind]; } else if (EXTRA.has(kind)) return null; const { S, J, f, c, R: V } = this, other = k => f[k] === 'L' ? 'R' : 'L'; if (this.gone || f[kind]) return null; let s = null; const pick = () => rnd() < .5 ? 'L' : 'R';
     const cut = (nodes, u, uf, p = 1) => { const done = new Set(); for (const n of nodes) for (const b of S.adjB[n]) if (!done.has(b)) { done.add(b); if (rnd() < p) { const q = S.bt[b] === 2 ? uf : u; S.fb[b] *= q; S.fy[b] *= q; } } };
     if (kind === 'fire') { s = f.wing ? other('wing') : pick(); f.fire = s; J.eng[s].on = false; }
     else if (kind === 'fuel') { f.fuel = s = 'both'; J.eng.L.on = J.eng.R.on = false; }

@@ -3,9 +3,12 @@ import * as THREE from 'three';
 import { K } from '../airframe.js';
 import { buildDolphin, prof, near, XS } from './dolphin-airframe.js';
 import { Flight, CRUISE } from './dolphin-flight.js';
+import { more, moreShots, said } from '../failures.js';
 import { atlas, uv, windows } from './dolphin-paint.js';
 import { Blur } from './dolphin-blur.js';
-import { cargo, hold } from './dolphin-fittings.js';
+import { cargo, hold as hold0 } from './dolphin-fittings.js';
+import { GearMesh, together, stowed } from '../gear-mesh.js';
+const hold = (J, c) => { stowed(J, c); return hold0(J, c); };
 const SIDE = { L: 'Left', R: 'Right' };
 const FAILS = { // button, claim line, note, price
   fire: ['Engine fire', 'Engine fire', s => `${SIDE[s]} engine alight. The other one has noticed.`, 1150000],
@@ -25,7 +28,7 @@ export default {
   id: 'dolphin', name: 'Dolphin', price: 10200000, tank: 890, cruise: CRUISE, alt: [95, 130], len: 14, boom: .85, reach: [1.4, 5.2, 6], lampX: -9, puff: .07,
   liner: [-1.27, 3.46], dado: .02,
   cabinCam: [{ name: 'Cabin, rear seat', eye: [-1.02, .5, 0], look: [1.6, .06, 0], fov: 80 }, { name: 'Window seat', eye: [.16, .3, .66], look: [.5, .1, 2], fov: 74 }, { name: 'Flight deck', eye: [1.96, .5, 0], look: [3.7, .12, 0], fov: 84 }],
-  build: buildDolphin, Flight, fails: FAILS, atlas, uv, windows, cargo, hold,
+  build: buildDolphin, Flight, fails: more(FAILS, 'dolphin', 10200000), atlas, uv, windows, cargo, hold,
   round: (J, i, kd) => kd === K.SKIN && J.base.t[i * 3] !== J.nose || kd === K.NAC,
   bulge(J, i, kd, q, P, w, o) {
     if (kd === K.SKIN && Math.min(...w) < 1e-6 && Math.abs(Math.max(...w) - .5) < 1e-6) { // middle of a frame member: keep it under the skin, whose own points are at thirds
@@ -37,13 +40,13 @@ export default {
     if (kd === K.SKIN) { const [t, b, hw, n] = prof(q.x), cy = (t + b) / 2, hh = (t - b) / 2, y = q.y - cy, s = (Math.abs(y / hh) ** n + Math.abs(q.z / hw) ** n) ** (-1 / n) - 1; o.set(0, y * s, q.z * s); return; }
     const N = corners(J, i); o.set(0, 0, 0); for (let k = 0; k < 3; k++) o.addScaledVector(N[k], d.copy(P[k]).sub(q).dot(N[k]) * w[k] * .8);
   },
-  extras: (J, scene) => new Blur(J, scene), // optional: { update(F, speed, ox, oy, oz), dispose() }, once per drawn frame
+  extras: (J, scene, world) => together(new Blur(J, scene), J.gear && new GearMesh(J, scene, world, (x, z) => { const [t, b, w, n] = prof(x); return (t + b) / 2 - (t - b) / 2 * Math.max(0, 1 - Math.min(1, Math.abs(z) / w) ** n) ** (1 / n); })), // optional: { update(F, speed, ox, oy, oz), dispose() }, once per drawn frame
   parts: J => [...J.blades.map((B, i) => [`Rotor blade no. ${i + 1}`, B.st.slice(1).flat(), 118000]), ['Rotor head', J.blades.flatMap(B => B.st[0]), 640000, 'rotor'], ['Tail fan and fin', [...J.duct.outR, ...J.duct.outL, ...J.fin.flat()], 520000, 'tail'], ['Stabiliser', J.stab.flat(), 84000], ['Right end plate', J.plate.R.flat(), 9500], ['Left end plate', J.plate.L.flat(), 9500], ['Right engine', J.eng.R.rs.flat(), 1050000, 'eng'], ['Left engine', J.eng.L.rs.flat(), 1050000, 'eng'], ['Flight deck', J.ring.slice(1, 5).flat(), 1300000, 'nose'], ['Gearbox fairing', J.fair.slice(2).flatMap(r => r.slice(1, 6)), 46000]],
   core: J => J.ring.slice(9, 15).flat(),
   scar: (J, side) => J.N(near(-1.64), side === 'R' ? 1 : -1),
   tanks: J => [[near(1.24), 'fwd'], [near(-.2), 'aft']].map(([i, id]) => ({ id, nodes: J.ring.slice(i - 1, i + 3).flatMap(r => r.slice(7, 14)), at: J.N(i, 10) })),
   wingCam: [[-3.4, 1.5, 1.9], [1.4, .9, -.6]],
-  shots: {
+  shots: moreShots({
     fire: ({ k, sd, body, cp, ct }) => { body(-7 + k * .35, 3.3, 5.2 * sd, cp); body(-1.2, 1, .3 * sd, ct); return { fov: 42 }; },
     fuel: ({ k, sd, body, cp, ct }) => { body(9.5 - k * .5, 1.2, 5.5 * sd, cp); body(0, .7, 0, ct); return { fov: 46 }; },
     tailrotor: ({ k, sd, rel, ct, focus }) => { rel(-11 - k * .8, 3.2, 9 * sd); ct.copy(focus); return { fov: 44 }; },
@@ -55,6 +58,6 @@ export default {
     bird: ({ k, sd, body, cp, ct }) => { body(9.5 - k * .4, .9, 4 * sd, cp); body(2.6, .2, 0, ct); return { fov: 38 }; },
     dive: ({ k, sd, rel, ct, focus }) => { rel(-6 - k * 1.1, 4, 13 * sd); ct.copy(focus); },
     any: ({ k, sd, rel, body, ct }) => { rel(-6 - k, 2.4, 12 * sd); body(0, .4, 0, ct); },
-  },
-  remarks(f, G) { const r = []; if (f.bird) r.push('The goose had right of way.'); if (f.mast) r.push('Rotor recovered separately. It landed better than the rest.'); if (f.tailrotor) r.push('Passengers were shown the scenery from every side, several times.'); if (f.blade) r.push('Policy covers four blades. Three were in attendance.'); if (f.gearbox) r.push('The gearbox is under warranty. The helicopter is not.'); if (f.boom) r.push('The tail is filed under a different postcode.'); if (f.blow) r.push('The champagne is not covered. The fridge is under investigation.'); return r; },
+  }, 14),
+  remarks(f, G) { const r = said(f); if (f.bird) r.push('The goose had right of way.'); if (f.mast) r.push('Rotor recovered separately. It landed better than the rest.'); if (f.tailrotor) r.push('Passengers were shown the scenery from every side, several times.'); if (f.blade) r.push('Policy covers four blades. Three were in attendance.'); if (f.gearbox) r.push('The gearbox is under warranty. The helicopter is not.'); if (f.boom) r.push('The tail is filed under a different postcode.'); if (f.blow) r.push('The champagne is not covered. The fridge is under investigation.'); return r; },
 };

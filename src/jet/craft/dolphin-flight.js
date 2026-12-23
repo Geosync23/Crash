@@ -1,19 +1,23 @@
 // Flying the Dolphin. Lift is worked out blade section by blade section from the air each one meets and pushed into the
 // blade's own nodes; the hub carries it to the gearbox, the gearbox to the roof. Pitch of the blades (collective and
 // cyclic) is added to the angle the blade really has. Engine torque turns the rotor and turns the airframe back.
+import { EXTRA } from '../failures.js';
 import { rnd } from '../shell.js';
+import { equipHeli, hireHeli } from '../heli.js';
 import { TWIST, RR, OMEGA, NB, FAN, XS, NA, near } from './dolphin-airframe.js';
 const clamp = (x, a = -1, b = 1) => x < a ? a : x > b ? b : x, D = Math.PI / 180, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = q => { const l = Math.hypot(...q) || 1; return [q[0] / l, q[1] / l, q[2] / l]; };
 export const CRUISE = 62; const SETTLE = 14, RHO = 1.2, AREA = Math.PI * 5.97 ** 2, LAG = 78 * D, ARM = 6.8;
 export const TRIM = { col: 6 * D, pitch: -3.4 * D, cp: -4.6 * D, cr: -.45 * D, vi: 2.3, bank: 2.8 * D };
 export class Flight {
-  constructor(J, ground) {
-    this.J = J; const S = this.S = J.S; this.g = ground; const N = J.N; this.ref = [5, 6, 7].flatMap(i => J.ring[i]); this.aft = [17, 18, 19].flatMap(i => J.ring[i]); this.top = []; this.bot = []; for (let i = 6; i < 17; i++) { this.top.push(N(i, 0), N(i, 1), N(i, NA - 1)); this.bot.push(N(i, 10), N(i, 9), N(i, 11)); }
+  constructor(J, ground, opts) {
+    this.J = J; this.hd = 0; this.hc = 1; this.hs = 0; const S = this.S = J.S; this.g = ground; const N = J.N; this.ref = [5, 6, 7].flatMap(i => J.ring[i]); this.aft = [17, 18, 19].flatMap(i => J.ring[i]); this.top = []; this.bot = []; for (let i = 6; i < 17; i++) { this.top.push(N(i, 0), N(i, 1), N(i, NA - 1)); this.bot.push(N(i, 10), N(i, 9), N(i, 11)); }
     const a = this.avg(this.ref, S.x0), b = this.avg(this.aft, S.x0); this.tilt = Math.atan2(a[1] - b[1], a[0] - b[0]);
     this.f = {}; this.t0 = {}; this.alt = 110; this.lane = 0; this.R = Object.fromEntries(['bank', 'rud', 'rate', 'grip', 'late', 'steep', 'where', 'mix'].map(k => [k, rnd()])); this.skill = (this.R.where * 7.3 + this.R.rud * 3.1 + this.R.mix * 5.7) % 1; this.power = { L: 1, R: 1 }; this.om = [0, 0, 0]; this.nr = 1; this.vi = TRIM.vi; this.col = TRIM.col; this.colI = TRIM.col; this.cp = TRIM.cp; this.cr = TRIM.cr; this.cpI = TRIM.cp; this.crI = TRIM.cr; this.pI = TRIM.pitch; this.Q = 12e3; this.qI = 12e3; this.fan = -2100; this.fanI = 0; this.thrust = 0; this.brake = 0; this.auth = 1; this.stuck = 0; this.noise = [0, 0];
     this.sta = new Map(); J.blades.forEach((B, k) => { B.live = RR.length - 1; B.st.forEach((s, i) => s.forEach(n => this.sta.set(n, i))); }); this.hard = [...J.ring.slice(near(3)).flatMap(r => [0, 1, 2, 3, NA - 1, NA - 2, NA - 3].map(a => r[a])), ...J.fair.slice(1).flat(), ...J.eng.L.rs.flat(), ...J.eng.R.rs.flat(), ...J.stab.flat(), ...J.fin.flat(), ...J.plate.L.flat(), ...J.plate.R.flat()];
-    const air = S.aero; S.aero = dt => { air.call(S, dt); this.rotor(dt); }; this.state();
+    const air = S.aero; S.aero = dt => { air.call(S, dt); this.rotor(dt); }; this.state(); if (opts) equipHeli(this, opts);
   }
+  hire(opts) { return hireHeli(this, opts); }
+  get across() { return this.pos[2] * this.hc - this.pos[0] * this.hs; } get slide() { return this.vel[2] * this.hc - this.vel[0] * this.hs; } get ahead() { return this.vel[0] * this.hc + this.vel[2] * this.hs; } track() { return Math.atan2(this.slide, Math.max(5, this.ahead)) + this.hd; }
   avg(l, A) { let x = 0, y = 0, z = 0; for (const i of l) { x += A[i * 3]; y += A[i * 3 + 1]; z += A[i * 3 + 2]; } const n = l.length; return [x / n, y / n, z / n]; }
   state() {
     const { p, v } = this.S, a = this.avg(this.ref, p), b = this.avg(this.aft, p), t = this.avg(this.top, p), u = this.avg(this.bot, p), f0 = unit([0, 1, 2].map(k => a[k] - b[k])), r = unit(cross(f0, unit([0, 1, 2].map(k => t[k] - u[k])))), w0 = cross(r, f0), c = Math.cos(this.tilt), s = Math.sin(this.tilt), f = f0.map((q, k) => q * c - w0[k] * s), up = w0.map((q, k) => q * c + f0[k] * s), va = this.avg(this.ref, v), vb = this.avg(this.aft, v), vt = this.avg(this.top, v), vu = this.avg(this.bot, v);
@@ -64,13 +68,13 @@ export class Flight {
   }
   // called every 8 physics steps
   step(dt) {
-    const { S, J, f } = this; this.state(); S.tapeGap = Math.abs(this.nr) > .08 ? 10 : 0; if (!this.up) { this.up = true; this.spin(); }
+    if (this.o && this.crew_.run(dt)) return; const { S, J, f } = this; this.state(); S.tapeGap = Math.abs(this.nr) > .08 ? 10 : 0; if (!this.up) { this.up = true; this.spin(); }
     if (!this.gone && S.crashed && this.agl < 1.6 + Math.abs(this.r3[1]) * 5 + Math.abs(this.f3[1]) * 6 && this.agl < 8) { this.gone = true; this.goneAt = S.time; this.onGone?.(); this.hitV = this.spd; }
     if (this.gone) { this.power.L = this.power.R = 0; return; } this.settle(dt); this.fly(dt);
   }
   fly(dt) {
     const { S, f, R: V } = this, t = S.time, since = k => t - this.t0[k], fwd = this.vel[0] * Math.cos(this.yaw) + this.vel[2] * Math.sin(this.yaw);
-    let climb = clamp((this.alt - this.agl) * .12, -3, 3), bank = clamp(-(this.pos[2] - this.lane) * .004 - this.vel[2] * .02, -.3, .3) + TRIM.bank, want = CRUISE, th = null, head = Math.atan2(this.vel[2], Math.max(5, this.vel[0])), col = null; const a = this.agl, vy = this.vel[1];
+    let climb = clamp((this.alt - this.agl) * .12, -3, 3), bank = clamp(-(this.across - this.lane) * .004 - this.slide * .02, -.3, .3) + TRIM.bank, want = CRUISE, th = null, head = this.track(), col = null; const a = this.agl, vy = this.vel[1];
     const o = this.guide(dt, a, since, fwd); if (o.climb !== undefined) climb = o.climb; if (o.bank !== undefined) bank = o.bank; if (o.want !== undefined) want = o.want; if (o.th !== undefined) th = o.th; if (o.col !== undefined) col = o.col; if (o.head !== undefined) head = o.head;
     if (th === null) { this.pI = clamp(this.pI + (fwd - want) * .0012 * dt, -.2, .2); th = clamp(this.pI + (fwd - want) * .012, -.3, .35); if (climb < -5 && this.col < .03) th -= clamp((vy - climb) * .016, 0, .3); }
     this.thS = (this.thS ?? th) + clamp(th - (this.thS ?? th), -dt * (f.dive ? .8 : .35), dt * .4); th = this.thS;
@@ -92,7 +96,7 @@ export class Flight {
     if (f.bird) { const d = since('bird'); auth = Math.min(auth, clamp(1 - d * 2.5, .12 + V.grip * .3, 1)); const g = Math.min(1, d / .5) * (.05 + V.steep * .07); drift(V.mix < .4 ? g * 1.4 * Math.min(1, 2.2 - d) - .05 : -g * .6 + .04 * wob(0, 1.6), (V.bank < .5 ? -1 : 1) * g * (.5 + .5 * wob(1, 1.3))); o.climb = -3 - d * (1 + V.late * 1.5); }
     if (f.dive) { const d = since('dive'); o.th = -Math.min(.35 + V.steep * .85, d * .55) + (V.mix > .7 && a < 34 ? .4 : 0); o.bank = (V.bank - .5) * (V.mix < .5 ? .3 : 1.6) * Math.min(1, d * .6); o.climb = undefined; o.col = TRIM.col + .01; }
     if (f.fuel || !(this.power.L + this.power.R > .25)) { const good = f.fuel || this.chop, sk = this.skill, hf = !good ? 0 : sk > .5 ? 19 : sk > .25 ? 8 : 27, pull = sk > .5 ? 4 : sk > .25 ? 2.5 : 15, vt = 42 + V.grip * 14; this.arI ??= this.col; const land = good && a < hf && !this.mastGone, sink = land ? -Math.max(sk > .5 ? 5.5 : 9, a * .85) : -19 - V.grip * 3, tc = good ? clamp(.014 + (this.nr - 1) * .32 - (vy - sink) * .0065, -.045, land ? .12 : .09) : -.05; this.arI += (tc - this.arI) * Math.min(1, dt * 3); o.col = this.arI;
-      if (!f.dive) o.th = clamp(TRIM.pitch + (fwd - vt) * .006 - clamp((vy - sink) * .006, -.05, .06), -.3, .12); if (land) o.th = a > 4 ? clamp((sink - vy) * .02 + .12, .02, .2 + V.where * .12) : .09 + V.where * .08; if (good && a < pull && !this.mastGone) o.col = sk > .25 ? clamp(.05 + (-3 - V.mix * 5 - vy) * .04, 0, .2) : .24; o.bank = clamp(-this.vel[2] * .015, -.2, .2) + (a < 40 ? (V.bank - .5) * .35 : 0); if (f.dive) o.th = -.3; o.head = Math.atan2(this.vel[2], Math.max(5, this.vel[0])); }
+      if (!f.dive) o.th = clamp(TRIM.pitch + (fwd - vt) * .006 - clamp((vy - sink) * .006, -.05, .06), -.3, .12); if (land) o.th = a > 4 ? clamp((sink - vy) * .02 + .12, .02, .2 + V.where * .12) : .09 + V.where * .08; if (good && a < pull && !this.mastGone) o.col = sk > .25 ? clamp(.05 + (-3 - V.mix * 5 - vy) * .04, 0, .2) : .24; o.bank = clamp(-this.slide * .015, -.2, .2) + (a < 40 ? (V.bank - .5) * .35 : 0); if (f.dive) o.th = -.3; o.head = this.track(); }
     // nothing limps on for ever: whatever still works stops working
     const T = Math.max(0, ...Object.keys(this.t0).map(since)); if (T > 7 && !f.fuel) { this.power.L *= 1 - dt * .5; this.power.R *= 1 - dt * .5; auth = Math.min(auth, .5); }
     this.auth += (auth - this.auth) * Math.min(1, dt * 6); return o;
@@ -103,7 +107,7 @@ export class Flight {
   letGo() { const { S, J } = this; this.mastGone = true; for (const b of J.mast) S.on[b] = 0; for (const b of S.adjB[J.top]) if (S.bt[b] === 0 && !J.rot.has(S.src[S.ba[b]]) && !J.rot.has(S.src[S.bb[b]])) { S.fy[b] = 10; S.fb[b] = 20; } this.power.L = this.power.R = 0; }
   // ---- the buttons
   fail(kind) {
-    const { S, J, f, R: V } = this; if (this.gone || f[kind]) return null; const s = rnd() < .5 ? 'L' : 'R', soft = (n, u, uf = u) => { for (const b of S.adjB[n]) { const q = S.bt[b] === 2 ? uf : u; S.fb[b] *= q; S.fy[b] *= q; } }; let out = s;
+    if (this.o) { const own = this.crew_.fail(kind); if (own) return own === 'no' ? null : this.f[kind]; } else if (EXTRA.has(kind)) return null; const { S, J, f, R: V } = this; if (this.gone || f[kind]) return null; const s = rnd() < .5 ? 'L' : 'R', soft = (n, u, uf = u) => { for (const b of S.adjB[n]) { const q = S.bt[b] === 2 ? uf : u; S.fb[b] *= q; S.fy[b] *= q; } }; let out = s;
     if (kind === 'fire') { this.power[s] = 0; J.eng[s].on = false; }
     else if (kind === 'fuel') { this.power.L = this.power.R = 0; J.eng.L.on = J.eng.R.on = false; out = 'both'; }
     else if (kind === 'tailrotor') { this.noFan = true; this.chop = V.mix < .3 ? 1 + V.late * 2.5 : 0; for (const n of J.fan) { for (const b of S.adjB[n]) if (rnd() < .8) { S.fb[b] *= .05; S.fy[b] *= .05; } } for (let i = 0; i < S.nt; i++) if (S.kind[i] === 2) S.cl[i] *= .05 + V.grip * .15; this.stuck = this.chop ? 0 : 3500 + V.rate * 6500; for (const L of [J.duct.inR, J.duct.inL]) L.forEach((n, i) => { if (rnd() < .35) { soft(n, .3); S.dmg[n] += .5; } }); }

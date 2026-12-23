@@ -1,9 +1,14 @@
 // Systems: autopilot, engines, hydraulics, and the ways they fail. Everything acts through nodes, sheets and linkages.
+import { EXTRA } from './failures.js';
 import { H, rnd } from './shell.js';
+import { equip, hire } from './pilot.js';
 const clamp = (x, a = -1, b = 1) => x < a ? a : x > b ? b : x, D = Math.PI / 180;
 export const CRUISE = 90; const SETTLE = 14;
 export class Flight {
-  constructor(J, ground) { this.J = J; this.S = J.S; this.g = ground; const N = J.N; this.ref = [3, 4, 5].map(i => i + 5).flatMap(i => J.ring[i]); this.aft = [18, 19, 20].flatMap(i => J.ring[i]); this.top = []; this.bot = []; for (let i = 8; i < 20; i++) { this.top.push(N(i, 0), N(i, 1), N(i, 17)); this.bot.push(N(i, 9), N(i, 8), N(i, 10)); } this.trim = -.02; this.thr = 5200; this.c = Object.fromEntries(J.ctl.map(c => [c.name, c])); this.f = {}; this.t0 = {}; this.alt = 170; this.vis = {}; this.log = []; this.lane = 0; this.R = Object.fromEntries(['bank', 'rud', 'rate', 'grip', 'late', 'steep', 'where', 'mix'].map(k => [k, rnd()])); this.state(); }
+  constructor(J, ground, opts) { this.J = J; this.hd = 0; this.hc = 1; this.hs = 0; this.S = J.S; this.g = ground; const N = J.N; this.ref = [3, 4, 5].map(i => i + 5).flatMap(i => J.ring[i]); this.aft = [18, 19, 20].flatMap(i => J.ring[i]); this.top = []; this.bot = []; for (let i = 8; i < 20; i++) { this.top.push(N(i, 0), N(i, 1), N(i, 17)); this.bot.push(N(i, 9), N(i, 8), N(i, 10)); } this.trim = -.02; this.thr = 5200; this.c = Object.fromEntries(J.ctl.map(c => [c.name, c])); this.f = {}; this.t0 = {}; this.alt = 170; this.vis = {}; this.log = []; this.lane = 0; this.R = Object.fromEntries(['bank', 'rud', 'rate', 'grip', 'late', 'steep', 'where', 'mix'].map(k => [k, rnd()])); this.state(); if (opts && new.target === Flight) equip(this, opts, 'light'); }
+  hire(opts) { return hire(this, opts, o => equip(this, o, this.kindOf || 'light')); }
+  // along the flight's own line whatever its heading: how far to starboard of it, how fast, and how far off its heading
+  get across() { return this.pos[2] * this.hc - this.pos[0] * this.hs; } get slide() { return this.vel[2] * this.hc - this.vel[0] * this.hs; } get swing() { const d = this.yaw - this.hd; return this.hd ? Math.atan2(Math.sin(d), Math.cos(d)) : d; }
   avg(l, A) { let x = 0, y = 0, z = 0; for (const i of l) { x += A[i * 3]; y += A[i * 3 + 1]; z += A[i * 3 + 2]; } const n = l.length; return [x / n, y / n, z / n]; }
   state() {
     const { p, v } = this.S, a = this.avg(this.ref, p), b = this.avg(this.aft, p), t = this.avg(this.top, p), u = this.avg(this.bot, p), n = q => { const l = Math.hypot(...q) || 1; return q.map(x => x / l); }, f = n([0, 1, 2].map(k => a[k] - b[k])), up0 = n([0, 1, 2].map(k => t[k] - u[k])), r = n([f[1] * up0[2] - f[2] * up0[1], f[2] * up0[0] - f[0] * up0[2], f[0] * up0[1] - f[1] * up0[0]]), up = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], va = this.avg(this.ref, v), vb = this.avg(this.aft, v), vt = this.avg(this.top, v), vu = this.avg(this.bot, v);
@@ -21,12 +26,12 @@ export class Flight {
   }
   // called every 8 physics steps
   step(dt) {
-    const { S, J, f, c } = this; this.state(); if (!this.gone && this.agl < 1.7 + Math.abs(this.r3[1]) * 6.5 + Math.abs(this.f3[1]) * 6.5 && S.crashed && this.agl < 9) { this.gone = true; this.goneAt = S.time; this.onGone?.(); this.hitV = this.spd; }
+    if (this.o && this.crew_.run(dt)) return; const { S, J, f, c } = this; this.state(); if (!this.gone && this.agl < 1.7 + Math.abs(this.r3[1]) * 6.5 + Math.abs(this.f3[1]) * 6.5 && S.crashed && this.agl < 9) { this.gone = true; this.goneAt = S.time; this.onGone?.(); this.hitV = this.spd; }
     if (!this.gone) this.settle(dt);
     const t = S.time, since = k => t - this.t0[k]; let el, ail, rud, tgt = this.alt; const hyd = this.hyd ?? 1;
     // guidance
-    let climb = clamp((tgt - this.agl) * .12, -4, 5), bank = clamp(-(this.pos[2] - this.lane) * .004 - this.vel[2] * .02 - this.yaw * .6, -.35, .35);
-    if (f.fuel) { const d = since('fuel'), a = this.agl; const V = this.R, sink = 15 + V.steep * 9; climb = a > 34 ? -Math.min(sink, 4 + d * 6) : -Math.max(V.steep < .4 ? 1.8 : 3 + V.steep * 5, a * .42); bank = clamp(-this.yaw * .5, -.15, .15) + (a < 45 ? (V.bank - .5) * .75 * Math.min(1, (45 - a) / 30) : 0); }
+    let climb = clamp((tgt - this.agl) * .12, -4, 5), bank = clamp(-(this.across - this.lane) * .004 - this.slide * .02 - this.swing * .6, -.35, .35);
+    if (f.fuel) { const d = since('fuel'), a = this.agl; const V = this.R, sink = 15 + V.steep * 9; climb = a > 34 ? -Math.min(sink, 4 + d * 6) : -Math.max(V.steep < .4 ? 1.8 : 3 + V.steep * 5, a * .42); bank = clamp(-this.swing * .5, -.15, .15) + (a < 45 ? (V.bank - .5) * .75 * Math.min(1, (45 - a) / 30) : 0); }
     if (f.fuel && this.agl < 95 && !this.gone && this.spd > 60) { const u = 1 - dt * (.02 + this.R.grip * .035); for (let i = 0; i < S.nn; i++) { S.v[i * 3] *= u; S.v[i * 3 + 2] *= u; } } // full flap and spoiler
     if (f.fire && hyd < 1) climb = -13 - this.R.steep * 8;
     if (f.stall) climb = 0;
@@ -43,8 +48,11 @@ export class Flight {
     const put = (k, d) => { const q = c[k]; if (q.dead) return; if (q.jam !== undefined) d = q.jam; q.d += clamp(d - q.d, -dt * 1.6, dt * 1.6); q.set(q.d); };
     if (!this.gone) { put('elevL', el); put('elevR', el); put('ailR', -ail); put('ailL', ail); put('rud', rud); put('flapR', this.flap || 0); put('flapL', this.flap || 0); }
     // engines
-    this.thr = f.stall ? Math.max(0, this.thr - dt * 6000) : clamp(this.thr + (CRUISE - this.spd) * 900 * dt, 1500, 11000); for (const k of ['L', 'R']) { const E = J.eng[k], want = E.on && !this.gone ? this.thr / 2 : 0; E.thrust += (want - E.thrust) * Math.min(1, dt * (want ? 2 : 1.1)); E.rpm = (E.rpm ?? 1) + ((E.on ? 1 : .12) - (E.rpm ?? 1)) * dt * .7; if (E.thrust < 20) continue; const l = E.rs[2], a = this.avg(E.rs[0], S.p), b = this.avg(E.rs[4], S.p), m = Math.hypot(...[0, 1, 2].map(i => a[i] - b[i])) || 1, j = E.thrust * dt / l.length / m; for (const n of l) for (let i = 0; i < 3; i++) S.v[n * 3 + i] += (a[i] - b[i]) * j * S.w[n]; }
-    // failures in progress
+    this.thr = f.stall ? Math.max(0, this.thr - dt * 6000) : clamp(this.thr + ((this.vc ?? CRUISE) - this.spd) * 900 * dt, 1500, 11000); for (const k of ['L', 'R']) { const E = J.eng[k], want = E.on && !this.gone ? this.thr / 2 : 0; E.thrust += (want - E.thrust) * Math.min(1, dt * (want ? 2 : 1.1)); E.rpm = (E.rpm ?? 1) + ((E.on ? 1 : .12) - (E.rpm ?? 1)) * dt * .7; if (E.thrust < 20) continue; const l = E.rs[2], a = this.avg(E.rs[0], S.p), b = this.avg(E.rs[4], S.p), m = Math.hypot(...[0, 1, 2].map(i => a[i] - b[i])) || 1, j = E.thrust * dt / l.length / m; for (const n of l) for (let i = 0; i < 3; i++) S.v[n * 3 + i] += (a[i] - b[i]) * j * S.w[n]; }
+    this.progress(dt, since);
+  }
+  progress(dt, since = k => this.S.time - this.t0[k]) { // failures in progress
+    const { S, J, f } = this;
     if (f.fire) { const d = since('fire'), E = J.eng[f.fire]; if (d < 9) { for (const b of E.py) { S.fb[b] *= 1 - dt * .42; S.fy[b] *= 1 - dt * .42; } for (const i of J.sets['pyl' + f.fire]) for (let k = 0; k < 3; k++) { const n = S.t[i * 3 + k]; for (const b of S.adjB[n]) if (S.bt[b] === 0) { const u = 1 - dt * .4; S.fy[b] *= u; S.fb[b] *= u; } S.dmg[n] += dt * .06; } } this.hyd = Math.min(f.ctl || f.blow || f.tail ? this.hyd ?? 1 : 1, clamp(1 - (d - 2 - this.R.late * 3) / 2.5, this.R.grip * .45, 1)); }
     if (f.wing) { const w = J.wing[f.wing], d = since('wing'); if (d < 2.5) this.weaken(w, dt, this.at0); }
     if (f.tail && since('tail') < 2.2) for (const n of this.cutT) for (const b of S.adjB[n]) { const u = 1 - dt * (S.bt[b] === 2 ? 2.6 : 1.9); S.fy[b] *= u; S.fb[b] *= u; }
@@ -52,7 +60,7 @@ export class Flight {
   weaken(w, dt, at = 1) { const S = this.S; for (let s = at; s < at + 3; s++) for (const n of w.loops[s]) for (const b of S.adjB[n]) { const u = 1 - dt * (S.bt[b] === 2 ? 2.4 : 1.5); S.fy[b] *= u; S.fb[b] *= u; } }
   // ---- the buttons
   fail(kind) {
-    const { S, J, f, c } = this, side = k => f[k] === 'L' ? 'R' : 'L'; if (this.gone) return null; let s = null;
+    if (this.o) { const own = this.crew_.fail(kind); if (own) return own === 'no' ? null : this.f[kind]; } else if (EXTRA.has(kind)) return null; const { S, J, f, c } = this, side = k => f[k] === 'L' ? 'R' : 'L'; if (this.gone) return null; let s = null;
     const pick = () => rnd() < .5 ? 'L' : 'R', V = this.R;
     if (kind === 'fire') { if (f.fire) return null; s = f.wing ? side('wing') : pick(); f.fire = s; J.eng[s].on = false; }
     else if (kind === 'fuel') { if (f.fuel) return null; f.fuel = s = 'both'; J.eng.L.on = J.eng.R.on = false; }

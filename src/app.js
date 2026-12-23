@@ -11,5 +11,6 @@ async function open(want) {
   else if (name === 'jet') { $('load').hidden = false; await progress(.3, 'Rolling out the ' + document.querySelector(`[data-app-go="${want}"]`).textContent); try { await loaded.jet.pick(AIR[want]); } catch (e) { console.error(e); } $('load').hidden = true; }
   now = want; busy = false;
 }
+document.addEventListener('tl-craft', e => { now = Object.keys(AIR).find(k => AIR[k] === e.detail) || now; for (const b of document.querySelectorAll('[data-app-go]')) b.setAttribute('aria-pressed', b.dataset.appGo === now); }); // a replay brought its own aircraft
 document.addEventListener('click', e => { const b = e.target.closest('[data-app-go]'); if (b) { b.blur(); open(b.dataset.appGo); } });
 open(q.get('app') || ((AIR[kept()] || kept() === 'ship') && !document.querySelector(`[data-app-go="${kept()}"]`).hidden ? kept() : 'jet'));

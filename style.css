@@ -55,3 +55,23 @@ body[data-jreplay] #j-live{display:block}body[data-jreplay] :is(#j-again,#j-repl
 @media(max-width:900px){header{gap:6px;padding:10px 12px;right:0;width:auto}header strong{font-size:19px}header nav{gap:0}header nav button{padding:0 8px;font-size:15px}.unit{top:54px;right:10px;font-size:13px;min-height:36px}#j-track{top:92px}}
 @media(max-width:900px) and (max-height:500px){#j-track{top:92px}}
 @media(max-width:480px){header{gap:2px;padding:10px 8px}header strong{font-size:15px;white-space:nowrap}header nav button{padding:0 6px;font-size:14px}}
+
+/* side menu */
+.side{right:0;top:0;bottom:0;width:min(380px,92vw);z-index:6;border-radius:0;display:flex;flex-direction:column}
+.side-top{display:flex;align-items:center;gap:6px;padding:8px 8px 0 14px;border-bottom:1.5px solid var(--ink)}.side-top .tabs{flex:1}.sheet .tabs button{border:0;padding:0 11px;border-radius:3px 3px 0 0}.sheet .tabs button[aria-selected=true]{background:var(--ink);color:var(--pink)}.sheet .side-x{border:0;flex:none;text-decoration:underline;text-underline-offset:3px}
+.side-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:6px 16px 24px}.opt{padding:12px 0;border-bottom:1px solid #1d141840}.opt:last-child{border:0}.opt-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 6px;font-size:17px;font-weight:700}.opt p{margin:0}.opt .hint{margin-top:8px;font-size:14px;line-height:1.35}
+.side button[aria-pressed=true]{background:var(--ink);color:var(--pink)}.side button.hot{background:var(--red);border-color:var(--red);color:#fff}.side button.hot:hover:enabled{background:#ff3a2e}.side .tog{min-width:64px}.side .tog[aria-checked=true]{background:var(--ink);color:var(--pink)}
+@media(max-width:600px) and (orientation:portrait){.side{left:0;width:auto;top:auto;height:56%;box-shadow:0 -14px 40px #0007}}
+/* touch mode: tools take the place of the failure and camera buttons, so the aircraft stays reachable */
+body{-webkit-user-select:none;user-select:none}
+#j-tools{display:none;flex:1 0 100%}.touching #j-tools{display:flex}.touching :is(#j-fails,#j-cams){display:none!important}#j-tools button{min-height:48px;font-size:17px;font-weight:700}
+@media(max-width:900px){#j-tools{flex:none}}
+.ticks i.pin{background:#fff;top:-7px;height:22px;border-radius:2px}
+.entry{padding:10px 0;border-top:1px solid #1d141833}.entry:first-child{border:0;padding-top:0}.entry .sub{font-size:14px;margin:2px 0 8px}.entry input[type=text]{width:100%;min-height:40px;padding:4px 8px;font:inherit;font-weight:700;color:var(--ink);background:#fff6;border:1.5px solid #1d141855;border-radius:3px;-webkit-user-select:text;user-select:text}
+/* flying it yourself */
+.crew{margin:8px 0 0;max-width:250px;font-size:15px;font-weight:600}.crew[data-level="1"]{color:#ffd9a0}.crew[data-level="2"]{color:#ffb3a8}.tag{position:fixed;right:14px;top:104px;margin:0;padding:3px 10px;background:var(--red);font-weight:800}
+.fly{position:fixed;inset:auto 0 0 0;height:0;z-index:3;touch-action:none}.fly .pad{position:absolute;right:26px;bottom:120px;width:150px;height:150px;border-radius:50%;background:#0007;border:2px solid #fff8;touch-action:none}.fly .pad i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:var(--pink)}
+.fly .lever{position:absolute;left:-54px;bottom:178px;width:160px;height:44px;transform:rotate(-90deg);background-image:linear-gradient(#fffc,#fffc)}.fly .switches{position:absolute;left:62px;bottom:120px;display:flex;flex-direction:column;gap:6px}.fly .switches button{background:#0009;min-width:104px}.fly .switches button[aria-pressed=true]{background:var(--pink);color:var(--ink)}
+.flying :is(#j-fails,#j-cams){display:none!important}body[data-jreplay] .fly,.side-open .fly{display:none}
+@media(max-width:900px) and (orientation:portrait){#j-fails{grid-template-columns:repeat(4,1fr)}#j-fails button{min-height:46px}}
+@media(max-height:500px){.flying #j-root .tally{display:flex;gap:18px;align-items:baseline;width:auto}.flying #j-root .tally>span,.flying #j-root .tally dl div:nth-child(n+3),.flying .tally .feed{display:none}.flying #j-root .tally dl{display:flex;gap:16px}.fly .pad{bottom:96px}.fly .switches{bottom:96px}.fly .lever{bottom:154px}}
