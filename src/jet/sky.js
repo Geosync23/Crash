@@ -1,6 +1,7 @@
 // Sky: analytic golden-hour gradient, a once-baked raymarched cloud panorama, aerial haze, and low drifting wisps.
 import * as THREE from 'three';
 import { LOOK } from './maps.js';
+import { townUniforms } from './town-shade.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const ELEV = 16.5 * Math.PI / 180, AZ = 57 * Math.PI / 180;              // sun: ahead and to the right (+z) of the +x flight path
@@ -25,7 +26,7 @@ vec3 skyGrad(vec3 d){
   return c+uPal[6]*(.10*m4+.30*m16);
 }`;
 
-export const hazeUniforms = { uPal: { value: LOOK.valley.pal.map(p => V3(...p)) }, uSun: { value: SUN.clone() }, uHaze: { value: new THREE.Vector4(1 / 7000, 1 / 750, 6000, 7900) } };   // density, inverse scale height, fade-out start/end
+export const hazeUniforms = { ...townUniforms, uPal: { value: LOOK.valley.pal.map(p => V3(...p)) }, uSun: { value: SUN.clone() }, uHaze: { value: new THREE.Vector4(1 / 7000, 1 / 750, 6000, 7900) } };   // density, inverse scale height, fade-out start/end
 // change the light: SUN and the shared uniforms are updated in place, so every material follows
 export function setLook(L) { SUN.set(...L.sun).normalize(); hazeUniforms.uSun.value.copy(SUN); hazeUniforms.uHaze.value.set(...L.haze); L.pal.forEach((p, i) => hazeUniforms.uPal.value[i].set(...p)); }
 export const hazeChunk = /* glsl */`

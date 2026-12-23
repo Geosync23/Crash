@@ -8,7 +8,7 @@ export const VERSION = [1, 0], EXT = '.tlreplay';
 const MAGIC = 'TLREPLAY', MAXFILE = 160e6, MAXRAW = 420e6, PQ = 512, BQ = 80, bad = m => { throw new Error(m || 'This replay file is damaged. The assessor has declined it.'); };
 const ENC = new TextEncoder(), DEC = new TextDecoder(), rest = () => new Promise(r => setTimeout(r, 0));
 // ---- whole numbers in as few bytes as they need
-class Out {
+export class Out {
   constructor(n = 65536) { this.b = new Uint8Array(n); this.n = 0; }
   room(k) { if (this.n + k > this.b.length) { const c = new Uint8Array(Math.max(this.b.length * 2, this.n + k)); c.set(this.b); this.b = c; } }
   u(x) { this.room(8); const b = this.b; while (x > 127) { b[this.n++] = x % 128 | 128; x = Math.floor(x / 128); } b[this.n++] = x; }
@@ -16,7 +16,7 @@ class Out {
   raw(a) { this.room(a.length); this.b.set(a, this.n); this.n += a.length; }
   done() { return this.b.subarray(0, this.n); }
 }
-class In {
+export class In {
   constructor(b) { this.b = b; this.i = 0; }
   u() { let x = 0, m = 1; for (let k = 0; k < 8; k++) { if (this.i >= this.b.length) bad(); const c = this.b[this.i++]; x += (c & 127) * m; if (c < 128) return x; m *= 128; } return bad(); }
   s() { const x = this.u(); return x % 2 ? -(x + 1) / 2 : x / 2; }

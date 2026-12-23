@@ -75,3 +75,5 @@ body{-webkit-user-select:none;user-select:none}
 .flying :is(#j-fails,#j-cams){display:none!important}body[data-jreplay] .fly,.side-open .fly{display:none}
 @media(max-width:900px) and (orientation:portrait){#j-fails{grid-template-columns:repeat(4,1fr)}#j-fails button{min-height:46px}}
 @media(max-height:500px){.flying #j-root .tally{display:flex;gap:18px;align-items:baseline;width:auto}.flying #j-root .tally>span,.flying #j-root .tally dl div:nth-child(n+3),.flying .tally .feed{display:none}.flying #j-root .tally dl{display:flex;gap:16px}.fly .pad{bottom:96px}.fly .switches{bottom:96px}.fly .lever{bottom:154px}}
+/* one tap clears the screen */
+#j-bare{position:fixed;right:14px;top:150px;z-index:3;min-height:40px;background:#0007;color:#fff}.bare :is(.deck,.tally,.unit,#j-track,.tag,header){display:none!important}.bare #j-bare{opacity:.45;top:10px}.side-open #j-bare,.jrep #j-bare{display:none}@media(max-height:500px){#j-bare{top:140px}.flying #j-bare{top:96px}.bare #j-bare{top:10px}}

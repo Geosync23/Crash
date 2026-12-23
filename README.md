@@ -24,6 +24,8 @@ Then go to http://localhost:8000. Add `?app=cars`, `jet`, `a320`, `dolphin` or `
 - `src/jet/gear.js`, `pilot.js`, `heli.js`, `failures.js`: landing gear, the crew, and everything that can go wrong
 - `src/jet/scenarios.js`: landings, take-offs and runway collisions
 - `src/jet/maps.js`, `airport.js`, `surface.js`, `sea.js`, `water.js`: the three places, the airport, and what each surface does to an aircraft
+- `src/jet/city.js`, `city-plan.js`, `town-shade.js`: Downtown, its streets and its light
+- `src/jet/building.js`, `building-look.js`, `rubble.js`: buildings that carry real loads, break and collapse
 - `src/jet/rescue*.js`: fire engines, ambulances, lifeboats and their crews
 - `src/jet/tune.js`, `touch.js`: physics settings and damage by hand
 - `src/jet/tape.js`, `tape-file.js`: recording, the replay library and replay files

@@ -56,7 +56,7 @@ const PARKED = [[-620, -366, -Math.PI / 2, 1, 0], [-545, -366, -Math.PI / 2, 1, 
 
 // ---------- geometry: 0 paint, 1 curtain glass, 2 corrugated, 3 lamp, 4 sign, 5 cloth in the wind, 6 turning (uv = pivot), 7 gloss ----------
 const srgb = (() => { const c = new THREE.Color(); return h => { c.set(h); return [c.r, c.g, c.b]; }; })();
-export function builder() {
+export function builder(SIGN = ROWS, SW = 1024, SH = 1024) {
   const P = [], N = [], C = [], U = []; const B = {
     tri(a, b, c, k, m = 0, u) { const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1; [a, b, c].forEach((p, i) => { P.push(...p); N.push(n[0] / l * 127, n[1] / l * 127, n[2] / l * 127, 0); C.push(...k.map(v => clamp(Math.sqrt(v)) * 255), m * 16 + 8); U.push(...(u ? u[i] : [0, 0])); }); },
     quad(a, b, c, d, k, m, u) { B.tri(a, b, c, k, m, u && [u[0], u[1], u[2]]); B.tri(a, c, d, k, m, u && [u[0], u[2], u[3]]); },
@@ -69,10 +69,10 @@ export function builder() {
     get tris() { return P.length / 9; },
     geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(N), 4, true)); g.setAttribute('col', new THREE.BufferAttribute(new Uint8Array(C), 4, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g; } }; return B;
 }
-const SW = 1024, SH = 1024, SIGN = {}, TEXT = [ // key, text, background or null for cut-out letters, ink
+const ROWS = {}, TEXT = [ // key, text, background or null for cut-out letters, ink
   ['name', 'TOTAL LOSS INTERNATIONAL', null, '#d92a20'], ['arr', 'ARRIVALS (ESTIMATED)', '#123f46', '#f7c3cd'], ['dep', 'DEPARTURES (MOSTLY)', '#123f46', '#e9ebe8'], ['fire', 'FIRE STATION 1  NEARLY THERE', '#d92a20', '#ffffff'], ['mro', 'WRITE-OFF MAINTENANCE', '#e9ebe8', '#123f46'], ['odj', 'OVERDUE JETS', '#2a2350', '#e8a317'], ['h13', 'HANGAR 13  VACANT', '#e9ebe8', '#d92a20'], ['fuel', 'FLAMMABLE, OBVIOUSLY', '#e9b63a', '#16181a'],
   ['ad1', 'LOST LUGGAGE? SO HAVE WE', '#f7c3cd', '#123f46'], ['ad2', 'FULLY COMPREHENSIVE*   *NO', '#123f46', '#f7c3cd'], ['ad3', 'DELAYED REACTION ESPRESSO', '#6b4427', '#f4e3c8'], ['park', 'LONG STAY. PERMANENT IN SOME CASES', '#e9ebe8', '#123f46'], ['gate', 'GATES 1 TO 5. 3 IS MISSING', '#e9b63a', '#16181a'], ['rent', 'NO-CLAIMS CAR HIRE (WAS)', '#d92a20', '#f7c3cd'], ['hold', 'HOLD SHORT. THINK IT OVER', '#d92a20', '#ffffff'], ['tl', 'TOTAL LOSS AIR', null, '#d92a20']];
-function signSheet() { const c = document.createElement('canvas'); c.width = SW; c.height = SH; const x = c.getContext('2d'), rh = SH / TEXT.length; TEXT.forEach(([k, s, bg, ink], i) => { x.font = `800 ${rh * .66}px system-ui, "Segoe UI", Arial, sans-serif`; const w = Math.min(SW, Math.ceil(x.measureText(s).width + rh * .7)); if (bg) { x.fillStyle = bg; x.fillRect(0, i * rh, w, rh); } x.fillStyle = ink; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText(s, w / 2, (i + .54) * rh, w - 8); SIGN[k] = { y: i * rh + (bg ? 0 : 2), h: rh - (bg ? 0 : 4), w }; }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t; }
+export function makeSheet(TEXT, SIGN, SW, SH) { const c = document.createElement('canvas'); c.width = SW; c.height = SH; const x = c.getContext('2d'), rh = SH / TEXT.length; TEXT.forEach(([k, s, bg, ink], i) => { x.font = `800 ${rh * .66}px system-ui, "Segoe UI", Arial, sans-serif`; const w = Math.min(SW, Math.ceil(x.measureText(s).width + rh * .7)); if (bg) { x.fillStyle = bg; x.fillRect(0, i * rh, w, rh); } x.fillStyle = ink; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText(s, w / 2, (i + .54) * rh, w - 8); SIGN[k] = { y: i * rh + (bg ? 0 : 2), h: rh - (bg ? 0 : 4), w }; }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t; }
 const DIG = '0123456789LRC'; function digitSheet() { const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 128); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.font = '700 154px "Arial Narrow", Arial, sans-serif'; [...DIG].forEach((d, i) => { x.save(); x.translate((i + .5) * 78, 119); const w = x.measureText(d).width; x.scale(62 / w * (d === '1' ? .62 : 1), 1); x.fillText(d, 0, 0); x.restore(); }); const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t; }
 
 const LIV = [['#e9ebe8', '#123f46', '#d92a20'], ['#f3efe2', '#2a2350', '#e8a317'], ['#e9ebe8', '#d92a20', '#f7c3cd']].map(l => l.map(srgb));
@@ -122,47 +122,47 @@ function buildings(big, sm) {
 
 // ---------- shaders ----------
 const HEAD = '#define TX(s,u) textureLod(s,u,0.)\n';
-const AV = C => /* glsl */`${HEAD}
+export const AV = C => /* glsl */`${HEAD}
 in vec4 col; in vec4 o; out vec3 vL,vW,vN,vC; out vec2 vU; flat out float vM; flat out float vS; ${C}
 void main(){ vec3 p=position, n=normal.xyz; float m=floor(col.a*255./16.); vC=col.rgb*col.rgb;
   if(m==5.){ float k=uv.x; p.z+=sin(uTime*5.-k*1.6+o.x)*k*.10+k*.42; p.y+=sin(uTime*3.7-k*1.3)*k*.05-k*k*.055; } if(m==6.){ float a=uTime*1.2, c=cos(a), s=sin(a); vec2 q=p.xz-uv; p.xz=uv+vec2(q.x*c-q.y*s,q.x*s+q.y*c); n.xz=vec2(n.x*c-n.z*s,n.x*s+n.z*c); }
-  vL=p; vW=p+o.xyz; vN=n; vU=uv; vM=m; vS=cloudSh(o.xz+floor(p.xz/60.)*60.); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
-const AF = (C, H) => /* glsl */`#define TX(s,u) texture(s,u)
+  vL=p; vW=p+o.xyz; vN=n; vU=uv; vM=m; vS=cloudSh(o.xz+floor(p.xz/60.)*60.)*townSh(vW+n*2.2+vec3(0.,.2,0.)); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+export const AF = (C, H) => /* glsl */`#define TX(s,u) texture(s,u)
 in vec3 vL,vW,vN,vC; in vec2 vU; flat in float vM; flat in float vS; uniform sampler2D uSign; ${C}${H}
 void main(){ vec3 N=normalize(vN), V=normalize(vW-cameraPosition), c=vC; vec2 q=abs(N.y)>.6?vL.xz:vec2(dot(vL.xz,vec2(-N.z,N.x)),vL.y); vec4 n=texture(uNoise,q*vec2(.12,.05)); float nl=max(dot(N,uSun),0.), ao=.62+.38*smoothstep(0.,5.,vL.y); vec3 e=vec3(0.);
   if(vM==2.){ float w=fwidth(q.x); float s=abs(fract(q.x*.9)-.5)*2.; c*=mix(.70+.42*s,.91,smoothstep(.2,.7,w)); c*=.85+.3*n.g; } else if(vM==4.){ vec4 t=texture(uSign,vU); if(t.a<.45||dot(N,V)>0.) discard; c=t.rgb; e=c*.10; } else if(vM==3.){ e=c*3.2; } else c*=(.90+.2*n.r)*(.90+.2*n.g);
-  vec3 L=uSunC*nl*vS*1.12+uSkyC*(.62+.38*N.y)+uBnc*max(.55-N.y*.45,0.); vec3 k=c*L*ao+e;
+  vec3 L=uSunC*nl*vS*1.12+uSkyC*(.62+.38*N.y)+uBnc*max(.55-N.y*.45,0.); vec3 k=c*L*ao+e+c*vec3(1.,.6,.28)*townLamp(vW.xz)*1.5*exp(-max(vL.y-5.,0.)*.4);
   if(vM==1.){ vec2 w=max(fwidth(q),vec2(1e-3)), g=vec2(q.x/2.4,q.y/3.3); vec2 f=abs(fract(g)-.5); float bar=max(smoothstep(.5-.05-w.x/2.4,.5-.03,f.x)*min(1.,.4/w.x),smoothstep(.5-.06-w.y/3.3,.5-.04,f.y)*min(1.,.4/w.y)); ivec2 id=ivec2(floor(g)); float h=h21(id+int(N.z*3.)*77); vec3 r=reflect(V,normalize(N+vec3(h-.5,(h21(id+9)-.5),0.)*.018)); float fr=.10+.9*pow(1.-max(-dot(V,N),0.),4.); vec3 sk=r.y>0.?skyGrad(vec3(r.x,max(r.y,.02),r.z)):vec3(.10,.09,.06); vec3 in_=mix(vec3(.030,.045,.055),vec3(1.,.62,.30)*(.10+.22*h),step(.72,h))*(.6+.6*fract(g.y)); k=mix(in_,sk,clamp(fr+.30,0.,1.)); k+=uSunC*pow(max(dot(r,uSun),0.),420.)*5.*vS; k=mix(k,vec3(.30,.31,.31)*L,bar*.85); }
-  if(vM==7.){ vec3 r=reflect(V,N); float fr=.04+.55*pow(1.-max(-dot(V,N),0.),5.); k+=(r.y>0.?skyGrad(vec3(r.x,max(r.y,.02),r.z)):vec3(.08,.07,.05))*fr+uSunC*pow(max(dot(r,uSun),0.),90.)*.35*vS; }
+  if(vM==7.){ vec3 r=reflect(V,N); float fr=.04+.40*pow(1.-max(-dot(V,N),0.),5.); k+=(r.y>0.?skyGrad(vec3(r.x,max(r.y,.02),r.z)):vec3(.08,.07,.05))*fr+uSunC*pow(max(dot(r,uSun),0.),90.)*.35*vS; }
   gl_FragColor=vec4(haze(k,vW),1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 // markings: flat shapes drawn with exact pixel coverage, so lines neither shimmer nor blur. b = half sizes, kind, colour
-const MV = (C, sv) => /* glsl */`${HEAD}#include <common>
+export const MV = (C, sv) => /* glsl */`${HEAD}#include <common>
 #include <shadowmap_pars_vertex>
 in vec4 q,b; in vec2 uvd; in vec4 o; out vec3 vW; out vec2 vQ,vT; flat out vec4 vB; uniform float uPx; ${C}
 void main(){ vec3 c=vec3(position.x,.0,position.z)+o.xyz; float d=distance(c,cameraPosition), pad=clamp(d*uPx,.05,4.); vec2 h=b.xy+pad, ax=q.zw; vec2 s=q.xy*h; vW=c; vW.xz+=ax*s.x+vec2(-ax.y,ax.x)*s.y; vQ=s; vT=vec2(mix(uvd.x,uvd.y,s.y/b.y*.5+.5),0.); vB=b; ${sv}
   gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); vec3 e=vW+normalize(cameraPosition-vW)*min(.03+d*.004,d*.5); vec4 z=projectionMatrix*viewMatrix*vec4(e,1.); gl_Position.z=z.z/z.w*gl_Position.w; }`;
-const MF = (C, H, S, P) => /* glsl */`#define TX(s,u) texture(s,u)
+export const MF = (C, H, S, P) => /* glsl */`#define TX(s,u) texture(s,u)
 in vec3 vW; in vec2 vQ,vT; flat in vec4 vB; uniform sampler2D uDg; uniform vec2 uOrg; ${S}${C}${P}${H}
 void main(){ vec2 f=max(fwidth(vQ),vec2(1e-3)); vec2 k=clamp((vB.xy-abs(vQ))/f+.5,0.,1.)*min(vec2(1.),2.*vB.xy/f); float a=k.x*k.y; vec2 p=vW.xz-uOrg; vec4 n1=texture(uNoise,p*(1640./4096.)), n2=texture(uNoise,p*(180./4096.)); vec3 c=vB.w<.5?vec3(.62,.61,.57):vB.w<1.5?vec3(.62,.36,.03):vB.w<2.5?vec3(.013,.013,.014):vec3(.45,.03,.02);
   if(vB.z>.5&&vB.z<1.5){ float g=texture(uDg,vec2(vT.x,(vQ.x/vB.x*.5+.5)*.98+.01)).r; a*=clamp((g-.5)/max(fwidth(g),.06)+.5,0.,1.); }
   if(vB.z>1.5){ float s=texture(uNoise,vec2(vQ.x*.0021,vQ.y*.21)).g, t=texture(uNoise,vec2(vQ.x*.011,vQ.y*.9)).r; vec2 e=1.-abs(vQ)/vB.xy; a*=smoothstep(.0,.35,e.x)*smoothstep(0.,.55,e.y)*smoothstep(.25,.75,s*.6+t*.5)*.85; } else a*=.62+.38*smoothstep(.12,.5,n2.r*.6+n1.r*.5);
   if(a<.01) discard; float sc=0., ch=0.; vec2 pu=paintUV(p); if(inPaint(pu)){ vec4 z=textureLod(uPaintT,pu,0.); sc=smoothstep(.1,.75,z.g); ch=smoothstep(.2,.8,textureLod(uDig,pu,0.).g); } c=mix(c,vec3(.014,.012,.011),sc*.94); a*=1.-ch*.7;
-  float sh=min(treeSh(p),dynSh())*cloudSh(p); vec3 L=uSunC*sh*max(uSun.y,0.)+(uSkyC+uBnc*.5)*mix(.78,1.,sh); vec3 r=c*L+c*lamps(vW,vec3(0.,1.,0.)); gl_FragColor=vec4(haze(r,vW),a);
+  float sh=min(treeSh(p),dynSh())*cloudSh(p)*townSh(vW+vec3(0.,.3,0.)); vec3 L=vec3(1.,.6,.28)*townLamp(vW.xz)*1.4+uSunC*sh*max(uSun.y,0.)+(uSkyC+uBnc*.5)*mix(.78,1.,sh); vec3 r=c*L+c*lamps(vW,vec3(0.,1.,0.)); gl_FragColor=vec4(haze(r,vW),a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 // lamps: c.w 0 steady, 1 approach glide lights (red below the angle in s), 2 rotating beacon, 3 chasing strobe (phase in s)
-const LV = /* glsl */`in vec4 p,c; in float s; in vec4 o; uniform float uTime, uPx; out vec2 vQ; out vec3 vC;
+export const LV = /* glsl */`in vec4 p,c; in float s; in vec4 o; uniform float uTime, uPx; out vec2 vQ; out vec3 vC;
 void main(){ vec3 w=p.xyz+o.xyz, v=cameraPosition-w; float d=length(v); vec3 k=c.rgb; float g=1.; if(c.w>.5&&c.w<1.5){ float a=atan(v.y,-v.x)*57.2958; k=a>s?vec3(1.,.95,.85):vec3(1.,.05,.02); g=v.x<0.?1.8:.0; } else if(c.w>1.5&&c.w<2.5){ float a=atan(v.z,v.x)-uTime*2.; float e=cos(a); k=e>0.?vec3(1.):vec3(.1,1.,.35); g=.15+6.*pow(abs(e),60.); } else if(c.w>2.5){ g=smoothstep(.10,.0,abs(fract(uTime*1.1-s)-.5))*4.; }
   float m=d*uPx*1.1, r=max(p.w,m), dim=min(1.,p.w*2.6/m); g*=mix(.25,1.,dim)*smoothstep(7500.,3000.,d); vec4 e=viewMatrix*vec4(w,1.); float n=1.-min(.5,.6/d); e.xyz*=n; e.xy+=position.xy*r*2.6*n; vQ=position.xy; vC=k*g; gl_Position=g<.004?vec4(2.,2.,2.,1.):projectionMatrix*e; }`;
-const LF = 'in vec2 vQ; in vec3 vC; void main(){ float r=dot(vQ,vQ); if(r>1.) discard; float a=exp(-r*22.)*3.+exp(-r*5.)*.28*(1.-r); gl_FragColor=vec4(vC*a,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+export const LF = 'in vec2 vQ; in vec3 vC; void main(){ float r=dot(vQ,vQ); if(r>1.) discard; float a=exp(-r*22.)*3.+exp(-r*5.)*.28*(1.-r); gl_FragColor=vec4(vC*a,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 
 export class Airport {
   constructor(w, L, G) { // G: the world's shared shader text
-    this.w = w; this.L = L; const U = this.U = { ...w.U, uSign: { value: null }, uDg: { value: null }, uPx: { value: .001 } }; this.sheet = signSheet(); this.dig = digitSheet(); U.uSign.value = this.sheet; U.uDg.value = this.dig; const A = builder(), B = builder(); buildings(A, B); this.tris = [A.tris, B.tris]; const SM = THREE.ShaderMaterial;
+    this.w = w; this.L = L; const U = this.U = { ...w.U, uSign: { value: null }, uDg: { value: null }, uPx: { value: .001 } }; this.sheet = makeSheet(TEXT, ROWS, 1024, 1024); this.dig = digitSheet(); U.uSign.value = this.sheet; U.uDg.value = this.dig; const A = builder(), B = builder(); buildings(A, B); this.tris = [A.tris, B.tris]; const SM = THREE.ShaderMaterial;
     const inst = (g, n = 9) => { const i = new THREE.InstancedBufferGeometry(); i.index = g.index; for (const k in g.attributes) i.setAttribute(k, g.attributes[k]); const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); i.setAttribute('o', a); i.instanceCount = 0; return i; };
     const mat = new SM({ vertexShader: AV(G.COMMON), fragmentShader: AF(G.COMMON, G.haze), uniforms: U, side: THREE.DoubleSide }), mesh = (g, m, order) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = order; w.group.add(q); return q; }, ga = A.geo(); this.big = mesh(inst(ga), mat, 4); this.small = mesh(inst(B.geo()), mat, 4);
     this.lu = Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.lights), U); this.marks = mesh(inst(this.markings()), new SM({ vertexShader: MV(G.COMMON, G.SHADOWV), fragmentShader: MF(G.COMMON, G.haze, G.SHADOWF, G.PAINT), uniforms: this.lu, lights: true, transparent: true, depthWrite: false }), -9); this.marks.receiveShadow = true;

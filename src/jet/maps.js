@@ -1,11 +1,13 @@
 // The three places. Each entry: how the land is shaped, what grows on it, what it is made of, and its light.
 // Everything repeats every 4096 m in x and z, like the tile it is drawn from.
 import { layout } from './airport.js';
+import { plan } from './city-plan.js';
 const T = 4096, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, wrap = d => d - T * Math.round(d / T);
 export const MAPS = [
   { id: 'valley', name: 'Farm valley', blurb: 'Soft soil, hedges, witnesses.' },
   { id: 'alps', name: 'High Alps', blurb: 'Deep snow, hard rock, thin excuses.' },
-  { id: 'ocean', name: 'Open ocean', blurb: 'Water is only soft at low speed.' }];
+  { id: 'ocean', name: 'Open ocean', blurb: 'Water is only soft at low speed.' },
+  { id: 'city', name: 'Downtown', blurb: 'Twenty buildings, all of them insured. For now.' }];
 const D = Math.PI / 180, dir = (el, az) => [Math.cos(el * D) * Math.cos(az * D), Math.sin(el * D), Math.cos(el * D) * Math.sin(az * D)];
 // sky palette: zenith, middle and horizon, each away from the sun then towards it, and the glow round the sun
 export const LOOK = {
@@ -16,8 +18,11 @@ export const LOOK = {
   ocean: { sun: dir(34, 62), sunC: [1, .93, .80], power: 6.2, land: 2.45, sky: [.33, .46, .64], bounce: [.16, .17, .14], fog: [.66, .78, .86], haze: [1 / 13000, 1 / 600, 6400, 7900], pal: [[.018, .095, .34], [.028, .12, .38], [.070, .25, .56], [.13, .33, .60], [.34, .56, .76], [.70, .80, .84], [.85, .74, .56]],
     cloud: [[1.25, 1.14, .98], [.27, .34, .44], [.36, .50, .74], [.12, .16, .19], [.95, .97, 1]], clear: .02, off: [90210, 33100], disc: [1, .93, .80], core: [1, .97, .90], wisp: [1, .97, .92], low: [560, 12], under: [.02, .085, .12], dirt: [.40, .315, .200], vol: [[3.8, 3.4, 2.9], [.74, .90, 1.1]] },
 };
+LOOK.city = { sun: dir(12.5, 152), sunC: [1, .62, .38], power: 5.6, land: 2.45, sky: [.29, .31, .48], bounce: [.17, .12, .10], fog: [.52, .42, .48], haze: [1 / 6500, 1 / 420, 6000, 7900], pal: [[.045, .070, .25], [.075, .10, .27], [.17, .17, .39], [.42, .29, .38], [.56, .39, .49], [1.20, .62, .33], [1, .50, .24]],
+  cloud: [[1.15, .62, .38], [.20, .20, .33], [.28, .30, .54], [.17, .10, .09], [.95, .56, .50]], clear: .03, off: [140300, 77100], disc: [1, .60, .34], core: [1, .80, .56], wisp: [1, .62, .46], low: [300, 18], under: [.12, .11, .12], dirt: [.135, .083, .048], vol: [[3.4, 2.2, 1.4], [.60, .62, .86]] };
 const lane = (x, z) => ss(245, 290, Math.abs(wrap(z))), ISLETS = [[1500, 640, 120, 7], [1660, 760, 70, 5], [-1450, 820, 150, 14], [-700, 1250, 90, 6], [650, 1420, 200, 30], [2000, -900, 110, 9], [1870, 330, 46, 3]];
 export const DEF = {
+  city: { n: 3, town: () => plan({}), air: () => layout({ id: 'city', x: 0, z: -560, elev: 5, keep: lane }) },
   valley: { n: 0, air: () => layout({ id: 'valley', x: 0, z: -560, elev: 5, keep: lane }) },
   alps: { n: 1, air: () => layout({ id: 'alps', x: 0, z: -560, elev: 6, keep: lane }), erode: 130000,
     // one great wall north of the field, lower ranges to the south, both part of the same massif because the tile wraps

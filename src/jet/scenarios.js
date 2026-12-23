@@ -16,7 +16,7 @@ const meet = (a, b) => { const c = Math.cos(a.heading), s = Math.sin(a.heading),
 const along = (r, d, off = 0) => ({ x: r.x + Math.cos(r.heading) * d - Math.sin(r.heading) * off, z: r.z + Math.sin(r.heading) * d + Math.cos(r.heading) * off });
 export function plan(id, { world, craft, rival, pilots, height, rr, manual }) {
   const R = Object.fromEntries(world.runways.map(r => [r.id, r])), A = world.runways[0], B = world.runways[1], C = world.runways[2], base = { pilots }, far = APP[craft.id] || 2300;
-  if (id === 'usual') return { main: { ...base, start: 'air', heading: 0, alt: Math.min(height || rr(...craft.alt), craft.id === 'dolphin' ? 2500 : 6000), x: rr(-1900, -200), z: rr(-130, 130) } };
+  if (id === 'usual') return { main: { ...base, start: 'air', heading: 0, alt: Math.min(height || rr(...craft.alt), craft.id === 'dolphin' ? 2500 : 6000), x: world.map === 'city' && !height ? 450 - craft.cruise * rr(7, 13) : rr(-1900, -200), z: world.map === 'city' ? 40 + rr(-90, 90) : rr(-130, 130) } };
   const heli = craft.id === 'dolphin', land = { ...base, start: 'approach', runway: A, dist: far }, go = { ...base, start: 'takeoff', runway: A };
   if (id === 'land') return { main: { ...land, runway: Math.random() < .6 ? A : B }, say: 'Cleared to land.' };
   if (id === 'takeoff') return { main: { ...go, runway: Math.random() < .6 ? A : B }, say: 'Cleared for take-off.' };

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Total Loss crash lab</title>
-<meta name="claude:search" content="Total Loss is a 3D crash simulator game with real-time soft-body physics. Fly, land or sabotage a private jet, an airliner or a helicopter over farmland, mountains or the ocean: engine fires, lost wings, slow leaks, runway and mid-air collisions, damage by hand, with rescue crews and saved replays. Place cars, walls and ramps in a test hall and watch metal crumple and glass shatter, or steam an expedition ship into an iceberg and watch it flood and sink, then read the pink insurance claim form.">
+<meta name="claude:search" content="Total Loss is a 3D crash simulator game with real-time soft-body physics. Fly, land or sabotage a private jet, an airliner or a helicopter over farmland, mountains, the ocean or a small city whose buildings collapse: engine fires, lost wings, slow leaks, runway and mid-air collisions, damage by hand, with rescue crews and saved replays. Place cars, walls and ramps in a test hall and watch metal crumple and glass shatter, or steam an expedition ship into an iceberg and watch it flood and sink, then read the pink insurance claim form.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
@@ -39,6 +39,7 @@
 <canvas id="j-view" aria-label="A private jet in flight over farmland. Drag to look around."></canvas>
 <button id="j-unit" class="unit">kt, ft</button>
 <p id="j-tag" class="tag" hidden></p>
+<button id="j-bare" aria-pressed="false" aria-label="Hide the controls">Hide</button>
 <button id="j-track" aria-pressed="true" hidden>Tracking on</button>
 <div class="tally"><span>Claim so far</span><strong id="j-sum">$0</strong><dl><div><dt>Speed</dt><dd id="j-spd">175 kt</dd></div><div><dt>Height</dt><dd id="j-alt">550 ft</dd></div><div><dt>Rivets popped</dt><dd id="j-riv">0</dd></div><div><dt>Pieces of hull</dt><dd id="j-pc">1</dd></div><div><dt>Peak load</dt><dd id="j-pk">0 g</dd></div></dl><p id="j-crew" class="crew" hidden></p><ul id="j-feed" class="feed" aria-live="off"></ul></div>
 <div class="deck">
