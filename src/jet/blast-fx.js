@@ -1,0 +1,70 @@
+// What a missile leaves behind: a fat soft smoke trail, a sonic boom on the way up, and a proper explosion. Everything is worked out
+// from the flight path and the time alone, so a replay shows exactly the same clouds, forwards, backwards or paused.
+//
+//   const X = new BlastFx(scene, world, phone)    X.draw(t, missiles, camera)    X.dispose()
+//   a missile: { born, end, burn, hiss, path, boom: [x, y, z, vx, vy, vz, size, kind, ground] }   kind 1 aircraft, 2 ground or building, 3 ran out
+import * as THREE from 'three';
+const { min, max, hypot, floor, exp, sqrt, sin, cos, PI, abs } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ss = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const hash = n => { const s = sin(n * 127.1 + 311.7) * 43758.5453; return s - floor(s); };
+// four cauliflower puffs: how dense, and which way the surface faces, so the sun can model them
+function sprites() {
+  const N = 128, D = new Uint8Array(N * 2 * N * 2 * 4), H = new Float32Array(N * N); for (let k = 0; k < 4; k++) {
+    H.fill(0); const B = []; for (let i = 0; i < 34; i++) { const a = hash(k * 97 + i) * 6.283, r = sqrt(hash(k * 31 + i * 3.7)) * .56, q = .16 + .26 * hash(k * 13 + i * 5.1) * (1 - r * .7); B.push([cos(a) * r, sin(a) * r, q]); } B.push([0, 0, .5]);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * 2 - 1, v = y / N * 2 - 1; let h = 0; for (const [a, b, q] of B) { const d = q * q - (u - a) ** 2 - (v - b) ** 2; if (d > 0) h += sqrt(d) * .3 + (sqrt(d) > h ? (sqrt(d) - h) * .7 : 0); } H[y * N + x] = h; }
+    for (let n = 0; n < 2; n++) { const A = H.slice(); for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { let s = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) s += A[(y + j) * N + x + i]; H[y * N + x] = s / 9; } }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, e = 1 - hypot(x / N * 2 - 1, y / N * 2 - 1), a = H[y * N + min(N - 1, x + 2)] - H[y * N + max(0, x - 2)], b = H[min(N - 1, y + 2) * N + x] - H[max(0, y - 2) * N + x], l = 1 / hypot(a, b, .16), o = ((y + (k >> 1) * N) * N * 2 + x + (k & 1) * N) * 4; D[o] = clamp(H[i] * 1.15 * ss(e * 5)) * 255; D[o + 1] = (-a * l * .5 + .5) * 255; D[o + 2] = (-b * l * .5 + .5) * 255; D[o + 3] = 255; }
+  } const t = new THREE.DataTexture(D, N * 2, N * 2, THREE.RGBAFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+const LIFE = 13;
+export class BlastFx {
+  constructor(scene, world, phone) {
+    this.cap = phone ? 1500 : 2800; this.scene = scene; const n = this.cap, g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.A = new Float32Array(n * 4); this.B = new Float32Array(n * 4); this.a = new THREE.InstancedBufferAttribute(this.A, 4).setUsage(THREE.DynamicDrawUsage); this.b = new THREE.InstancedBufferAttribute(this.B, 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('a', this.a); g.setAttribute('b', this.b); g.instanceCount = 0;
+    const L = world.look || {}, sun = new THREE.Color(...(L.sunC || [1, .9, .75])); this.U = { ...world.hazeUniforms, uT: { value: sprites() }, uL: { value: sun.clone().multiplyScalar(1.75) }, uA: { value: new THREE.Color(...(L.sky || [.3, .4, .55])).multiplyScalar(1.25) } };
+    // b: turn + sprite, shade (0 black .. 1 white), cover, heat
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: this.U, vertexShader: `attribute vec4 a,b;uniform vec3 uSun;varying vec2 vU,vQ;varying vec3 vP,vS;varying vec3 vB;
+      void main(){float k=floor(b.x*.125),r=b.x-k*8.;float c=cos(r),s=sin(r);vec4 v=viewMatrix*vec4(a.xyz,1.);vec2 q=position.xy;vU=(q*.5+.5)*.5+vec2(mod(k,2.),floor(k*.5))*.5;vQ=q;vec2 p=vec2(q.x*c-q.y*s,q.x*s+q.y*c);float near=smoothstep(.4,2.2,-v.z/max(a.w,.01));v.xy+=p*a.w;vec3 S=(viewMatrix*vec4(uSun,0.)).xyz;vS=vec3(S.x*c+S.y*s,-S.x*s+S.y*c,S.z);vP=(vec4(v.xyz-viewMatrix[3].xyz,0.)*viewMatrix).xyz;vB=vec3(b.y,b.z*near,b.w);gl_Position=projectionMatrix*v;}`,
+      fragmentShader: `varying vec2 vU,vQ;varying vec3 vP,vS,vB;uniform sampler2D uT;uniform vec3 uL,uA;${world.hazeChunk}
+      void main(){vec3 T=texture2D(uT,vU).rgb;float d=T.r,c=vB.y;float a=smoothstep((1.-c)*.55,(1.-c)*.55+.5,d)*min(1.,c*1.5);if(a<.004)discard;vec2 n=T.gb*2.-1.;n=n*.75+vQ*.5;vec3 N=vec3(n,sqrt(max(.05,1.-dot(n,n))));
+        float l=dot(N,vS);l=mix(clamp(l,0.,1.),l*.5+.5,.55);float br=step(1.5,vB.x);vec3 col=(vB.x-2.*br)*mix(vec3(1.),vec3(1.,.74,.48),br)*(uA*(.55+.45*N.y*.5+.2)+uL*l*l);col=haze(col,vP);
+        float h=vB.z*(.25+1.05*d*(.6+.5*N.z));vec3 f=mix(mix(vec3(.55,.035,.004),vec3(1.9,.34,.025),smoothstep(.12,.6,h)),vec3(3.6,1.55,.28),smoothstep(.55,1.05,h))*smoothstep(.02,.35,h)+vec3(5.,3.6,1.9)*smoothstep(1.15,1.9,h);gl_FragColor=vec4(col*a*(1.-min(h,1.)*.8)+f*a,a);}` });
+    this.m = new THREE.Mesh(g, m); this.m.frustumCulled = false; this.m.renderOrder = 3; scene.add(this.m);
+    // shells and rings of squeezed air
+    this.S = Array.from({ length: 5 }, () => { const q = new THREE.Mesh(BlastFx.ball ||= new THREE.IcosahedronGeometry(1, 5), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: 0 } }, vertexShader: 'varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}', fragmentShader: 'varying vec3 n,v;uniform float k;void main(){float e=1.-abs(dot(normalize(n),normalize(v)));float a=(pow(e,3.)*.34+pow(e,9.)*.22)*k;gl_FragColor=vec4(vec3(1.5,1.48,1.42),a);}' })); q.visible = false; q.frustumCulled = false; q.renderOrder = 4; scene.add(q); return q; });
+    this.R = Array.from({ length: 8 }, () => { const q = new THREE.Mesh(BlastFx.disc ||= new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, w: { value: .2 }, c: { value: new THREE.Vector3(1, 1, 1) } }, vertexShader: 'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 q;uniform float k,w;uniform vec3 c;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      void main(){float r=length(q);if(r>1.)discard;float e=smoothstep(1.-w,1.-w*.3,r)*smoothstep(1.,1.-w*.3,r);vec2 u=q/max(r,.01);float a=e*k*(.55+.75*ns(u*5.+r*4.));gl_FragColor=vec4(c*1.35,min(a,.95));}` })); q.visible = false; q.frustumCulled = false; q.renderOrder = 4; scene.add(q); return q; });
+    this.X = new THREE.Vector3(0, 0, 1); this.V = new THREE.Vector3();
+  }
+  look(world) { const L = world.look; if (!L || L === this.L) return; this.L = L; this.U.uL.value.setRGB(...L.sunC).multiplyScalar(1.75); this.U.uA.value.setRGB(...L.sky).multiplyScalar(1.25); }
+  put(x, y, z, r, turn, k, shade, cover, heat) { if (this.n >= this.cap || cover < .01) return; const o = this.n++ * 4, { A, B } = this; A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = r; const t = turn - floor(turn / 6.283) * 6.283; B[o] = k * 8 + t; B[o + 1] = shade; B[o + 2] = cover; B[o + 3] = heat; }
+  ring(x, y, z, dir, r, w, k, c) { const q = this.R[this.nr]; if (!q || k < .01) return; this.nr++; q.visible = true; q.position.set(x, y, z); q.quaternion.setFromUnitVectors(this.X, dir); q.scale.setScalar(r); q.material.uniforms.k.value = k; q.material.uniforms.w.value = w; q.material.uniforms.c.value.set(...c); }
+  draw(t, M, cam, world) {
+    this.look(world); this.n = this.nr = 0; let ns = 0; for (const q of this.S) q.visible = false; for (const q of this.R) q.visible = false; const c = cam.position, L = M.filter(m => t >= m.born && t < (m.end || t) + 30).sort((a, b) => b.born - a.born);
+    // explosions first: they matter most if room runs out. Drawn far to near within each cloud
+    for (const m of L) if (m.boom && t >= m.end) { this.boom(m, t - m.end, c); const u = (t - m.end) / .3, k = m.boom[6]; if (u < 1 && ns < this.S.length) { const q = this.S[ns++]; q.visible = true; q.position.set(m.boom[0], m.boom[1], m.boom[2]); q.scale.setScalar(2 + 62 * k * (1 - (1 - u) ** 1.7)); q.material.uniforms.k.value = (1 - u) ** 1.4; } }
+    const room = L.length ? max(90, (this.cap - this.n) / L.length | 0) : 0; for (const m of L) this.trail(m, t, room);
+    for (const m of L) { if (m.crack === undefined) m.crack = crack(m); const u = (t - m.crack) / .55; if (m.crack && u >= 0 && u < 1) { const p = m.path.at(m.crack, []), q = m.path.at(m.crack - .05, []), d = this.V.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]).normalize(), e = 1 - (1 - u) ** 2.2; for (const [b, r, k] of [[0, 15, 1], [-3.5, 9, .75], [2.4, 5.5, .6]]) this.ring(p[0] + d.x * b * (1 + u), p[1] + d.y * b * (1 + u), p[2] + d.z * b * (1 + u), d, .6 + r * e, .16 + .5 * e, k * (1 - u) ** 1.3, [1, 1, 1]); } }
+    this.g.instanceCount = this.n; this.a.needsUpdate = this.b.needsUpdate = true; this.m.visible = this.n > 0;
+  }
+  trail(m, t, room) {
+    const pt = m.path, t1 = min(t, m.end || 1e9, m.born + m.burn + .15), t0 = max(m.born, t - LIFE); if (t1 <= t0 || !pt.n) return;
+    // equal steps in time, fixed to the path: a puff stays the same puff for its whole life
+    const v = 190, step = max(.006, (t1 - t0) / room), K = floor(Math.log2(step / .006) + .999), S = .006 * 2 ** max(0, K), a = []; for (let i = Math.ceil(t0 / S); i * S <= t1; i++) { const e = i * S; pt.at(e, a); const age = t - e, u = age / LIFE, s = hash(i * 1.7 + m.hiss), s2 = hash(i * 3.1 + m.hiss * 2), s3 = hash(i * 5.3 + 1), r = max(.55 + 2.9 * (1 - exp(-age * .75)) + age * .16, S * v * .62) * (.8 + .5 * s), w = min(2.6, .12 + age * .42), big = .7 * sin(e * 2.1 + m.hiss) * min(1, age * .25);
+      const x = a[0] + (s - .5) * w + big + age * .8, y = a[1] + (s2 - .5) * w + age * .3, z = a[2] + (s3 - .5) * w - age * .55 + big * .6, cover = .95 * clamp(age * 26) * (1 - ss((u - .25) / .75)) * (.75 + .25 * s2); this.put(x, y, z, r, s * 6.283 + (s2 - .5) * age * .25, floor(s3 * 4) & 3, .98, cover, age < .16 ? (1 - age / .16) * .9 : 0); }
+  }
+  boom(m, u, cam) {
+    const [X, Y, Z, vx, vy, vz, k, kind, gy] = m.boom, sd = m.hiss * 17 + 3, low = Y - gy < 9 * k, drift = (1 - exp(-u * 1.6)) / 1.6 * .55, cx = X + vx * drift, cy = Y + vy * drift * .6, cz = Z + vz * drift, P = [];
+    if (u < .16) { const f = 1 - u / .16; P.push([X, Y, Z, (4 + 60 * u) * k, 0, 0, 1, .8 * f + .2, 1.7 * f + .5]); P.push([X, Y, Z, (9 + 95 * u) * k, 2, 1, 1, .22 * f, .9 * f]); }
+    // fireball turning to soot
+    const n = kind === 3 ? 16 : 34; for (let i = 0; i < n; i++) { const a = hash(sd + i) * 6.283, b = hash(sd + i * 2.3) * 2 - 1, q = sqrt(1 - b * b), sp = (5 + 10 * hash(sd + i * 3.9)) * k, e = 1 - exp(-u * (3.4 + hash(sd + i * 6.1) * 2)), dy = low ? abs(b) : b, s = hash(sd + i * 7.7), life = 5 + 5 * s, w = u / life; if (w > 1) continue; const rise = (1 - exp(-u * .35)) * (6 + 5 * s) * k + (low ? e * 3 * k : 0);
+      const cool = u / (.8 + 1.1 * s), heat = cool < 1 ? 1.12 * (1 - cool) ** .62 : 0, r = (1.4 + 3.6 * (1 - exp(-u * 3.2)) + u * .55) * k * (.75 + .5 * s); P.push([cx + cos(a) * q * sp * e * .75 + u * .8, cy + dy * sp * e * .75 + rise, cz + sin(a) * q * sp * e * .75 - u * .5, r, a + u * (s - .5) * .7, i & 3, .035 + .17 * ss(u / 6) + .05 * s, .97 * clamp(u * 40) * (1 - ss((w - .35) / .65)), heat]); }
+    // burning bits flung out, each dragging its own thread of smoke
+    const f = kind === 3 ? 6 : 13; for (let i = 0; i < f; i++) { const a = i / f * 6.283 + hash(sd + i * 9) * .6, b = hash(sd + i * 4.4) * (low ? .9 : 1.5) - (low ? -.12 : .55), sp = (26 + 34 * hash(sd + i * 8.8)) * sqrt(k), T = 1.5 + hash(sd + i * 5.5) * 1.1; for (let j = 0; j < 30; j++) { const e = min(u, T) - j * .026; if (e < 0) break; if (u > T + 2.4) break; const dr = (1 - exp(-e * 1.1)) / 1.1, y = Y + sp * b * dr - 4.9 * e * e * .75, age = u - e, h = 1 - e / T; if (y < gy) continue; P.push([X + vx * drift + cos(a) * sp * dr, y, Z + vz * drift + sin(a) * sp * dr, (.3 + age * 1.9 + .25 * hash(j * 3.3 + i)) * (.6 + .5 * h) * k, a * 3 + j, (i + j) & 3, .2, .62 * (.35 + .65 * h) * clamp(e * 9) * (1 - ss(age / 2.4)), age < .12 && u < T ? 1.2 * h + .25 : 0]); } }
+    // the ground answers: a skirt of dust running outwards
+    if (low && kind !== 3) { for (let i = 0; i < 44; i++) { const a = i / 44 * 6.283 + hash(sd + i) * .4, s = hash(sd + i * 2.9), e = 1 - exp(-u * 2.6), w = u / (4 + 3 * s); if (w > 1) continue; const q = (2 + (8 + 17 * s) * e) * k; P.push([X + cos(a) * q, gy + (.8 + 1.8 * e * (.5 + s)) * k, Z + sin(a) * q, (.7 + 2.7 * e + u * .3) * k * (.6 + .6 * hash(sd + i * 6.6)), a + u * .2, i & 3, 2.42 + .14 * s, .72 * clamp(u * 14) * (1 - ss((w - .2) / .8)), 0]); } const v = u / .7; if (v < 1) this.ring(X, gy + .6, Z, this.V.set(0, 1, 0), (4 + 34 * (1 - (1 - v) ** 2)) * k, .22, .7 * (1 - v), [1, .93, .82]); }
+    for (const p of P) p.push((p[0] - cam.x) ** 2 + (p[1] - cam.y) ** 2 + (p[2] - cam.z) ** 2); P.sort((a, b) => b[9] - a[9]); for (const p of P) this.put(...p);
+  }
+  dispose() { for (const q of [this.m, ...this.S, ...this.R]) { q.removeFromParent(); q.material.dispose(); } this.U.uT.value.dispose(); this.g.dispose(); }
+}
+// the moment it breaks the sound barrier, as this department understands it: most of the way to top speed
+function crack(m) { const p = m.path, d = p.d, w = p.w; let top = 0; for (let i = 6; i < p.n; i++) { const a = (i - 6) * w, b = i * w, dt = d[b] - d[a]; if (dt < .02) continue; const v = hypot(d[b + 1] - d[a + 1], d[b + 2] - d[a + 2], d[b + 3] - d[a + 3]) / dt; if (v > 200) return d[b]; top = max(top, v); } return m.end ? 0 : undefined; }

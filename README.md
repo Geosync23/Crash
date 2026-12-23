@@ -23,7 +23,8 @@ Then go to http://localhost:8000. Add `?app=cars`, `jet`, `a320`, `dolphin` or `
 - `src/jet/solver.js`: the physics core compiled to WebAssembly, with its source
 - `src/jet/gear.js`, `pilot.js`, `heli.js`, `failures.js`: landing gear, the crew, and everything that can go wrong
 - `src/jet/site.js`: how a crew without a runway picks a field, or a stretch of water
-- `src/jet/missiles.js`, `geese.js`: the launcher on the ground, and the flock
+- `src/jet/missiles.js`, `blast-fx.js`, `geese.js`: the launcher on the ground, its smoke trails and explosions, and the flock
+- `src/jet/wood.js`: trees and hedges that push back, and the open stretches between them
 - `src/jet/scenarios.js`: landings, take-offs and runway collisions
 - `src/jet/maps.js`, `airport.js`, `surface.js`, `sea.js`, `water.js`: the places, the airport, and what each surface does to an aircraft
 - `src/jet/city.js`, `city-plan.js`, `town-shade.js`: Downtown, its streets and its light

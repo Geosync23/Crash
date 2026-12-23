@@ -11,7 +11,7 @@ export class Stick {
     const lev = this.lev = el('div', 'lever', '<div class="slot"><b></b><i></i></div><output>60%</output>'); lev.setAttribute('role', 'slider'); lev.setAttribute('aria-label', 'Throttle'); this.fill = lev.querySelector('b'); this.grip = lev.querySelector('i'); this.pct = lev.querySelector('output');
     const rud = this.rud = el('div', 'rudder', '<i></i><span>Rudder</span>'); rud.setAttribute('role', 'slider'); rud.setAttribute('aria-label', 'Rudder'); this.ped = rud.querySelector('i');
     const sw = el('div', 'switches'); this.btn = {}; for (const [k, t] of [['gear', 'Gear'], ['flaps', 'Flaps'], ['brake', 'Brakes']]) { const q = el('button', 'sw-' + k, `<em></em><span>${t}</span>`); q.addEventListener('click', () => { this.flip(k); q.blur(); }); this.btn[k] = q; sw.append(q); }
-    const right = el('div', 'fly-r'); right.append(pad, rud); const left = el('div', 'fly-l'); left.append(lev, sw); b.append(left, right); root.append(b);
+    const left = el('div', 'fly-r'); left.append(pad, rud); const right = el('div', 'fly-l'); right.append(sw, lev); b.append(left, right); root.append(b);
     this.drag(pad, (e, R) => { const h = R.width / 2 - 24; let x = (e.clientX - R.left - R.width / 2) / h, y = (e.clientY - R.top - R.height / 2) / h; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.x = x; this.y = y; this.held = true; }, () => { this.held = false; });
     this.drag(lev.firstChild, (e, R) => { this.v.throttle = clamp(1 - (e.clientY - R.top - 14) / (R.height - 28), 0, 1); this.show(); });
     this.drag(rud, (e, R) => { this.r = clamp((e.clientX - R.left - R.width / 2) / (R.width / 2 - 20), -1, 1); this.foot = true; }, () => { this.foot = false; });
