@@ -26,6 +26,7 @@ export class Flight {
   }
   // called every 8 physics steps
   step(dt) {
+    this.flock?.step(dt);
     if (this.o && this.crew_.run(dt)) return; const { S, J, f, c } = this; this.state(); if (!this.gone && this.agl < 1.7 + Math.abs(this.r3[1]) * 6.5 + Math.abs(this.f3[1]) * 6.5 && S.crashed && this.agl < 9) { this.gone = true; this.goneAt = S.time; this.onGone?.(); this.hitV = this.spd; }
     if (!this.gone) this.settle(dt);
     const t = S.time, since = k => t - this.t0[k]; let el, ail, rud, tgt = this.alt; const hyd = this.hyd ?? 1;

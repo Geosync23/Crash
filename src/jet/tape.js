@@ -7,7 +7,7 @@
 //   tape.pin(t, text)              the viewer's own marks: rename(id, text), unpin(id), jump(id), step(+1 | -1)
 // text that may come from a file or a keyboard and ends up on the page
 export const label = (s, n = 60) => String(s ?? '').replace(/[<>&"'`\u0000-\u001f\u007f\u2028\u2029]/g, '').trim().slice(0, n);
-const lerp = (a, b, t) => a + (b - a) * t, LIMIT = matchMedia('(pointer:coarse)').matches ? 130e6 : 230e6, PAST = 9;
+const lerp = (a, b, t) => a + (b - a) * t, LIMIT = matchMedia('(pointer:coarse)').matches ? 170e6 : 230e6, PAST = 9;
 export class Log { constructor(w) { this.w = w; this.n = 0; this.d = new Float32Array(w * 512); } push(...a) { const o = this.n * this.w; if (o + this.w > this.d.length) { const e = new Float32Array(this.d.length * 2); e.set(this.d); this.d = e; } this.d.set(a, o); this.n++; } t(i) { return this.d[i * this.w]; } row(i) { return this.d.subarray(i * this.w, (i + 1) * this.w); } after(t) { let a = 0, b = this.n; while (a < b) { const m = (a + b) >> 1; this.t(m) < t ? a = m + 1 : b = m; } return a; } }
 // one airframe's node positions, damage, tears and loose cargo at time t
 function record(K, S, cargo, t) {
@@ -40,7 +40,7 @@ export class Tape {
   step(dir) { const L = this.pins, t = this.want ?? this.t, m = dir > 0 ? L.find(q => q.t > t + .02) : L.findLast(q => q.t < t - .02); if (m && this.on) this.want = m.t; return m; } // next or previous mark of the viewer's own
   tick(force) {
     const S = this.c.S(), { cargo, bits } = this.c, t = S.time; if (this.bytes > LIMIT || (this.T.length && t <= this.end)) return; const n0 = Math.max(1, S.tick - this.last); if (n0 > 3 && (S.plastic - this.pl) / n0 > 6000) this.hot = t + .06; const gap = Math.min(S.tapeGap || 99, t < this.hot ? (this.c.other ? 8 : 5) : S.crashed && t < this.hot + 1.2 ? 15 : 50);
-    if (!force && S.tick - this.last < gap) return; this.last = S.tick; this.pl = S.plastic;
+    if (!force && S.tick - this.last < (this.sparse ? Math.max(gap, 45) : gap)) return; /* a long way up, a long way to fall: fewer samples */ this.last = S.tick; this.pl = S.plastic;
     this.bytes += record(this, S, cargo, t); const I = this.c.other; if (I && (force || !I.T.length || (I.odd = !I.odd))) this.bytes += record(I, I.S, I.cargo, t);
     if (t - this.lastF > (t < this.hot ? .008 : .02) || force) { const on = bits.on, s = this.seen, L = []; for (const i of bits.live) L.push(i); for (const i of this.moving || []) if (on[i] === 2 && s[i] !== 2) { L.push(i); s[i] = 2; } this.moving = bits.live.slice(); if (L.length) { const id = Uint16Array.from(L), a = new Float32Array(L.length * 3), q = new Int8Array(L.length * 4); L.forEach((i, e) => { for (let j = 0; j < 3; j++) a[e * 3 + j] = bits.p[i * 3 + j]; for (let j = 0; j < 4; j++) q[e * 4 + j] = bits.q[i * 4 + j] * 127; }); this.fr.push({ t, id, a, q }); this.bytes += L.length * 18; } this.lastF = t; }
   }

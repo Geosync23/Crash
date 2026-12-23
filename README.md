@@ -22,14 +22,18 @@ Then go to http://localhost:8000. Add `?app=cars`, `jet`, `a320`, `dolphin` or `
 - `src/jet/intruder.js`: the second aircraft in a mid-air collision
 - `src/jet/solver.js`: the physics core compiled to WebAssembly, with its source
 - `src/jet/gear.js`, `pilot.js`, `heli.js`, `failures.js`: landing gear, the crew, and everything that can go wrong
+- `src/jet/site.js`: how a crew without a runway picks a field, or a stretch of water
+- `src/jet/missiles.js`, `geese.js`: the launcher on the ground, and the flock
 - `src/jet/scenarios.js`: landings, take-offs and runway collisions
-- `src/jet/maps.js`, `airport.js`, `surface.js`, `sea.js`, `water.js`: the three places, the airport, and what each surface does to an aircraft
+- `src/jet/maps.js`, `airport.js`, `surface.js`, `sea.js`, `water.js`: the places, the airport, and what each surface does to an aircraft
 - `src/jet/city.js`, `city-plan.js`, `town-shade.js`: Downtown, its streets and its light
 - `src/jet/building.js`, `building-look.js`, `rubble.js`: buildings that carry real loads, break and collapse
+- `src/jet/barn.js`: farms, houses, hangars and the fire station, in timber and sheet metal
 - `src/jet/rescue*.js`: fire engines, ambulances, lifeboats and their crews
 - `src/jet/tune.js`, `touch.js`: physics settings and damage by hand
 - `src/jet/tape.js`, `tape-file.js`: recording, the replay library and replay files
-- `src/jet/cams.js`, `panel.js`, `stick.js`: camera styles, the side menu, the on-screen controls
+- `src/jet/cams.js`, `sight.js`, `follow.js`: the directors and other cameras, their line-of-sight check, and which piece to follow
+- `src/jet/deck.js`, `panel.js`, `stick.js`: the bottom bar and its trays, the side menu, the flying controls
 - `src/ship/`: the ship, ocean, icebergs and flooding; each file documents its interface at the top
 - `android/`: builds the offline Android app (`./android/build.sh <version> <code>`)
 

@@ -94,8 +94,14 @@ export default {
     a = [N(i, 10), N(i, 14), N(j, 12)]; return [a, [...a, ...(c.how === 'cock' ? [N(i, w(7)), N(j, w(7))] : [N(j, 10), N(j, 14)]), N(i, 12)]];
   },
   liner: [-13.7, 16.8], dado: FL + .5,
-  cabinCam: [{ name: 'Cabin, aft seat', eye: [-11.4, .86, .04], look: [2, .1, 0], fov: 74 }, { name: 'Window seat', eye: [-2.92, .56, 1.68], look: [-2.42, .16, 3.0], fov: 72 }, { name: 'Flight deck', eye: [13.25, .9, 0], look: [16.4, .2, 0], fov: 80 }],
-  wingCam: [[-7.5, 2.9, 3], [1, -.6, 13]],
+  // cameras bolted to the aircraft, several to a button: eye and look in body coordinates; `on` is the structure that carries it (else the hull round the eye)
+  cams: {
+    cabin: [{ name: 'Aisle, aft', eye: [-11.4, .86, .04], look: [2, .1, 0], fov: 74 }, { name: 'Aisle, front', eye: [9.95, .95, 0], look: [-2, .1, 0], fov: 74 }, { name: 'Middle seat', eye: [-2.95, .72, -.5], look: [4, .15, .7], fov: 78 }, { name: 'Front galley', eye: [12.35, .95, .02], look: [6, .15, 0], fov: 80 }],
+    window: [{ name: 'Right, wing', eye: [-2.92, .56, 1.68], look: [-2.42, .16, 3], fov: 72, tall: { eye: [-2.84, .56, 1.64], look: [-2.45, .2, 3] } }, { name: 'Left, wing', eye: [1.52, .56, -1.64], look: [1.3, .12, -3.2], fov: 74 }, { name: 'Left, front', eye: [7.6, .56, -1.7], look: [6.6, .1, -3.1], fov: 74 }, { name: 'Right, tail', eye: [-9.76, .56, 1.6], look: [-9.5, .26, 3.1], fov: 74 }],
+    cockpit: [{ name: 'Between them', eye: [13.25, .9, 0], look: [16.4, .2, 0], fov: 80 }, { name: 'Pilot\'s eyes', eye: [14.2, .74, -.54], look: [17.2, -.2, -.42], fov: 78, tall: { look: [17.2, .15, -.3], fov: 94 } }],
+    wing: [{ name: 'Right wing', eye: [-7.5, 2.9, 3], look: [1, -.6, 13], fov: 62, on: [-6, 2, .5] }, { name: 'Left wing', eye: [-7.5, 2.9, -3], look: [1, -.6, -13], fov: 62, on: [-6, 2, -.5] }, { name: 'Engine', eye: [9.3, -.2, 2.9], look: [3.2, -2.1, 5.9], fov: 52, on: [9.3, 0, 1.9] }, { name: 'From the tail', eye: [-17.4, 8.6, 0], look: [4, .6, 0], fov: 60, on: [-17.6, 7.4, 0] }],
+    belly: [{ name: 'Main gear', eye: [-8.2, -2.4, .4], look: [1.5, -3.5, 0], fov: 74, on: [-8, -1.9, 0] }, { name: 'Nose gear', eye: [5.6, -2.55, .3], look: [11, -3, 0], fov: 68, on: [5.6, -2, 0] }, { name: 'Straight down', eye: [1, -3, 0], look: [2, -20, 0], fov: 78, on: [1, -2.4, 0] }],
+    hold: [{ name: 'Aft hold', eye: [-10.5, -.62, 0], look: [-7, -1.35, 0], fov: 86 }, { name: 'Forward hold', eye: [3.7, -.7, 0], look: [8, -1.35, 0], fov: 84 }] },
   shots: moreShots({
     fire: ({ k, sd, body, cp, ct }) => { body(-17 + k * .8, 4.5, 17 * sd, cp); body(2, -1, 4.5 * sd, ct); return { fov: 42 }; },
     fuel: ({ k, body, cp, ct }) => { body(28 - k * 1.2, 1.5, 13, cp); body(3, -.5, 0, ct); },

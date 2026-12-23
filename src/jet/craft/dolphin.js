@@ -27,7 +27,14 @@ const cache = new WeakMap(), corners = (J, i) => { let m = cache.get(J); if (!m)
 export default {
   id: 'dolphin', name: 'Dolphin', price: 10200000, tank: 890, cruise: CRUISE, alt: [95, 130], len: 14, boom: .85, reach: [1.4, 5.2, 6], lampX: -9, puff: .07,
   liner: [-1.27, 3.46], dado: .02,
-  cabinCam: [{ name: 'Cabin, rear seat', eye: [-1.02, .5, 0], look: [1.6, .06, 0], fov: 80 }, { name: 'Window seat', eye: [.16, .3, .66], look: [.5, .1, 2], fov: 74 }, { name: 'Flight deck', eye: [1.96, .5, 0], look: [3.7, .12, 0], fov: 84 }],
+  // cameras bolted to the aircraft, several to a button: eye and look in body coordinates; `on` is the structure that carries it (else the hull round the eye)
+  cams: {
+    cabin: [{ name: 'Aisle, aft', eye: [-1.02, .5, 0], look: [1.6, .06, 0], fov: 80 }, { name: 'Aisle, front', eye: [1.4, .74, 0], look: [-1, -.12, .02], fov: 84 }, { name: 'Middle seat', eye: [-.06, .44, -.5], look: [1.6, .05, .35], fov: 82 }, { name: 'Rear corner', eye: [-1.06, .66, -.24], look: [1.4, -.12, .3], fov: 88 }],
+    window: [{ name: 'Right, middle', eye: [.16, .3, .66], look: [.5, .1, 2], fov: 74 }, { name: 'Left, middle', eye: [.02, .34, -.56], look: [.3, 0, -2], fov: 76 }, { name: 'Left, front', eye: [.9, .36, -.55], look: [1.5, .05, -2.1], fov: 76 }, { name: 'Right, rear', eye: [-1.06, .34, .74], look: [-1.3, .1, 2.1], fov: 76 }],
+    cockpit: [{ name: 'Between them', eye: [1.96, .5, 0], look: [3.7, .12, 0], fov: 84 }, { name: 'Pilot\'s eyes', eye: [2.56, .42, -.42], look: [4.6, -.1, -.35], fov: 80 }],
+    wing: [{ name: 'Right side', eye: [-3.4, 1.5, 1.9], look: [1.4, .9, -.6], fov: 62, on: [-2.6, .7, .2] }, { name: 'Left side', eye: [-3.4, 1.5, -1.9], look: [1.4, .9, .6], fov: 62, on: [-2.6, .7, -.2] }, { name: 'Engines', eye: [-4.4, 1.65, .5], look: [-1, 1.15, .1], fov: 56, on: [-3.6, .7, 0] }, { name: 'From the tail', eye: [-7.2, 2.75, 0], look: [1.5, .7, 0], fov: 66, on: [-7, 1.6, 0] }],
+    belly: [{ name: 'Main gear', eye: [-2.7, -.9, .1], look: [.8, -1.3, 0], fov: 76, on: [-2.6, -.4, 0] }, { name: 'Nose gear', eye: [.9, -1.2, .12], look: [3.2, -1.3, 0], fov: 72, on: [1, -.9, 0] }, { name: 'Straight down', eye: [0, -1.25, 0], look: [.6, -8, 0], fov: 78, on: [0, -.9, 0] }],
+    hold: [{ name: 'Baggage', eye: [-2.55, .42, 0], look: [-1.5, -.25, 0], fov: 86 }] },
   build: buildDolphin, Flight, fails: more(FAILS, 'dolphin', 10200000), atlas, uv, windows, cargo, hold,
   round: (J, i, kd) => kd === K.SKIN && J.base.t[i * 3] !== J.nose || kd === K.NAC,
   bulge(J, i, kd, q, P, w, o) {
@@ -45,7 +52,6 @@ export default {
   core: J => J.ring.slice(9, 15).flat(),
   scar: (J, side) => J.N(near(-1.64), side === 'R' ? 1 : -1),
   tanks: J => [[near(1.24), 'fwd'], [near(-.2), 'aft']].map(([i, id]) => ({ id, nodes: J.ring.slice(i - 1, i + 3).flatMap(r => r.slice(7, 14)), at: J.N(i, 10) })),
-  wingCam: [[-3.4, 1.5, 1.9], [1.4, .9, -.6]],
   shots: moreShots({
     fire: ({ k, sd, body, cp, ct }) => { body(-7 + k * .35, 3.3, 5.2 * sd, cp); body(-1.2, 1, .3 * sd, ct); return { fov: 42 }; },
     fuel: ({ k, sd, body, cp, ct }) => { body(9.5 - k * .5, 1.2, 5.5 * sd, cp); body(0, .7, 0, ct); return { fov: 46 }; },

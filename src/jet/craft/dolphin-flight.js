@@ -3,6 +3,7 @@
 // cyclic) is added to the angle the blade really has. Engine torque turns the rotor and turns the airframe back.
 import { EXTRA } from '../failures.js';
 import { rnd } from '../shell.js';
+import { Flock } from '../geese.js';
 import { equipHeli, hireHeli } from '../heli.js';
 import { TWIST, RR, OMEGA, NB, FAN, XS, NA, near } from './dolphin-airframe.js';
 const clamp = (x, a = -1, b = 1) => x < a ? a : x > b ? b : x, D = Math.PI / 180, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = q => { const l = Math.hypot(...q) || 1; return [q[0] / l, q[1] / l, q[2] / l]; };
@@ -68,6 +69,7 @@ export class Flight {
   }
   // called every 8 physics steps
   step(dt) {
+    this.flock?.step(dt);
     if (this.o && this.crew_.run(dt)) return; const { S, J, f } = this; this.state(); S.tapeGap = Math.abs(this.nr) > .08 ? 10 : 0; if (!this.up) { this.up = true; this.spin(); }
     if (!this.gone && S.crashed && this.agl < 1.6 + Math.abs(this.r3[1]) * 5 + Math.abs(this.f3[1]) * 6 && this.agl < 8) { this.gone = true; this.goneAt = S.time; this.onGone?.(); this.hitV = this.spd; }
     if (this.gone) { this.power.L = this.power.R = 0; return; } this.settle(dt); this.fly(dt);
@@ -118,7 +120,10 @@ export class Flight {
     else if (kind === 'mast') { this.snap = .25 + V.late * 1.5; }
     else if (kind === 'gearbox') { this.seize = .15 + V.late * .7; this.grab = 3.5e4 + V.steep * 7.5e4; this.power.L = this.power.R = 0; }
     else if (kind === 'blow') { const m = this.blowAt = 8 + (V.where * 7 | 0), sd = s === 'R' ? 1 : -1, wrap = .3 + V.steep * .6; for (let i = m - 1; i <= m + 1; i++) for (let a = 0; a < NA; a++) { const n = J.ring[i][a], o = n * 3, ang = a / NA * 6.2832, side = Math.max(0, Math.cos(ang - sd * 1.35)); soft(n, side > .55 ? .06 : rnd() < wrap ? .36 : .75); if (side > .35) { const j = (24 + V.steep * 20) * side; for (let k = 0; k < 3; k++) S.v[o + k] += (this.r3[k] * Math.sin(ang) + this.u3[k] * Math.cos(ang)) * j; S.dmg[n] += .5; } } }
-    else if (kind === 'bird') { const sd = s === 'R' ? 1 : -1; for (let i = 2; i < 7; i++) for (let a = 0; a < NA; a++) { const n = J.ring[i][a], q = Math.cos((a / NA - sd * .09) * 6.2832); if (q < .55) continue; const u = (q - .5) * 2; soft(n, 1 - u * .85); S.dmg[n] += u * .8; for (let k = 0; k < 3; k++) S.v[n * 3 + k] -= (this.f3[k] * 11 + this.u3[k] * 7) * u; } }
+    else if (kind === 'bird') { if (this.flock?.waiting) return null; const sd = s === 'R' ? 1 : -1, top = J.ring[4].slice().sort((a, b) => S.x0[b * 3 + 1] - S.x0[a * 3 + 1]);
+      /* the one with the appointment, one for the rotor, and their friends; the damage begins when it arrives */ const B = J.blades[rnd() * NB | 0].st, aims = [{ n: top[rnd() * 3 | 0], kind: 'screen', must: true }, { n: B[B.length * .6 | 0][0], kind: 'rotor' }];
+      this.flock = new Flock(this, { aims, extra: 9, strike: (as, node, near, g, dir) => { if (J.rot.has(S.src[node])) return 'rotor'; if (as !== 'screen') { for (const n of near) { soft(n, .7); for (let k = 0; k < 3; k++) S.v[n * 3 + k] += dir[k] * 8; } return 'hull'; }
+        for (let i = 2; i < 7; i++) for (let a = 0; a < NA; a++) { const n = J.ring[i][a], q = Math.cos((a / NA - sd * .09) * 6.2832); if (q < .55) continue; const u = (q - .5) * 2; soft(n, 1 - u * .85); S.dmg[n] += u * .8; for (let k = 0; k < 3; k++) S.v[n * 3 + k] -= (this.f3[k] * 11 + this.u3[k] * 7) * u; } if (!this.gone) { f.bird = out; this.t0.bird = S.time; } return 'inside'; } }); return out; }
     f[kind] = out; this.t0[kind] = S.time; return out;
   }
 }

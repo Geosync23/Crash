@@ -64,10 +64,10 @@ export class Baker {
     const R = this.r, a = R.autoClear, t = R.getRenderTarget(), s = R.shadowMap.autoUpdate; R.autoClear = clear; R.shadowMap.autoUpdate = false; R.setRenderTarget(rt, layer); R.render(scene, cam); R.setRenderTarget(t); R.autoClear = a; R.shadowMap.autoUpdate = s;
   }
   pass(rt, mat, layer = 0) { this.tri.material = mat; this.draw(rt, this.scene, this.cam, layer); }
-  async tiles(rt, mat, size, prog) {                                    // tile height adapts to the measured GPU speed
+  async tiles(rt, mat, size, prog, layer = 0) {                                    // tile height adapts to the measured GPU speed
     const W = rt.width, H = rt.height; let y = 0, x = 0; rt.scissorTest = true; let sz = size, h = sz;
     while (y < H) {
-      const t = performance.now(); rt.scissor.set(x, y, Math.min(sz, W - x), Math.min(h, H - y)); this.pass(rt, mat); await this.pace(0); const ms = performance.now() - t;
+      const t = performance.now(); rt.scissor.set(x, y, Math.min(sz, W - x), Math.min(h, H - y)); this.pass(rt, mat, layer); await this.pace(0); const ms = performance.now() - t;
       x += sz; if (x >= W) { x = 0; y += h; if (ms < 9 && sz < W) sz = Math.min(W, sz * 2); else if (ms > 40 && sz > 128) sz >>= 1; h = Math.min(sz, 512); }
       prog && prog(Math.min(1, (y + h * x / W) / H));
     }

@@ -6,9 +6,10 @@ import { Soil, NX, NZ, CELL as DC, TC, TX, TZ } from './soil.js';
 import { Airport, PAV } from './airport.js';
 import { MAPS, LOOK, DEF, erode } from './maps.js';
 import { Sea } from './sea.js';
-import { City, houseGeo } from './city.js';
+import { City, houseParts } from './city.js';
 import { TOWN, townUniforms } from './town-shade.js';
 import { SURFACES, DIGS, Solids } from './surface.js';
+import { Barns } from './barn.js';
 export const TILE = 4096;
 const T = TILE, GN = 1024, CELL = 4, H2 = T / 2, TREEW = 512, PAGE = 64;
 const PL = 640, PW = 160;                                                  // ground paint region, metres
@@ -30,21 +31,25 @@ let MAPN = 0, WILD = false; /* WILD: maps with their own land instead of the far
 // ---------- shared GLSL ----------
 const COMMON = /* glsl */`
 precision highp usampler2D;
-uniform sampler2D uHeight, uGround, uWarp, uTab, uNoise, uTreeSh; uniform usampler2D uMap; uniform vec2 uCloudD; uniform vec3 uSunC, uSkyC, uBnc; uniform float uTime;
+precision highp sampler2DArray;
+uniform sampler2D uWarp, uTab, uNoise; uniform sampler2DArray uHeight, uGround, uTreeSh; uniform usampler2D uMap; uniform float uLy, uTiles;
+// The land repeats every 4096 m, but an airfield, a town or an island is there only once: layer 0 is the tile round the
+// origin, layer 1 every other tile. Call lay() with a true world position before asking for heights.
+float LAY=0.; void lay(vec2 w){ LAY=any(greaterThanEqual(w,vec2(2048.)))||any(lessThan(w,vec2(-2048.)))?uTiles:0.; } uniform vec2 uCloudD; uniform vec3 uSunC, uSkyC, uBnc; uniform float uTime;
 ${GLHASH}
-float hgt(ivec2 c){ return texelFetch(uHeight,c&1023,0).r; }
+float hgt(ivec2 c){ return texelFetch(uHeight,ivec3(c&1023,int(LAY)),0).r; }
 float height(vec2 p){ vec2 q=p*.25, f=floor(q); ivec2 c=ivec2(f); f=q-f; float a=hgt(c), d=hgt(c+1); return f.x>f.y? a+f.x*(hgt(c+ivec2(1,0))-a)+f.y*(d-hgt(c+ivec2(1,0))) : a+f.y*(hgt(c+ivec2(0,1))-a)+f.x*(d-hgt(c+ivec2(0,1))); }
-vec4 ground(vec2 p){ return TX(uGround,p/4096.+.5/1024.); }              // normal.xz, hill shadow, forest density
+vec4 ground(vec2 p){ return TX(uGround,vec3(p/4096.+.5/1024.,LAY)); }              // normal.xz, hill shadow, forest density
 ${TOWN}
 float cloudSh(vec2 p){ vec2 q=p+uCloudD; float n=TX(uNoise,q/2048.).g*.62+TX(uNoise,q.yx/1024.+.37).g*.38; return mix(.40,1.,smoothstep(.36,.49,n)); }
-float treeSh(vec2 p){ float z=p.y-4096.*floor(p.y/4096.+.5); return abs(z)>1020.?1.:TX(uTreeSh,vec2(p.x/4096.,(z+1024.)/2048.)).r; }
+float treeSh(vec2 p){ float z=p.y-4096.*floor(p.y/4096.+.5); return abs(z)>1020.?1.:TX(uTreeSh,vec3(p.x/4096.,(z+1024.)/2048.,LAY)).r; }
 `;
 // Vector land-use map: every 4 m texel names its field, the nearest boundary line and the field across it, so edges stay crisp at any zoom.
 const LAND = /* glsl */`
 struct Land{ vec3 col; float grass; float bare; float dry; float hard; float snow; };
 uniform sampler2D uPav; uniform vec4 uAir;
 // airfield: metres to the edge of (pavement, concrete, runway, mown grass), negative inside
-vec4 pave(vec2 p){ if(uAir.w<.5) return vec4(16.); vec2 q=p-uAir.xy; q-=4096.*floor(q/4096.+.5); q=(q-vec2(-1088.,-544.))/vec2(2176.,800.); if(any(lessThan(q,vec2(.002)))||any(greaterThan(q,vec2(.998)))) return vec4(16.); return (textureLod(uPav,q,0.)-.5)*32.; }
+vec4 pave(vec2 p){ if(uAir.w<.5||LAY>.5) return vec4(16.); vec2 q=p-uAir.xy; q-=4096.*floor(q/4096.+.5); q=(q-vec2(-1088.,-544.))/vec2(2176.,800.); if(any(lessThan(q,vec2(.002)))||any(greaterThan(q,vec2(.998)))) return vec4(16.); return (textureLod(uPav,q,0.)-.5)*32.; }
 void airfield(inout Land o,vec2 p,float fw,vec4 n1,vec4 n2,vec4 n3){ vec4 v=pave(p); if(v.a>8.) return; vec2 q=p-uAir.xy; float w=clamp(fw,.06,7.), tu=1.-smoothstep(-3.,3.,v.a+(n2.g-.5)*7.); float st=smoothstep(-.12,.12,sin(q.y*.2618)); vec3 g=vec3(.125,.150,.046)*mix(.86,1.12,st)*(.72+.56*n3.g)*(.85+.3*n2.g); 
 #if MAP == 1
  g=vec3(.76,.81,.89)*mix(.95,1.03,st)*(.92+.12*n2.g); o.snow=mix(o.snow,1.,tu);
@@ -60,7 +65,7 @@ float lineAA(float x,float w,float fw){ return clamp((w-abs(x))/max(fw,1e-3)+.5,
 float rowsAA(float x,float duty,float fw){ float f=abs(fract(x)-.5); return mix(clamp((duty*.5-f)/max(fw,.02)+.5,0.,1.),duty,smoothstep(.25,.6,fw)); }
 #if MAP == 3
 // downtown: carriageway, kerb, pavement slabs, yards, and mown lawns round the houses
-void town(inout Land o,vec2 p,float fw,vec4 n1,vec4 n2,vec4 n3){ vec2 q=townUV(p); vec2 f=abs(q)-vec2(470.,285.); float ed=1.-smoothstep(0.,32.,max(f.x,f.y)+(n3.g-.5)*30.); if(ed<=0.) return; vec4 m=textureLod(uTownM,q/vec2(1024.,640.)+.5,0.); float R=(m.r-.5)*16., S=(m.g-.5)*16., w=clamp(fw,.05,3.); bool core=abs(q.x)<239.&&abs(q.y)<151.;
+void town(inout Land o,vec2 p,float fw,vec4 n1,vec4 n2,vec4 n3){ if(LAY>.5) return; vec2 q=p-uTown.xy; q-=4096.*floor(q/4096.+.5); vec2 f=abs(q)-vec2(470.,285.); float ed=1.-smoothstep(0.,32.,max(f.x,f.y)+(n3.g-.5)*30.); if(ed<=0.) return; vec4 m=textureLod(uTownM,q/vec2(1024.,640.)+.5,0.); float R=(m.r-.5)*16., S=(m.g-.5)*16., w=clamp(fw,.05,3.); bool core=abs(q.x)<239.&&abs(q.y)<151.;
   vec3 g=vec3(.105,.145,.045)*(.70+.6*n3.g)*(.85+.3*n2.g); o.col=mix(o.col,g,ed*(core?1.:.85)); o.grass=mix(o.grass,core?.07:.12,ed); o.bare*=1.-ed; o.dry*=1.-ed;
   float pv=core?clamp(.5-S/w,0.,1.):0., rd=clamp(.5-R/w,0.,1.); if(pv>0.){ float yard=smoothstep(5.2,5.9,R); vec2 s=q/vec2(1.2,.8), j=abs(fract(s)-.5); s.x+=floor(s.y)*.5; j.x=abs(fract(s.x)-.5); float jl=max(smoothstep(.5-.02-w,.5,j.x),smoothstep(.5-.03-w,.5,j.y))*clamp(.10/w,0.,1.); vec3 c=vec3(.300,.285,.262)*(.86+.22*h21(ivec2(floor(s))+ivec2(4000))*smoothstep(1.2,.2,w))*(.78+.44*n3.g)*(1.-.35*jl); c=mix(c,vec3(.150,.146,.140)*(.75+.5*n3.g)*(.85+.3*n2.g),yard); 
     vec2 sq=q-vec2(57.5,-7.5); if(all(lessThan(abs(sq),vec2(42.,32.)))){ float r=length(sq), rg=floor(r/2.2), an=atan(sq.y,sq.x)*(6.+rg*3.)/6.2831853+rg*.5; vec2 f=abs(fract(vec2(r/2.2,an))-.5); float jn=max(smoothstep(.5-.03-w*.45,.5,f.x),smoothstep(.5-.03-w*.45,.5,f.y))*clamp(.12/w,0.,1.); vec3 pa=mix(vec3(.335,.315,.285),vec3(.230,.150,.120),step(.5,fract(rg*.5))*.8)*(.84+.30*h21(ivec2(int(rg)*97,int(floor(an))+500))*smoothstep(2.4,.3,w))*(.78+.44*n3.g); c=pa*(1.-.35*jn); yard=0.; }
@@ -142,7 +147,7 @@ const TERRV = /* glsl */`
 #include <common>
 #include <shadowmap_pars_vertex>
 in vec4 inst; uniform vec2 uMorph[6]; out vec3 vW; ${COMMON}
-void main(){ vec2 g=position.xz, w=inst.xy+g*inst.z; ivec2 b=ivec2(floor(w*.25+.5)); int s=int(inst.z*.25+.5); float h=hgt(b);
+void main(){ vec2 g=position.xz, w=inst.xy+g*inst.z; lay(w); ivec2 b=ivec2(floor(w*.25+.5)); int s=int(inst.z*.25+.5); float h=hgt(b);
   vec2 mr=uMorph[int(inst.w+.5)]; float k=clamp((distance(w,cameraPosition.xz)-mr.x)*mr.y,0.,1.); ivec2 o=ivec2(g+.5)&1;
   if(k>0.&&(o.x|o.y)!=0) h=mix(h,.5*(hgt(b-o*s)+hgt(b+o*s)),k);
   vW=vec3(w.x,h,w.y); ${SHADOWV} gl_Position=projectionMatrix*viewMatrix*worldPosition; }`;
@@ -153,15 +158,15 @@ const DIGV = /* glsl */`
 #include <common>
 #include <shadowmap_pars_vertex>
 in vec2 tile; out vec3 vW; ${COMMON}${PAINT}
-void main(){ vec2 g=(tile+position.xz+(step(.5,position.xz)-step(position.xz,vec2(.5)))*step(vec2(.499),abs(position.xz-.5))*position.y*.03)/vec2(${TX}.,${TZ}.); vec2 l=(g-.5)*vec2(${PL}.,${PW}.), w=uPc.xy+digW(l); vec2 d=textureLod(uDig,g,0.).rg; float n=textureLod(uNoise,w*(610./4096.),2.).g-.5, m=textureLod(uNoise,w.yx*(1640./4096.),2.).r-.5;
+void main(){ vec2 g=(tile+position.xz+(step(.5,position.xz)-step(position.xz,vec2(.5)))*step(vec2(.499),abs(position.xz-.5))*position.y*.03)/vec2(${TX}.,${TZ}.); vec2 l=(g-.5)*vec2(${PL}.,${PW}.), w=uPc.xy+digW(l); lay(w); vec2 d=textureLod(uDig,g,0.).rg; float n=textureLod(uNoise,w*(610./4096.),2.).g-.5, m=textureLod(uNoise,w.yx*(1640./4096.),2.).r-.5;
   float near=1.-smoothstep(25.,60.,distance(w,cameraPosition.xz)); vW=vec3(w.x,height(w)+d.r+(n*.16+m*.07)*smoothstep(.3,.8,d.g)*near-position.y*.3,w.y); ${SHADOWV} gl_Position=projectionMatrix*viewMatrix*worldPosition; }`;
 
 const TERRF = /* glsl */`
 #define TX(s,u) texture(s,u)
-in vec3 vW; uniform sampler2D uMacro; uniform vec2 uOrg; uniform vec3 uDirt; ${SHADOWF}${COMMON}${LAND}${PAINT}${hazeChunk}
+in vec3 vW; uniform highp sampler2DArray uMacro; uniform vec2 uOrg; uniform vec3 uDirt; ${SHADOWF}${COMMON}${LAND}${PAINT}${hazeChunk}
 void main(){
-  vec2 p=vW.xz-uOrg, gx=dFdx(p), gy=dFdy(p); float fp=max(length(gx),length(gy)); vec3 V=vW-cameraPosition; float dist=length(V); V/=dist;
-  vec4 g=ground(p), n1=texture(uNoise,p*(1640./4096.)), n2=texture(uNoise,p*(180./4096.)), n3=texture(uNoise,p*(23./4096.)), mc=texture(uMacro,p/4096.);
+  lay(vW.xz); vec2 p=vW.xz-uOrg, gx=dFdx(p), gy=dFdy(p); float fp=max(length(gx),length(gy)); vec3 V=vW-cameraPosition; float dist=length(V); V/=dist;
+  vec4 g=ground(p), n1=texture(uNoise,p*(1640./4096.)), n2=texture(uNoise,p*(180./4096.)), n3=texture(uNoise,p*(23./4096.)), mc=texture(uMacro,vec3(p/4096.,LAY));
   vec3 N=vec3(g.x,sqrt(max(1.-g.x*g.x-g.y*g.y,.01)),g.y); float fr=smoothstep(.12,.5,g.w), up=smoothstep(40.,120.,vW.y);
   vec3 col=mc.rgb; float grass=.4, bare=0., dry=0., hard=0., snow=MAP==1?1.:0.;
   if(fp<2.6){ Land l=land(p,vW.y,N.y,g.w,gx,gy,n1,n2,n3); float f=smoothstep(1.,2.6,fp); col=mix(l.col,mc.rgb,f); grass=mix(l.grass,.4,f); bare=l.bare*(1.-f); dry=l.dry*(1.-f); hard=l.hard; snow=l.snow; }
@@ -201,7 +206,7 @@ void main(){
 #endif
   vec3 c=col*L;
 #if MAP == 3
-  { float lp=townLamp(p); c+=col*vec3(1.,.60,.28)*lp*1.7; if(hard>.01){ float wt=hard*(.10+.80*smoothstep(.50,.66,n3.g*.62+n2.g*.38)); vec3 R=reflect(V,normalize(vec3(-(n2.b-.5)*.10*(1.-wt),1.,-(n2.a-.5)*.10*(1.-wt)))); float F=.03+.97*pow(1.-max(-V.y,0.),5.); c=mix(c,skyGrad(vec3(R.x,max(R.y,.02),R.z))*(.30+.70*townSh(vW+vec3(0.,.3,0.)+R*30.)),F*wt*.62); c+=vec3(1.,.55,.24)*lp*wt*F*.9; } }
+  { float lp=townLamp(vW.xz); c+=col*vec3(1.,.60,.28)*lp*1.7; if(hard>.01){ float wt=hard*(.10+.80*smoothstep(.50,.66,n3.g*.62+n2.g*.38)); vec3 R=reflect(V,normalize(vec3(-(n2.b-.5)*.10*(1.-wt),1.,-(n2.a-.5)*.10*(1.-wt)))); float F=.03+.97*pow(1.-max(-V.y,0.),5.); c=mix(c,skyGrad(vec3(R.x,max(R.y,.02),R.z))*(.30+.70*townSh(vW+vec3(0.,.3,0.)+R*30.)),F*wt*.62); c+=vec3(1.,.55,.24)*lp*wt*F*.9; } }
 #endif
   c+= c+=snow*(1.-sc)*uSunC*sun*vec3(.030,.034,.040)*smoothstep(.93,1.,n1.r+n2.b*.12)*6.*near; c+=uSunC*sun*k*k*k*.035*(1.-sc)*(1.-soft*.5)*n1.r; c+=col*lamps(vW,N);
   gl_FragColor=vec4(haze(c,vW),1.);${OUT}}`;
@@ -209,7 +214,7 @@ void main(){
 const MACROF = /* glsl */`
 #define TX(s,u) textureLod(s,u,0.)
 ${COMMON}${LAND}
-void main(){ vec2 p=vU*4096.; vec4 g=ground(p); float e=2.; vec4 n1=vec4(.5), n2=textureLod(uNoise,p*(180./4096.),3.), n3=textureLod(uNoise,p*(23./4096.),1.);
+void main(){ LAY=uLy; vec2 p=vU*4096.; vec4 g=ground(p); float e=2.; vec4 n1=vec4(.5), n2=textureLod(uNoise,p*(180./4096.),3.), n3=textureLod(uNoise,p*(23./4096.),1.);
   Land l=land(p,height(p),sqrt(max(1.-g.x*g.x-g.y*g.y,.01)),g.w,vec2(2.,0.),vec2(0.,2.),n1,n2,n3); gl_FragColor=vec4(l.col,1.); }`;
 
 // Tileable detail: r blade/soil relief, g soft blotches, ba relief slope
@@ -257,7 +262,7 @@ void main(){ vec3 p=position, n=normal; vT=uv; vX=vec4(aux,p.y);
   p.xz=vec2(p.x*c-p.z*s,p.x*s+p.z*c); n.xz=vec2(n.x*c-n.z*s,n.x*s+n.z*c);
   float an=fallA(uTime-b.w,h); float hg=h*.041667; if(an>0.&&aux.z<1.5&&(aux.z<.5||aux.z>1.1)){ vec3 ax=vec3(cos(b.z),0.,sin(b.z)); float ca=cos(an), sa=sin(an); float l=dot(p,ax); vec3 o=p-vec3(0.,hg,0.); float m=dot(o,ax); vec3 pe=o-ax*m-vec3(0.,o.y,0.); p=pe+ax*(m*ca+o.y*sa)+vec3(0.,hg+o.y*ca-m*sa,0.); if(p.y<.12) p.y=.12+(p.y-.12)*.12; float k=dot(n,ax), ny=n.y; n+=ax*(k*ca+ny*sa-k)+vec3(0.,ny*ca-k*sa-ny,0.); }
   float wv=uTime*1.3+a.x*.07+a.z*.05; p.xz+=(sin(wv)+.5*sin(wv*2.3+p.y))*vec2(.012,.007)*max(p.y-1.,0.)*(an>0.?0.:1.); p+=n*aux.y*sin(uTime*4.1+dot(position,vec3(41.,37.,53.)))*.035;
-  vec3 o=a.xyz; o.xz=cameraPosition.xz+mod(o.xz-cameraPosition.xz+2048.,4096.)-2048.; vW=o+p; vN=n; vec4 g=ground(a.xz); vI=vec4(b.y,g.z*cloudSh(a.xz),g.w,floor(b.y)); vI.x=fract(b.y); vI.y*=townSh(o+vec3(0.,h*.55,0.)); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
+  vec3 o=a.xyz; o.xz=cameraPosition.xz+mod(o.xz-cameraPosition.xz+2048.,4096.)-2048.; vW=o+p; vN=n; lay(o.xz); vec4 g=ground(a.xz); vI=vec4(b.y,g.z*cloudSh(a.xz),g.w,floor(b.y)); vI.x=fract(b.y); vI.y*=townSh(o+vec3(0.,h*.55,0.)); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 #endif
 }`;
 const TREEMF = /* glsl */`
@@ -284,8 +289,8 @@ void main(){ vec4 t=texture(uLeaf,vT); bool wood=vX.z>.5; float al=wood?1.:t.r; 
 const TREEIV = /* glsl */`
 #define TX(s,u) textureLod(s,u,0.)
 in vec2 page; uniform sampler2D uTrees, uHid; uniform vec4 uTR; uniform float uRad[4]; out vec2 vT; out vec3 vW; flat out vec4 vI; flat out vec4 vJ; out float vH; ${COMMON}
-void main(){ int k=gl_VertexID>>2, v=gl_VertexID&3; gl_Position=vec4(2.,2.,2.,1.); if(float(k)>=page.y) return; int id=int(page.x+.5)+k; ivec2 tc=ivec2(id&${TREEW - 1},id>>9); vec4 t=texelFetch(uTrees,tc,0); if(texelFetch(uHid,tc,0).r>.5) return;
-  float sp=floor(t.w/64.), h=t.w-sp*64.; vec3 o=t.xzy; o.xz=cameraPosition.xz+mod(o.xz-cameraPosition.xz+2048.,4096.)-2048.; vec2 dh=o.xz-cameraPosition.xz; float dd=length(dh); float far=sp>2.5?uTR.z:uTR.y; if(dd<uTR.x||dd>far) return; float g=smoothstep(far,far*.86,dd);
+void main(){ int k=gl_VertexID>>2, v=gl_VertexID&3; gl_Position=vec4(2.,2.,2.,1.); if(float(k)>=page.y) return; int id=int(page.x+.5)+k; ivec2 tc=ivec2(id&${TREEW - 1},id>>9); vec4 t=texelFetch(uTrees,tc,0); float hd=texelFetch(uHid,tc,0).r; if(hd>.7) return;
+  float sp=floor(t.w/64.), h=t.w-sp*64.; vec3 o=t.xzy; o.xz=cameraPosition.xz+mod(o.xz-cameraPosition.xz+2048.,4096.)-2048.; lay(o.xz); if(hd>.1&&(hd<.25)==(LAY>.5)) return; vec2 dh=o.xz-cameraPosition.xz; float dd=length(dh); float far=sp>2.5?uTR.z:uTR.y; if(dd<uTR.x||dd>far) return; float g=smoothstep(far,far*.86,dd);
   float hs=h21(ivec2(id,77)), rot=h21(ivec2(id,5))*6.2831853; vec3 c=o+vec3(0.,h*.5*g,0.), f=cameraPosition-c; float L=length(f); f/=L; float az=atan(f.z,f.x), el=asin(clamp(f.y,-1.,1.));
   float ai=floor((az-rot)/.785398+.5), ei=el<.28?0.:el<.78?1.:2.; vec3 r=normalize(vec3(f.z,0.,-f.x)+vec3(1e-5,0.,0.)), u=cross(f,r); vec2 q=vec2(v==1||v==2?1.:-1.,v>1?1.:-1.); float R=uRad[int(sp)]*h*g;
   vW=c+(r*q.x+u*q.y)*R; vT=vec2((mod(ai,8.)+q.x*.5+.5)/8.,(sp*3.+ei+q.y*.5+.5)/12.); float da=az-ai*.785398; vec4 gr=ground(t.xy); vI=vec4(hs,gr.z*cloudSh(t.xy)*townSh(o+vec3(0.,h*.55,0.)),gr.w,sp); vJ=vec4(cos(da),sin(da),0.,0.); vH=clamp((vW.y-o.y)/h,0.,1.); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
@@ -303,7 +308,7 @@ void main(){ vec4 a=texture(uAt0,vT); float lod=clamp(log2(max(fwidth(vT.x)*1024
 const TSHV = /* glsl */`
 #define TX(s,u) textureLod(s,u,0.)
 uniform sampler2D uTrees,uHid; uniform float uRad[4]; uniform float uBase, uShift; uniform vec3 uSun; out vec2 vT; ${COMMON}
-void main(){ int id=int(uBase+.5)+gl_InstanceID; ivec2 tc=ivec2(id&${TREEW - 1},id>>9); vec4 t=texelFetch(uTrees,tc,0); gl_Position=vec4(2.,2.,2.,1.); if(texelFetch(uHid,tc,0).r>.5) return; float sp=floor(t.w/64.), h=t.w-sp*64.; if(abs(t.y)>1200.) return;
+void main(){ int id=int(uBase+.5)+gl_InstanceID; ivec2 tc=ivec2(id&${TREEW - 1},id>>9); vec4 t=texelFetch(uTrees,tc,0); gl_Position=vec4(2.,2.,2.,1.); LAY=uLy; float hd=texelFetch(uHid,tc,0).r; if(hd>.7||(hd>.1&&(hd<.25)==(LAY>.5))) return; float sp=floor(t.w/64.), h=t.w-sp*64.; if(abs(t.y)>1200.) return;
   float rot=h21(ivec2(id,5))*6.2831853, az=atan(uSun.z,uSun.x), ai=floor((az-rot)/.785398+.5); vec2 q=vec2(position.x,position.y), aw=-normalize(uSun.xz), pr=vec2(-aw.y,aw.x); float se=uSun.y, te=se/sqrt(1.-se*se); vec4 g=ground(t.xy); float sl=-dot(g.xy,aw); te=max(te+sl,.12); float R=uRad[int(sp)]*h;
   vec2 p=t.xy+aw*(h*.5/te)+aw*q.y*R*(1./te)*.98+pr*q.x*R; p.x+=uShift; vT=vec2((mod(ai,8.)+q.x*-.5+.5)/8.,(sp*3.+q.y*.5+.5)/12.); gl_Position=vec4(p.x/2048.-1.,p.y/1024.,0.,1.); }`;
 const TSHF = 'in vec2 vT; uniform sampler2D uAt0; void main(){ float a=smoothstep(.25,.7,textureLod(uAt0,vT,1.).a); gl_FragColor=vec4(1.-a*.94); }';
@@ -315,7 +320,7 @@ void main(){ vec3 p=position*b.x, n=normal; float c=cos(a.w), s=sin(a.w); p.xz=v
 #ifdef FLAT
   uniform_dummy;
 #endif
-  o.xz=cameraPosition.xz+mod(o.xz-cameraPosition.xz+2048.,4096.)-2048.; if(distance(o.xz,cameraPosition.xz)>b.y) { gl_Position=vec4(2.,2.,2.,1.); return; } vW=o+p; vN=n; vC=color; vS=ground(a.xz).z*cloudSh(a.xz)*townSh(vW+n*4.); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`.replace(/#ifdef FLAT[\s\S]*?#endif\n/, '');
+  if(b.y>0.) o.xz=cameraPosition.xz+mod(o.xz-cameraPosition.xz+2048.,4096.)-2048.; lay(o.xz); if(distance(o.xz,cameraPosition.xz)>abs(b.y)) { gl_Position=vec4(2.,2.,2.,1.); return; } vW=o+p; vN=n; vC=color; vS=ground(a.xz).z*cloudSh(a.xz)*townSh(vW+n*4.); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`.replace(/#ifdef FLAT[\s\S]*?#endif\n/, '');
 const PROPF = /* glsl */`
 #define TX(s,u) texture(s,u)
 in vec3 vW,vN,vC; flat in float vS; ${COMMON}${hazeChunk}
@@ -327,13 +332,32 @@ void main(){ vec3 N=normalize(vN); vec2 q=abs(N.y)>.5?vW.xz:vec2(dot(vW.xz,vec2(
   c*=uSunC*max(dot(N,uSun),0.)*vS*1.15+uSkyC*(.6+.4*N.y)+uBnc*max(-N.y+.6,0.); gl_FragColor=vec4(haze(c,vW),1.);${OUT}}`;
 const PSHV = 'in vec4 a; in vec2 b; uniform vec3 uSun; uniform float uShift; void main(){ vec3 p=position*b.x; float c=cos(a.w), s=sin(a.w); p.xz=vec2(p.x*c-p.z*s,p.x*s+p.z*c); vec2 g=a.xz+p.xz-uSun.xz/uSun.y*max(p.y,0.); g.x+=uShift; gl_Position=vec4(g.x/2048.-1.,g.y/1024.,0.,1.); }';
 
+// the same building once it is broken open (barn.js): places come from the processor, paint and grain stay where they were on the drawing
+const BARNV = /* glsl */`
+#define TX(s,u) textureLod(s,u,0.)
+#include <common>
+#include <shadowmap_pars_vertex>
+in vec3 color,p0,n0; uniform vec4 uA; out vec3 vW,vN,vC,vP,vM; flat out float vS; ${COMMON}
+vec3 trn(vec3 p){ float c=cos(uA.w), s=sin(uA.w); return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c); }
+void main(){ lay(uA.xz); vW=uA.xyz+trn(position); vN=trn(normal); vP=uA.xyz+trn(p0); vM=trn(n0); vC=color; vS=ground(uA.xz).z*cloudSh(uA.xz)*townSh(vP+vM*4.); ${SHADOWV} gl_Position=projectionMatrix*viewMatrix*worldPosition; }`;
+const BARNF = /* glsl */`
+#define TX(s,u) texture(s,u)
+in vec3 vW,vN,vC,vP,vM; flat in float vS; ${SHADOWF}${COMMON}${hazeChunk}
+void main(){ vec3 N=normalize(vN), M=normalize(vM); vec2 q=abs(M.y)>.5?vP.xz:vec2(dot(vP.xz,vec2(-M.z,M.x)),vP.y); vec4 n=texture(uNoise,q*vec2(.35,.09)); vec3 c=vC*(.72+.56*n.r)*(.8+.4*texture(uNoise,q*.03).g);
+#if MAP == 1
+ if(M.y>.3) c=vec3(.78,.83,.91)*(.9+.2*n.g);
+#endif
+
+  c*=uSunC*max(dot(N,uSun),0.)*vS*dynSh()*1.15+uSkyC*(.6+.4*N.y)+uBnc*max(-N.y+.6,0.)+lamps(vW,N); gl_FragColor=vec4(haze(c,vW),1.);${OUT}}`;
+const BSHV = 'uniform vec4 uA; uniform vec3 uSun; uniform float uShift; void main(){ vec3 p=position; float c=cos(uA.w), s=sin(uA.w); p.xz=vec2(p.x*c-p.z*s,p.x*s+p.z*c); vec2 g=uA.xz+p.xz-uSun.xz/uSun.y*max(p.y,0.); g.x+=uShift; gl_Position=vec4(g.x/2048.-1.,g.y/1024.,0.,1.); }';
+
 const GRV = /* glsl */`
 #define TX(s,u) textureLod(s,u,0.)
 #include <common>
 #include <shadowmap_pars_vertex>
 uniform vec4 uGr; uniform int uN; uniform float uFade; out vec3 vW,vC,vN; out float vA; ${COMMON}${LAND}${PAINT}
 void main(){ int i=gl_InstanceID%uN, j=gl_InstanceID/uN; ivec2 c=ivec2(uGr.xy)+ivec2(i,j); ivec2 hc=ivec2((c.x%12800+12800)%12800,(c.y%12800+12800)%12800); vec2 r=h22(hc), r2=h22(hc+51); vec2 o=(vec2(c)+r)*.32; gl_Position=vec4(2.,2.,2.,1.);
-  vec2 dv=o-cameraPosition.xz; float dist=length(dv); float ed=1.-smoothstep(.45,1.,length(o-uGr.zw)/(float(uN)*.16)); if(ed<=.0||dist<.35) return;
+  vec2 dv=o-cameraPosition.xz; float dist=length(dv); float ed=1.-smoothstep(.45,1.,length(o-uGr.zw)/(float(uN)*.16)); if(ed<=.0||dist<.35) return; lay(o);
   vec4 g=ground(o), n2=textureLod(uNoise,o*(180./4096.),0.), n3=textureLod(uNoise,o*(23./4096.),0.); float dy=0., y=height(o); vec2 wi=vec2(.12,0.); Land l=land(o,y,.99,g.w,wi,wi.yx,n2,n2,n3);
   float hh=l.grass*(.55+.75*r2.x)*(.7+.6*n2.g); vec2 pu=paintUV(o); if(inPaint(pu)){ vec4 a=textureLod(uPaintT,pu,0.); vec2 dg=textureLod(uDig,pu,0.).rg; y+=dg.r; dy=dg.r; hh*=1.-smoothstep(.12,.3,max(dg.g,a.g*.8)); }
   hh*=ed*uFade*smoothstep(.35,1.6,dist); if(hh<.03) return;
@@ -351,6 +375,8 @@ const quadGeo = () => { const g = new THREE.BufferGeometry(); g.setAttribute('po
 const instanced = (g, attrs, n) => { const i = new THREE.InstancedBufferGeometry(); i.index = g.index; for (const k in g.attributes) i.setAttribute(k, g.attributes[k]); for (const k in attrs) i.setAttribute(k, attrs[k]); i.instanceCount = n; return i; };
 const iattr = (a, n, dyn) => { const b = new THREE.InstancedBufferAttribute(a, n); if (dyn) b.setUsage(THREE.DynamicDrawUsage); return b; };
 const data = (arr, w, h, fmt, type, linear, internal) => { const t = new THREE.DataTexture(arr, w, h, fmt, type); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = linear ? THREE.LinearFilter : THREE.NearestFilter; if (internal) t.internalFormat = internal; t.needsUpdate = true; return t; };
+
+const layers = (arr, w, h, n, fmt, type, linear) => { const t = new THREE.DataArrayTexture(arr, w, h, n); t.format = fmt; t.type = type; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = linear ? THREE.LinearFilter : THREE.NearestFilter; t.needsUpdate = true; return t; };
 
 // Unit-height tree: trunk + stump + leaf cards with puffed normals. aux = (ao, flutter, 0 leaf | 1 wood | 2 stump splinter)
 const RAD = [.68, .58, .56, .95];
@@ -393,10 +419,14 @@ function mesher() {
     cyl(x, y0, y1, z, r, k, c, dome) { for (let i = 0; i < k; i++) { const a = i / k * 6.2832, b = (i + 1) / k * 6.2832, p = [x + Math.cos(b) * r, z + Math.sin(b) * r], q = [x + Math.cos(a) * r, z + Math.sin(a) * r]; m.quad([p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], c); tri([p[0], y1, p[1]], [q[0], y1, q[1]], [x, y1 + dome, z], c); } },
     geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g; } }; return m;
 }
-function farmGeo() {
-  const m = mesher(); m.house(0, 0, 30, 14, 5.5, 4.2, [.19, .085, .055], [.20, .205, .21], [[-4, 5, 0, 4.4], [6, 1.6, 2, 3.4], [-11, 1.6, 2, 3.4]]); m.house(4, 24, 13, 8, 5.2, 3.2, [.46, .40, .32], [.24, .105, .065], [[-5, 1.1, 1, 2.3], [-1, 1.1, 1, 2.3], [3.6, 1.1, 1, 2.3], [-5, 1.1, 3.4, 4.6], [-1, 1.1, 3.4, 4.6], [3.6, 1.1, 3.4, 4.6], [1.2, 1.1, 0, 2.2]]); m.house(4, 24, 1, 1, 9.2, .2, [.32, .16, .10], [.2, .1, .08]);
-  m.house(-24, 14, 9, 22, 3.6, 2.2, [.22, .17, .12], [.27, .16, .11], [[-3, 6, 0, 2.8]]); m.cyl(20, -1, 11, -3, 2.6, 10, [.27, .28, .28], 1.7); m.cyl(20, -1, 9, 3.6, 2.4, 10, [.25, .26, .26], 1.6); return m.geo();
-}
+// a farmstead: what the mesher draws and what barn.js breaks
+const FARM = [
+  { id: 'barn', name: 'Barn', price: 185000, make: ['house', 0, 0, 30, 14, 5.5, 4.2, [.19, .085, .055], [.20, .205, .21], [[-4, 5, 0, 4.4], [6, 1.6, 2, 3.4], [-11, 1.6, 2, 3.4]]], roof: 'sheet' },
+  { id: 'house', name: 'Farmhouse', price: 420000, mat: 'brick', roof: 'timber', make: ['house', 4, 24, 13, 8, 5.2, 3.2, [.46, .40, .32], [.24, .105, .065], [[-5, 1.1, 1, 2.3], [-1, 1.1, 1, 2.3], [3.6, 1.1, 1, 2.3], [-5, 1.1, 3.4, 4.6], [-1, 1.1, 3.4, 4.6], [3.6, 1.1, 3.4, 4.6], [1.2, 1.1, 0, 2.2]]] },
+  { id: 'chimney', name: 'Chimney', price: 9000, mat: 'brick', make: ['house', 4, 24, 1, 1, 9.2, .2, [.32, .16, .10], [.2, .1, .08]] },
+  { id: 'shed', name: 'Cowshed', price: 96000, make: ['house', -24, 14, 9, 22, 3.6, 2.2, [.22, .17, .12], [.27, .16, .11], [[-3, 6, 0, 2.8]]] },
+  { id: 'silo1', name: 'Silo', price: 64000, mat: 'steel', make: ['cyl', 20, -1, 11, -3, 2.6, 10, [.27, .28, .28], 1.7] }, { id: 'silo2', name: 'Smaller silo', price: 52000, mat: 'steel', make: ['cyl', 20, -1, 9, 3.6, 2.4, 10, [.25, .26, .26], 1.6] }];
+const drawn = parts => { const m = mesher(); for (const p of parts) m[p.make[0]](...p.make.slice(1)); return m.geo(); };
 function baleGeo() { const m = mesher(), k = 12, r = .75, w = .62, c = [.46, .34, .15], d = [.36, .25, .11]; for (let i = 0; i < k; i++) { const a = i / k * 6.2832, b = (i + 1) / k * 6.2832, A = [Math.cos(a) * r, Math.sin(a) * r + r - .04], B = [Math.cos(b) * r, Math.sin(b) * r + r - .04]; m.quad([A[0], A[1], w], [A[0], A[1], -w], [B[0], B[1], -w], [B[0], B[1], w], c); m.tri([0, r - .04, w], [A[0], A[1], w], [B[0], B[1], w], d); m.tri([0, r - .04, -w], [B[0], B[1], -w], [A[0], A[1], -w], d); } return m.geo(); }
 
 export class World {
@@ -405,29 +435,37 @@ export class World {
     this.r = renderer; this.scene = scene; this.opts = opts; this.q = { phone: .65, low: .4, high: 1 }[opts.quality] ?? (+opts.quality || 1); this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; scene.add(this.group);
     this.sunDir = SUN.clone(); this.shadowSize = 16; this.maxHeight = 0; this.hazeChunk = hazeChunk; this.hazeUniforms = hazeUniforms; this.fogColor = new THREE.Color(.60, .50, .42);
     const s = this.sun = new THREE.DirectionalLight(0xffffff, 6.4); s.castShadow = true; const m = this.q < .7 ? 1024 : 2048; s.shadow.mapSize.set(m, m); s.shadow.bias = -.0006; s.shadow.normalBias = .03; s.shadow.camera.near = 1; s.shadow.camera.far = 260; scene.add(s, s.target);
-    this.H = new Float32Array(GN * GN); this.comp = opts.comp; this.overlay = opts.overlay || []; this.choose(opts.map || 'valley'); this.soil = new Soil((x, z) => this.base(x, z)); this.soil.lock = (x, z) => !DIGS[this.kind(x, z)]; this.trees = { near: (x, z, r) => this._near(x, z, r), tree: i => this.trunks[i], fell: (i, dx, dz, t) => this._fell(i, dx, dz, t), unfell: () => this._unfell(), count: 0 };
+    this.HB = new Float32Array(GN * GN * 2); this.H = this.HB.subarray(0, GN * GN); this.comp = opts.comp; this.overlay = opts.overlay || []; this.choose(opts.map || 'valley'); this.soil = new Soil((x, z) => this.base(x, z)); this.soil.lock = (x, z) => !DIGS[this.kind(x, z)]; this.trees = { near: (x, z, r) => this._near(x, z, r), tree: i => this.trunks[i], fell: (i, dx, dz, t) => this._fell(i, dx, dz, t), unfell: () => this._unfell(), count: 0 };
     this.trunks = []; this.res = []; this.hits = []; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.box = new THREE.Box3(); this.felled = new Map(); this.marks = []; this.clearReq = true; this.fwd = new THREE.Vector3(); this.drift = new THREE.Vector2(); this.tmp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   }
 
   // Exactly the triangles the GPU draws at full detail (cells split along the 00-11 diagonal).
-  base(x, z) {
-    const H = this.H; x *= .25; z *= .25; const fx = Math.floor(x), fz = Math.floor(z), u = x - fx, v = z - fz, a = fx & 1023, b = (fz & 1023) << 10, c = fx + 1 & 1023, d = (fz + 1 & 1023) << 10, h = H[b + a], k = H[d + c];
+  base(x, z) { return this.at(this.two && (x >= 2048 || x < -2048 || z >= 2048 || z < -2048) ? this.HA : this.H, x, z); }
+  // Is this point certainly clear of the land? Highest ground of each 64 m square, so that whatever is far up costs nothing and
+  // whatever meets a mountain higher up than the aircraft still finds it there.
+  over(x, y, z) { return y > this.lid[(this.two && !this.home(x, z) ? 4096 : 0) + ((z >> 6 & 63) << 6) + (x >> 6 & 63)]; }
+  // is this spot in the one tile that has the airfield, town or island?
+  home(x, z) { return x >= -2048 && x < 2048 && z >= -2048 && z < 2048; }
+  at(H, x, z) {
+    x *= .25; z *= .25; const fx = Math.floor(x), fz = Math.floor(z), u = x - fx, v = z - fz, a = fx & 1023, b = (fz & 1023) << 10, c = fx + 1 & 1023, d = (fz + 1 & 1023) << 10, h = H[b + a], k = H[d + c];
     if (u > v) { const m = H[b + c]; return h + u * (m - h) + v * (k - m); } const m = H[d + a]; return h + v * (m - h) + u * (k - m);
   }
   // what the ground is made of there: a number for the physics, a description for everyone else
   kind(x, z) {
-    if (this.air.sd(x, z) < 0) return 1; if (this.town && this.town.paved(x, z) < 0) return 1; if (!WILD) return 0; if (MAPN === 2) return this.base(x, z) < 0 ? 4 : 0;
-    const e = 3, a = this.base(x + e, z) - this.base(x - e, z), b = this.base(x, z + e) - this.base(x, z - e); return a * a + b * b > 22 ? 2 : 3;
+    if (this.two && this.home(x, z) && (this.air && this.air.sd(x, z) < 0 || this.town && this.town.paved(x, z) < 0)) return 1; if (MAPN === 2) return this.base(x, z) < 0 ? 4 : 0;
+    if (!WILD && this.base(x, z) < 40) return 0; /* fields; higher up, bare rock where it is too steep for grass */
+    const e = 3, a = this.base(x + e, z) - this.base(x - e, z), b = this.base(x, z + e) - this.base(x, z - e), s = a * a + b * b; return WILD ? s > 22 ? 2 : 3 : s > 34 ? 2 : 0;
   }
   surface(x, z) { return SURFACES[this.kind(x, z)]; }
   height(x, z) { const h = this.base(x, z) + (this.soil.live ? this.soil.at(x, z) : 0); if (this.sea && h < 3) { const w = this.sea.level(x, z); return w > h ? w : h; } return h; } /* what you would land on: water counts */
   heightN(x, z, N, o = 0) {
-    const H = this.H; x *= .25; z *= .25; const fx = Math.floor(x), fz = Math.floor(z), u = x - fx, v = z - fz, a = fx & 1023, b = (fz & 1023) << 10, c = fx + 1 & 1023, d = (fz + 1 & 1023) << 10, h = H[b + a], k = H[d + c]; let gx, gz;
+    const H = this.two && (x >= 2048 || x < -2048 || z >= 2048 || z < -2048) ? this.HA : this.H; x *= .25; z *= .25; const fx = Math.floor(x), fz = Math.floor(z), u = x - fx, v = z - fz, a = fx & 1023, b = (fz & 1023) << 10, c = fx + 1 & 1023, d = (fz + 1 & 1023) << 10, h = H[b + a], k = H[d + c]; let gx, gz;
     if (u > v) { const m = H[b + c]; gx = m - h; gz = k - m; } else { const m = H[d + a]; gz = m - h; gx = k - m; }
     const S = this.soil, dg = S.live ? S.at(x * 4, z * 4) : 0, nx = -gx * .25 - (dg || S.live ? S.gx : 0), nz = -gz * .25 - (S.live ? S.gz : 0), l = 1 / Math.sqrt(nx * nx + nz * nz + 1); N[o] = nx * l; N[o + 1] = l; N[o + 2] = nz * l; return h + u * gx + v * gz + dg;
   }
 
-  choose(id) { const M = this.def = DEF[id], L = this.look = LOOK[id]; this.map = id; MAPN = M.n; WILD = MAPN === 1 || MAPN === 2; this.town = M.town ? M.town() : null; setLook(L); this.sunDir.copy(SUN); this.sun.color.setRGB(...L.sunC); this.sun.intensity = L.power; this.fogColor.setRGB(...L.fog); this.air = M.air(); this.runways = this.air.runways; this.solids = new Solids(); }
+  choose(id) { const M = this.def = DEF[id], L = this.look = LOOK[id]; this.map = id; MAPN = M.n; WILD = MAPN === 1 || MAPN === 2; this.town = M.town ? M.town() : null; setLook(L); this.sunDir.copy(SUN); this.sun.color.setRGB(...L.sunC); this.sun.intensity = L.power; this.fogColor.setRGB(...L.fog); this.air = M.air ? M.air() : null; this.runways = this.air ? this.air.runways : []; this.solids = new Solids();
+    this.two = !!(this.air || this.town); this.HA = this.two ? this.HB.subarray(GN * GN) : this.H; this.span = this.two ? 4 * T : T / 2; /* main.js moves the world one tile back when an aircraft has flown this far east: never where the one airfield could be seen to jump */ }
   // Swap the whole landscape. Frees the old one first, then builds the new one; progress(f, text) as in build().
   async setMap(id, progress = () => { }) {
     if (id === this.map && this.sky) return; if (!DEF[id]) throw new Error('No such map: ' + id); this.busy = true; this.soil.off(); this._digFlush(); this.free(); this.choose(id); await this.build(progress); this.busy = false; this.onMap?.(id);
@@ -445,10 +483,10 @@ export class World {
   }
 
   async _heights(b, P) {
-    const H = this.H, k = 1 / GN; let mx = -1e9;
+    const H = this.HA, k = 1 / GN, D = this.def; let mx = -1e9;
     for (let j = 0; j < GN; j++) {
       const z = j < 512 ? j * CELL : j * CELL - T, v = j * k;
-      if (WILD) { for (let i = 0; i < GN; i++) H[j * GN + i] = this.def.height(i * k, v, i * CELL < 2048 ? i * CELL : i * CELL - T, z, pn, this.air); await b.breathe(); continue; }
+      if (WILD) { for (let i = 0; i < GN; i++) H[j * GN + i] = D.height(i * k, v, i * CELL < 2048 ? i * CELL : i * CELL - T, z, pn, null); await b.breathe(); continue; }
       for (let i = 0; i < GN; i++) {
         const u = i * k, e = Math.abs(z) + 150 * pn(u * 5, v * 5, 5, 11) + 60 * pn(u * 13, v * 13, 13, 5); let h = 8 * pn(u * 6, v * 6, 6, 1) + 2.3 * pn(u * 13, v * 13, 13, 2) + .4 * pn(u * 31, v * 31, 31, 3);
         const a = ss(330, 1150, e);
@@ -456,17 +494,19 @@ export class World {
           const n = pn(u * 9, v * 9, 9, 21) + .5 * pn(u * 18, v * 18, 18, 22) + .25 * pn(u * 37, v * 37, 37, 23); h += a * (62 + 95 * n);
           const m = ss(820, 2000, e + 260 * pn(u * 7, v * 7, 7, 41)); if (m > 0) { let A = 1, f = 5, w = 1, s = 0; const du = u + .035 * pn(u * 6, v * 6, 6, 61), dv = v + .035 * pn(u * 6, v * 6, 6, 77); for (let o = 0; o < 7; o++) { let r = 1 - Math.abs(pn(du * f, dv * f, f, 50 + o)) * 1.75; r = Math.pow(Math.max(r, 0), 1.45) * w; s += r * A; w = clamp(r * 1.55); A *= .46; f = f * 2 + (o & 1); if (f > 250) break; } h += m * (s * 345 - 150) * (.7 + .3 * m); }
         }
-        if (this.town) h += (this.town.elev - h) * (1 - ss(0, 95, this.town.away(i * CELL, z)));
-        h = this.air.flat(i * CELL, z, h);
         H[j * GN + i] = h; if (Math.abs(z) < 400 && h > mx) mx = h;
       }
       await b.breathe();
     }
-    if (WILD) { if (this.def.erode) await erode(H, GN, CELL, this.def.erode * (this.q < .7 ? .6 : 1), RNG(33), () => b.breathe(), f => P(.02 + f * .07, 'Eroding, briefly')); for (let j = 0; j < GN; j++) { const z = j < 512 ? j * CELL : j * CELL - T; for (let i = 0; i < GN; i++) { const o = j * GN + i; if (!this.def.sea) H[o] = this.air.flat(i * CELL, z, H[o]); if (Math.abs(z) < 260 && H[o] > mx) mx = H[o]; } if (!(j & 31)) await b.breathe(); } }
+    if (WILD && D.erode) await erode(H, GN, CELL, D.erode * (this.q < .7 ? .6 : 1), RNG(33), () => b.breathe(), f => P(.02 + f * .07, 'Eroding, briefly'));
+    // the home tile: the same land with room made for whatever stands there, back to normal at its edges
+    if (this.two) { const O = this.H, { air, town } = this; for (let j = 0; j < GN; j++) { const z = j < 512 ? j * CELL : j * CELL - T; for (let i = 0; i < GN; i++) { const x = i < 512 ? i * CELL : i * CELL - T, o = j * GN + i, h0 = H[o], E = 1 - ss(1840, 2030, Math.max(Math.abs(x), Math.abs(z))); let h = h0; if (E > 0) { if (D.sea) h = D.height(i * k, j * k, x, z, pn, air); else { if (town) h += (town.elev - h) * (1 - ss(0, 95, town.away(x, z))); h = air.flat(x, z, h); } h = h0 + (h - h0) * E; } O[o] = h; if (Math.abs(z) < 400 && h > mx) mx = h; } if (!(j & 31)) await b.breathe(); } }
+    if (WILD) for (let j = -65; j <= 65; j++) for (let i = 0; i < GN; i++) mx = Math.max(mx, H[(j & 1023) * GN + i]);
+    { const L = this.lid = new Float32Array(this.two ? 8192 : 4096); for (let l = 0; l < L.length / 4096; l++) for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { let m = this.def.sea ? 3 : -1e9; for (let q = -1; q <= 17; q++) for (let p = -1; p <= 17; p++) m = Math.max(m, this.HB[l << 20 | (j * 16 + q & 1023) << 10 | (i * 16 + p & 1023)]); L[l * 4096 + j * 64 + i] = m + 12; } }
     this.maxHeight = Math.max(mx, this.def.sea ? 3 : -1e9);
     // sun horizon sweep: height of the shadow surface, propagated down-sun over the periodic tile
-    const S = this.S = new Float32Array(GN * GN).fill(-1e9), dz = SUN.z > 0 ? 1 : -1, sx = SUN.x / Math.abs(SUN.z), drop = CELL * SUN.y / Math.abs(SUN.z);
-    for (let n = 0; n < GN * 1.5; n++) { const j = (dz > 0 ? 2 * GN - n : n) & 1023, pj = (j + dz) & 1023; for (let i = 0; i < GN; i++) { const x = i + sx, f = Math.floor(x), w = x - f, a = (pj << 10) + (f & 1023), c = (pj << 10) + (f + 1 & 1023); const A = Math.max(H[a], S[a]), B = Math.max(H[c], S[c]); S[(j << 10) + i] = A + (B - A) * w - drop; } await b.breathe(); }
+    const dz = SUN.z > 0 ? 1 : -1, sx = SUN.x / Math.abs(SUN.z), drop = CELL * SUN.y / Math.abs(SUN.z);
+    this.S = []; for (const H of this.two ? [this.H, this.HA] : [this.H]) { const S = new Float32Array(GN * GN).fill(-1e9); this.S.push(S); for (let n = 0; n < GN * 1.5; n++) { const j = (dz > 0 ? 2 * GN - n : n) & 1023, pj = (j + dz) & 1023; for (let i = 0; i < GN; i++) { const x = i + sx, f = Math.floor(x), w = x - f, a = (pj << 10) + (f & 1023), c = (pj << 10) + (f + 1 & 1023); const A = Math.max(H[a], S[a]), B = Math.max(H[c], S[c]); S[(j << 10) + i] = A + (B - A) * w - drop; } await b.breathe(); } }
   }
 
   // Parcels: recursive slanted cuts of the tile, rasterised to a 4 m index map.
@@ -506,12 +546,12 @@ export class World {
 
   // Forest density on a 16 m grid, then scatter trees, hedges, farms, bales.
   async _plant(b) {
-    const r = RNG(77), N = 256, F = this.F = new Float32Array(N * N), q = this.q, L = [];
-    for (let j = 0; j < N; j++) { const z = j < 128 ? j * 16 : j * 16 - T, v = j / N; for (let i = 0; i < N; i++) { const u = i / N, h = this.base(i * 16, z), hx = this.base(i * 16 + 16, z) - h, hz = this.base(i * 16, z + 16) - h, sl = Math.hypot(hx, hz) / 16; if (WILD) { F[j * N + i] = this.def.forest(u, v, i * 16, z, h, sl, pn, this.air); continue; } const n = pn(u * 11, v * 11, 11, 31) + .5 * pn(u * 27, v * 27, 27, 32) + .3 * pn(u * 63, v * 63, 63, 33); F[j * N + i] = ss(-.12, .10, n + .10) * ss(370, 520, Math.abs(z) + 160 * n) * (1 - ss(230, 350, h + 90 * n)) * (1 - ss(.62, .85, sl)); } }
+    const r = RNG(77), N = 256, F = new Float32Array(N * N), q = this.q, L = [], HA = this.HA, bA = (x, z) => this.at(HA, x, z), isle = this.two && this.def.sea; this.F = [F, F];
+    for (let j = 0; j < N; j++) { const z = j < 128 ? j * 16 : j * 16 - T, v = j / N; for (let i = 0; i < N; i++) { const u = i / N, h = bA(i * 16, z), hx = bA(i * 16 + 16, z) - h, hz = bA(i * 16, z + 16) - h, sl = Math.hypot(hx, hz) / 16; if (WILD) { F[j * N + i] = this.def.forest(u, v, i * 16, z, h, sl, pn, null); continue; } const n = pn(u * 11, v * 11, 11, 31) + .5 * pn(u * 27, v * 27, 27, 32) + .3 * pn(u * 63, v * 63, 63, 33); F[j * N + i] = ss(-.12, .10, n + .10) * ss(370, 520, Math.abs(z) + 160 * n) * (1 - ss(230, 350, h + 90 * n)) * (1 - ss(.62, .85, sl)); } }
     const dens = (x, z) => { x /= 16; z /= 16; const a = Math.floor(x), c = Math.floor(z), u = x - a, v = z - c, g = (i, j) => F[(c + j & 255) * N + (a + i & 255)]; return (g(0, 0) * (1 - u) + g(1, 0) * u) * (1 - v) + (g(0, 1) * (1 - u) + g(1, 1) * u) * v; };
     const add = (x, z, sp, h) => { x = ((x % T) + T) % T; z = wrap(z); if (z >= H2) z -= T; L.push([x, z, sp, h]); };
     // woods
-    const G = q >= .7 ? 10.5 : 14, K = Math.round(T / G); for (let j = 0; j < K; j++) { for (let i = 0; i < K; i++) { const x = (i + .15 + r() * .7) * T / K, z = wrap((j + .15 + r() * .7) * T / K), d = dens(x, z); if (r() < d * .95) { const h = this.base(x, z); if (WILD) { const sp = this.def.tree(r(), h); add(x, z, sp, MAPN === 1 ? 8 + r() * 14 * (1 - ss(200, 480, h) * .6) : sp ? 7 + r() * 6 : 8 + r() * 7); continue; } const c = clamp((h - 90) / 130 + pn(x / 256, z / 256, 16, 90) * 1.3), sp = r() < c ? 2 : r() < .72 ? 0 : 1; add(x, z, sp, sp === 2 ? 11 + r() * 9 : 9 + r() * 7); } } await b.breathe(); }
+    const G = q >= .7 ? 10.5 : 14, K = Math.round(T / G); for (let j = 0; j < K; j++) { for (let i = 0; i < K; i++) { const x = (i + .15 + r() * .7) * T / K, z = wrap((j + .15 + r() * .7) * T / K), d = dens(x, z); if (r() < d * .95) { const h = bA(x, z); if (WILD) { const sp = this.def.tree(r(), h); add(x, z, sp, MAPN === 1 ? 8 + r() * 14 * (1 - ss(200, 480, h) * .6) : sp ? 7 + r() * 6 : 8 + r() * 7); continue; } const c = clamp((h - 90) / 130 + pn(x / 256, z / 256, 16, 90) * 1.3), sp = r() < c ? 2 : r() < .72 ? 0 : 1; add(x, z, sp, sp === 2 ? 11 + r() * 9 : 9 + r() * 7); } } await b.breathe(); }
     this.woods = L.length;
     // copse parcels
     const polys = WILD ? [] : this.polys, lines = WILD ? [] : this.lines;
@@ -519,41 +559,46 @@ export class World {
     // hedges and hedgerow trees along the parcel boundaries
     for (const l of lines) if (l.seg && l.seg.length === 2) {
       const [a, c] = l.seg, dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len; let gap = 0, side = l.type === 3 ? 6.3 : l.type === 2 ? 3.6 : 0; const hedge = l.type === 1 || r() < .3, tall = r(), tr = r() < .35 ? 14 : 45;
-      for (let s = 4; s < len - 4; s += 2.7) { if (gap > 0) { gap--; continue; } if (r() < .018) { gap = 3 + r() * 5 | 0; continue; } const o = side * (side && r() < .5 ? -1 : 1), [x, z] = this._unwarp(a[0] + ux * s - uz * o, a[1] + uz * s + ux * o), az = Math.abs(z); if (az > 900 || this.height(x, z) > 55 || dens(x, z) > .4) continue; if (hedge) add(x + r() * .5, z + r() * .5, 3, 2.1 + tall * 1.2 + r() * .8); const tp = 2.7 / tr * (az < 25 ? .28 : az < 60 ? .6 : 1); if (r() < tp) add(x, z, r() < .7 ? 0 : 1, 8 + r() * 7); }
+      for (let s = 4; s < len - 4; s += 2.7) { if (gap > 0) { gap--; continue; } if (r() < .018) { gap = 3 + r() * 5 | 0; continue; } const o = side * (side && r() < .5 ? -1 : 1), [x, z] = this._unwarp(a[0] + ux * s - uz * o, a[1] + uz * s + ux * o), az = Math.abs(z); if (az > 900 || bA(x, z) > 55 || dens(x, z) > .4) continue; if (hedge) add(x + r() * .5, z + r() * .5, 3, 2.1 + tall * 1.2 + r() * .8); const tp = 2.7 / tr * (az < 25 ? .28 : az < 60 ? .6 : 1); if (r() < tp) add(x, z, r() < .7 ? 0 : 1, 8 + r() * 7); }
       await b.breathe();
     }
     // lone field trees; a few near the centreline
     for (let i = 0; i < (WILD ? 0 : 170); i++) { const x = r() * T, z = (r() - .5) * 900; if (Math.abs(z) > 25 || r() < .3) add(x, z, r() < .8 ? 0 : 1, 9 + r() * 6); }
     // farms and bales
-    const farms = [], bales = []; for (let n = 0; n < (MAPN === 2 ? 0 : 400) && farms.length < 13; n++) { const x = r() * T, z = (r() < .5 ? -1 : 1) * (105 + r() * 430); if (this.height(x, z) > 22 || dens(x, z) > .05 || farms.some(f => Math.hypot(wrap(f[0] - x), f[2] - z) < 330)) continue; const c = []; for (let k = 0; k < 6; k++) c.push(this.height(x + Math.cos(k) * 28, z + Math.sin(k) * 28)); if (Math.max(...c) - Math.min(...c) > 2.6) continue; farms.push([x, Math.min(...c) + .7, z, r() * 6.28]); for (let k = 0; k < 9; k++) { const a = r() * 6.28, d = 36 + r() * 18; add(x + Math.cos(a) * d, z + Math.sin(a) * d, MAPN === 1 ? 2 : r() < .6 ? 0 : 1, 8 + r() * 7); } }
-    for (const p of polys) if (p.type === 3 && Math.abs(p.cz) < 620 && !p.wood) { const c = Math.cos(p.ang), s = Math.sin(p.ang); for (let k = 0; k < 14; k++) { const u = (r() - .5) * 200, v = Math.round((r() - .5) * 7) * 18; const [x, z] = this._unwarp(p.cx + c * u - s * v, p.cz + s * u + c * v); if (Math.abs(z) < 60 || this.fieldAt(x, z) !== p || dens(x, z) > .1) continue; bales.push([x, this.height(x, z), z, p.ang + (r() - .5) * .5]); } }
-    const air = this.air; for (let i = farms.length; i--;) if (air.away(farms[i][0], farms[i][2]) < 90) farms.splice(i, 1); for (let i = bales.length; i--;) if (air.away(bales[i][0], bales[i][2]) < 12) bales.splice(i, 1);
-    const tw = this.town; if (tw) { for (let i = farms.length; i--;) if (tw.away(farms[i][0], farms[i][2]) < 60) farms.splice(i, 1); for (let i = bales.length; i--;) if (tw.away(bales[i][0], bales[i][2]) < 8) bales.splice(i, 1); for (let i = L.length; i--;) if (tw.away(L[i][0], L[i][1]) < 4 || tw.skyline.some(s => Math.hypot(wrap(s.x - L[i][0]), wrap(s.z - L[i][1])) < 34)) { L[i] = L[L.length - 1]; L.pop(); } for (const [x, z, h, k] of tw.trees) add(x, z, k, h); }
-    const clear = L.filter(t => air.clearance(t[0], t[1]) > t[3]).filter(t => t[2] === 2 || !farms.some(f => Math.hypot(wrap(f[0] - t[0]), f[2] - t[1]) < 30)); this.farms = farms; this.bales = bales; await b.breathe();
+    const farms = [], bales = []; for (let n = 0; n < (MAPN === 2 ? 0 : 400) && farms.length < 13; n++) { const x = r() * T, z = (r() < .5 ? -1 : 1) * (105 + r() * 430); if (bA(x, z) > 22 || dens(x, z) > .05 || farms.some(f => Math.hypot(wrap(f[0] - x), f[2] - z) < 330)) continue; const c = []; for (let k = 0; k < 6; k++) c.push(bA(x + Math.cos(k) * 28, z + Math.sin(k) * 28)); if (Math.max(...c) - Math.min(...c) > 2.6) continue; farms.push([x, Math.min(...c) + .7, z, r() * 6.28]); for (let k = 0; k < 9; k++) { const a = r() * 6.28, d = 36 + r() * 18; add(x + Math.cos(a) * d, z + Math.sin(a) * d, MAPN === 1 ? 2 : r() < .6 ? 0 : 1, 8 + r() * 7); } }
+    for (const p of polys) if (p.type === 3 && Math.abs(p.cz) < 620 && !p.wood) { const c = Math.cos(p.ang), s = Math.sin(p.ang); for (let k = 0; k < 14; k++) { const u = (r() - .5) * 200, v = Math.round((r() - .5) * 7) * 18; const [x, z] = this._unwarp(p.cx + c * u - s * v, p.cz + s * u + c * v); if (Math.abs(z) < 60 || this.fieldAt(x, z) !== p || dens(x, z) > .1) continue; bales.push([x, bA(x, z), z, p.ang + (r() - .5) * .5]); } }
+    // What makes room for the airfield or the town is missing only from the home tile. Trees carry a mark: 1 stands only there, 2 only elsewhere
+    const { air, town: tw } = this, low = (x, z) => Math.abs(this.at(this.H, x, z) - bA(x, z)) > .1; if (this.two) { for (const A of [farms, bales]) for (let i = A.length; i--;) { const [x, , z] = A[i], e = A === farms ? 90 : 12; if (low(x, z) || air.away(x, z) < e || tw && tw.away(x, z) < e - 4) A.splice(i, 1); }
+      if (isle) { const N2 = new Float32Array(N * N); this.F = [N2, F]; const hB = (x, z) => this.at(this.H, x, z); for (const t of L) t[4] = 2; for (let j = 0; j < N; j++) { const z = j < 128 ? j * 16 : j * 16 - T; for (let i = 0; i < N; i++) { const x = i < 128 ? i * 16 : i * 16 - T, h = hB(x, z); N2[j * N + i] = this.def.forest(i / N, j / N, x, z, h, Math.hypot(hB(x + 16, z) - h, hB(x, z + 16) - h) / 16, pn, air); } } for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) { const x = (i + .15 + r() * .7) * T / K, z = wrap((j + .15 + r() * .7) * T / K); if (r() < N2[(Math.round(z / 16) & 255) * N + (Math.round(x / 16) & 255)] * .95) { const h = hB(x, z), sp = this.def.tree(r(), h), t = sp ? 7 + r() * 6 : 8 + r() * 7; if (air.clearance(x, z) > t) { add(x, z, sp, t); L[L.length - 1][4] = 1; } } } }
+      else for (let i = 0, n = L.length; i < n; i++) { const t = L[i], [x, z, sp, h] = t, ok = air.clearance(x, z) > h && !(tw && (tw.away(x, z) < 4 || tw.skyline.some(s => Math.hypot(wrap(s.x - x), wrap(s.z - z)) < 34))); if (!ok) t[4] = 2; else if (low(x, z)) { t[4] = 2; L.push([x, z, sp, h, 1]); } }
+      if (tw) for (const [x, z, h, k] of tw.trees) { add(x, z, k, h); L[L.length - 1][4] = 1; } }
+    const clear = L.filter(t => t[2] === 2 || !farms.some(f => Math.hypot(wrap(f[0] - t[0]), f[2] - t[1]) < 30)); this.farms = farms; this.bales = bales; await b.breathe();
     // sort into 128 m cells so visible pages can be drawn from one texture; keep |z| capped by quality
-    const cell = t => ((Math.floor(t[1] / 128) & 31) << 5) + (Math.floor(t[0] / 128) & 31); clear.forEach(t => t.push(cell(t))); clear.sort((a, c) => a[4] - c[4]); const n = this.nT = clear.length, rows = Math.ceil(n / TREEW), D = this.D = new Float32Array(TREEW * rows * 4); this.hid = new Uint8Array(TREEW * rows); this.cellAt = new Int32Array(1025); this.cellY = new Float32Array(2048).fill(1e9); for (let i = 0; i < 1024; i++) this.cellY[i * 2 + 1] = -1e9;
-    for (let i = 0; i < n; i++) { const t = clear[i], y = this.base(t[0], t[1]), c = t[4]; D[i * 4] = t[0]; D[i * 4 + 1] = t[1]; D[i * 4 + 2] = y; D[i * 4 + 3] = t[2] * 64 + t[3]; this.cellAt[c + 1]++; this.cellY[c * 2] = Math.min(this.cellY[c * 2], y); this.cellY[c * 2 + 1] = Math.max(this.cellY[c * 2 + 1], y + t[3]); if (t[2] < 3 && Math.abs(t[1]) < 900 && y < 130) this.trunks.push({ x: t[0], z: t[1], y, r: t[3] * (t[2] === 2 ? .018 : .024), h: t[3], down: false, id: i }); if (!(i & 4095)) await b.breathe(); }
+    const cell = t => ((Math.floor(t[1] / 128) & 31) << 5) + (Math.floor(t[0] / 128) & 31); clear.forEach(t => { t[4] |= 0; t[5] = cell(t); }); clear.sort((a, c) => a[5] - c[5]); const n = this.nT = clear.length, rows = Math.ceil(n / TREEW), D = this.D = new Float32Array(TREEW * rows * 4); this.hid = new Uint8Array(TREEW * rows); this.mark0 = new Uint8Array(TREEW * rows); this.cellAt = new Int32Array(1025); this.cellY = new Float32Array(2048).fill(1e9); for (let i = 0; i < 1024; i++) this.cellY[i * 2 + 1] = -1e9;
+    for (let i = 0; i < n; i++) { const t = clear[i], y = t[4] === 1 ? this.at(this.H, t[0], t[1]) : bA(t[0], t[1]), c = t[5]; this.hid[i] = this.mark0[i] = t[4] * 45; D[i * 4] = t[0]; D[i * 4 + 1] = t[1]; D[i * 4 + 2] = y; D[i * 4 + 3] = t[2] * 64 + t[3]; this.cellAt[c + 1]++; this.cellY[c * 2] = Math.min(this.cellY[c * 2], y); this.cellY[c * 2 + 1] = Math.max(this.cellY[c * 2 + 1], y + t[3]); if (t[2] < 3 && Math.abs(t[1]) < 900 && y < 130) this.trunks.push({ x: t[0], z: t[1], y, r: t[3] * (t[2] === 2 ? .018 : .024), h: t[3], down: false, id: i, f: t[4] }); if (!(i & 4095)) await b.breathe(); }
     for (let i = 0; i < 1024; i++) this.cellAt[i + 1] += this.cellAt[i]; this.trees.count = this.trunks.length;
     const S = this.gs = new Int32Array(65537), O = this.gi = new Int32Array(this.trunks.length), g = t => ((Math.floor(t.z / 16) & 255) << 8) + (Math.floor(t.x / 16) & 255); for (const t of this.trunks) S[g(t) + 1]++; for (let i = 0; i < 65536; i++) S[i + 1] += S[i]; const c = S.slice(); this.trunks.forEach((t, i) => { O[c[g(t)]++] = i; });
     this.tx.trees = data(D, TREEW, rows, THREE.RGBAFormat, THREE.FloatType); this.tx.hid = data(this.hid, TREEW, rows, THREE.RedFormat, THREE.UnsignedByteType);
   }
-  _near(x, z, r) { const h = this.hits; h.length = 0; const i0 = Math.floor((x - r) / 16), i1 = Math.floor((x + r) / 16), j0 = Math.floor((z - r) / 16), j1 = Math.floor((z + r) / 16), S = this.gs; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = ((j & 255) << 8) + (i & 255); for (let k = S[c]; k < S[c + 1]; k++) { const t = this.trunks[this.gi[k]]; let dx = t.x - x, dz = t.z - z; dx -= T * Math.round(dx / T); dz -= T * Math.round(dz / T); if (dx * dx + dz * dz <= r * r) h.push(this.gi[k]); } } return h; }
+  // does tree k stand in the copy of the tile that surrounds this spot?
+  stands(k, x, z) { const f = this.mark0[k]; if (!f) return true; const X = this.D[k * 4], Z = this.D[k * 4 + 1]; return this.home(X + T * Math.round((x - X) / T), Z + T * Math.round((z - Z) / T)) === (f === 45); }
+  _near(x, z, r) { const h = this.hits; h.length = 0; const i0 = Math.floor((x - r) / 16), i1 = Math.floor((x + r) / 16), j0 = Math.floor((z - r) / 16), j1 = Math.floor((z + r) / 16), S = this.gs; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = ((j & 255) << 8) + (i & 255); for (let k = S[c]; k < S[c + 1]; k++) { const t = this.trunks[this.gi[k]]; let dx = t.x - x, dz = t.z - z; dx -= T * Math.round(dx / T); dz -= T * Math.round(dz / T); if (dx * dx + dz * dz <= r * r && (!t.f || this.home(x + dx, z + dz) === (t.f === 1))) h.push(this.gi[k]); } } return h; }
   _fell(i, dx, dz, t) { const q = this.trunks[i]; if (q.down) return; q.down = true; this.felled.set(q.id, [Math.atan2(dz, dx), t, false]); }
-  _unfell() { for (const t of this.trunks) t.down = false; for (const [k, f] of this.felled) if (f[2]) { this.hid[k] = 0; this.shDirty = this.shDirty || []; this.shDirty.push(k); } if (this.shDirty) this.tx.hid.needsUpdate = true; this.felled.clear(); }
+  _unfell() { for (const t of this.trunks) t.down = false; for (const [k, f] of this.felled) if (f[2]) { this.hid[k] = this.mark0[k]; this.shDirty = this.shDirty || []; this.shDirty.push(k); } if (this.shDirty) this.tx.hid.needsUpdate = true; this.felled.clear(); }
 
   _uniforms() {
-    const u = v => ({ value: v }), x = this.tx, H = this.H, n = GN, g = new Uint16Array(n * n * 4), hf = THREE.DataUtils.toHalfFloat, S = this.S; x.height = data(H, n, n, THREE.RedFormat, THREE.FloatType);
-    const F = this.F; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j << 10 | i, a = H[j << 10 | (i + 1 & 1023)] - H[j << 10 | (i - 1 & 1023)], b = H[(j + 1 & 1023) << 10 | i] - H[(j - 1 & 1023) << 10 | i], l = 1 / Math.hypot(a, b, 8), u = i / 4, v = j / 4, p = u | 0, q = v | 0, s = u - p, t = v - q, f = (F[q * 256 + p] * (1 - s) + F[q * 256 + (p + 1 & 255)] * s) * (1 - t) + (F[(q + 1 & 255) * 256 + p] * (1 - s) + F[(q + 1 & 255) * 256 + (p + 1 & 255)] * s) * t; g[o * 4] = hf(-a * l); g[o * 4 + 1] = hf(-b * l); g[o * 4 + 2] = hf(1 - ss(-3, 5, S[o] - H[o])); g[o * 4 + 3] = hf(f); }
-    x.ground = data(g, n, n, THREE.RGBAFormat, THREE.HalfFloatType, true); const E = this.r.extensions; if (E.has('EXT_color_buffer_float') || E.has('EXT_color_buffer_half_float')) { x.ground.generateMipmaps = true; x.ground.minFilter = THREE.LinearMipmapLinearFilter; } x.ground.anisotropy = 4;
+    const u = v => ({ value: v }), x = this.tx, n = GN, nl = this.nl = this.two ? 2 : 1, G4 = new Uint16Array(n * n * 4 * nl), hf = THREE.DataUtils.toHalfFloat; x.height = layers(this.HB.subarray(0, n * n * nl), n, n, nl, THREE.RedFormat, THREE.FloatType);
+    for (let l = 0; l < nl; l++) { const H = l ? this.HA : this.H, S = this.S[l], F = this.F[l], g = G4.subarray(l * n * n * 4); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = j << 10 | i, a = H[j << 10 | (i + 1 & 1023)] - H[j << 10 | (i - 1 & 1023)], b = H[(j + 1 & 1023) << 10 | i] - H[(j - 1 & 1023) << 10 | i], l = 1 / Math.hypot(a, b, 8), u = i / 4, v = j / 4, p = u | 0, q = v | 0, s = u - p, t = v - q, f = (F[q * 256 + p] * (1 - s) + F[q * 256 + (p + 1 & 255)] * s) * (1 - t) + (F[(q + 1 & 255) * 256 + p] * (1 - s) + F[(q + 1 & 255) * 256 + (p + 1 & 255)] * s) * t; g[o * 4] = hf(-a * l); g[o * 4 + 1] = hf(-b * l); g[o * 4 + 2] = hf(1 - ss(-3, 5, S[o] - H[o])); g[o * 4 + 3] = hf(f); } }
+    x.ground = layers(G4, n, n, nl, THREE.RGBAFormat, THREE.HalfFloatType, true); this.S = this.F = null; const E = this.r.extensions; if (E.has('EXT_color_buffer_float') || E.has('EXT_color_buffer_half_float')) { x.ground.generateMipmaps = true; x.ground.minFilter = THREE.LinearMipmapLinearFilter; } x.ground.anisotropy = 4;
     this.paint = new THREE.WebGLRenderTarget(this.q < .5 ? 1024 : 2048, this.q < .5 ? 256 : 512, { depthBuffer: false });
-    this.U = { ...hazeUniforms, uHeight: u(x.height), uGround: u(x.ground), uWarp: u(x.warp), uTab: u(x.tab), uMap: u(x.map), uNoise: u(null), uTreeSh: u(null), uCloudD: u(this.drift), uSunC: u(new THREE.Vector3(...this.look.sunC).multiplyScalar(this.look.land)), uSkyC: u(new THREE.Vector3(...this.look.sky)), uBnc: u(new THREE.Vector3(...this.look.bounce)), uDirt: u(new THREE.Vector3(...this.look.dirt)), uTime: u(0), uMacro: u(null), uPaintT: u(this.paint.texture), uDig: u(this._digTex()), uDigM: u(this.digM), uPc: u(new THREE.Vector4(0, 0, 1, 0)), uTrees: u(x.trees), uHid: u(x.hid), uRad: u(RAD), uAt0: u(null), uAt1: u(null), uLeaf: u(null), uTR: u(new THREE.Vector4(100, 2200, 900, 0)), uOrg: u(new THREE.Vector2()), uPav: u(x.pav = this._pavTex()), uAir: u(new THREE.Vector4(this.air.x, this.air.z, this.air.elev, 1)) };
+    this.U = { ...hazeUniforms, uHeight: u(x.height), uGround: u(x.ground), uWarp: u(x.warp), uTab: u(x.tab), uMap: u(x.map), uNoise: u(null), uTreeSh: u(null), uCloudD: u(this.drift), uSunC: u(new THREE.Vector3(...this.look.sunC).multiplyScalar(this.look.land)), uSkyC: u(new THREE.Vector3(...this.look.sky)), uBnc: u(new THREE.Vector3(...this.look.bounce)), uDirt: u(new THREE.Vector3(...this.look.dirt)), uTime: u(0), uMacro: u(null), uPaintT: u(this.paint.texture), uDig: u(this._digTex()), uDigM: u(this.digM), uPc: u(new THREE.Vector4(0, 0, 1, 0)), uTrees: u(x.trees), uHid: u(x.hid), uRad: u(RAD), uAt0: u(null), uAt1: u(null), uLeaf: u(null), uTR: u(new THREE.Vector4(100, 2200, 900, 0)), uOrg: u(new THREE.Vector2()), uLy: u(0), uTiles: u(this.two ? 1 : 0), uPav: u(this.air ? x.pav = this._pavTex() : null), uAir: u(this.air ? new THREE.Vector4(this.air.x, this.air.z, this.air.elev, 1) : new THREE.Vector4(0, 0, 0, 0)) };
   }
   _pavTex() { const t = new THREE.DataTexture(this.air.map, PAV.nx, PAV.nz, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
   async _bakeGround(b) {
     const q = this.q, rt = (w, h, o) => { const t = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, ...o }); this.res.push(t); return t; };
-    const mip = t => { t.texture.generateMipmaps = true; const R = this.r, p = R.getRenderTarget(); R.setRenderTarget(t); R.setRenderTarget(p); const gl = R.getContext(), w = R.properties.get(t.texture).__webglTexture; gl.activeTexture(gl.TEXTURE0); R.state.bindTexture(gl.TEXTURE_2D, w); gl.generateMipmap(gl.TEXTURE_2D); R.state.unbindTexture(); t.texture.generateMipmaps = false; }; this._mip = mip;
+    const mip = t => { t.texture.generateMipmaps = true; const R = this.r, p = R.getRenderTarget(); R.setRenderTarget(t); R.setRenderTarget(p); const gl = R.getContext(), w = R.properties.get(t.texture).__webglTexture; const tg = t.texture.isDataArrayTexture ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D; gl.activeTexture(gl.TEXTURE0); R.state.bindTexture(tg, w); gl.generateMipmap(tg); R.state.unbindTexture(); t.texture.generateMipmaps = false; }; this._mip = mip;
     const n = rt(512, 512, { anisotropy: 4 }); this.res.push(n); const m = b.mat(NOISEF); await b.tiles(n, m, 256); m.dispose(); mip(n); this.U.uNoise.value = n.texture;
-    const S = q >= .7 ? 2048 : 1024, M = rt(S, S, { anisotropy: q > .5 ? 8 : 2, colorSpace: THREE.SRGBColorSpace }), k = b.mat(MACROF, this.U, { defines: { MAP: MAPN } }); await b.tiles(M, k, 512); k.dispose(); mip(M); this.U.uMacro.value = M.texture;
+    const S = q >= .7 ? 2048 : 1024, M = new THREE.WebGLArrayRenderTarget(S, S, this.nl, { depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: q > .5 ? 8 : 2, colorSpace: THREE.SRGBColorSpace }), k = b.mat(MACROF, this.U, { defines: { MAP: MAPN } }); this.res.push(M); for (let l = 0; l < this.nl; l++) { this.U.uLy.value = l; b.draw(M, new THREE.Scene(), b.cam, l, true); await b.tiles(M, k, 512, null, l); } this.U.uLy.value = 0; k.dispose(); mip(M); this.U.uMacro.value = M.texture;
   }
 
   async _buildTrees(b) {
@@ -573,25 +618,29 @@ export class World {
 
   _buildProps() {
     const mk = (geo, L, far) => { const a = new Float32Array(L.length * 4), b = new Float32Array(L.length * 2); L.forEach((p, i) => { a.set(p, i * 4); b.set([1, far], i * 2); }); const g = instanced(geo, { a: iattr(a, 4), b: iattr(b, 2) }, L.length), m = new THREE.Mesh(g, SM({ vertexShader: PROPV, fragmentShader: PROPF, uniforms: this.U, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = 4; this.group.add(m); return m; };
-    this.props = [mk(farmGeo(), this.farms, 5000), mk(baleGeo(), this.bales, 1100)];
-    if (this.town) for (const k of [0, 1, 2]) this.props.push(mk(houseGeo(mesher, k), this.town.houses.filter(h => h.k % 3 === k).map(h => [((h.x % T) + T) % T, this.town.elev, h.z, h.a - Math.PI / 2 * 0]), 2600));
-    this.airport = new Airport(this, this.air, { COMMON, PAINT, SHADOWF, SHADOWV, haze: hazeChunk }); const S = this.air.solids.slice(); for (const [x, y, z, a] of this.farms) { const c = Math.cos(a), s = Math.sin(a); for (const [u, v, hl, hw, h] of [[0, 0, 15, 7, 7.6], [4, 24, 6.5, 4, 6.8], [-24, 14, 4.5, 11, 4.7], [20, -3, 2.3, 2.3, 12], [20, 3.6, 2.1, 2.1, 10]]) S.push({ x: x + u * c - v * s, z: z + u * s + v * c, hl, hw, c, s, y0: y - 3, y1: y + h, kind: 'wall' }); } this.solids = new Solids(S); if (this.town) this.city = new City(this, this.town, { COMMON, PAINT, SHADOWF, SHADOWV, haze: hazeChunk });
+    this.props = [mk(drawn(FARM), this.farms, 5000), mk(baleGeo(), this.bales, 1100)];
+    if (this.town) for (const k of [0, 1, 2]) this.props.push(mk(drawn(houseParts(k)), this.town.houses.filter(h => h.k % 3 === k).map(h => [h.x, this.town.elev, h.z, h.a]), -2600)); /* a negative range: this one place only, not in every tile */
+    if (this.air) this.airport = new Airport(this, this.air, { COMMON, PAINT, SHADOWF, SHADOWV, haze: hazeChunk }); const S = this.air ? this.air.solids.filter(q => !q.own).map(q => ({ ...q, home: true })) : []; { const B = this.barns = new Barns(this, { vert: BARNV, frag: BARNF, make: SM }), off = (m, i) => on => { const b = m.geometry.attributes.b; b.array[i * 2] = on ? 0 : 1; b.needsUpdate = true; }; this.farms.forEach(([x, y, z, a], i) => B.add({ id: 'f' + i, x, y, z, a, parts: FARM, hide: off(this.props[0], i) })); if (this.town) for (const k of [0, 1, 2]) this.town.houses.filter(h => h.k % 3 === k).forEach((h, i) => { h.down = false; B.add({ id: 'h' + k + '-' + i, x: h.x, y: this.town.elev, z: h.z, a: h.a, home: true, parts: houseParts(k), hide: off(this.props[2 + k], i), state: st => { const d = st < .35; if (d !== h.down) { h.down = d; this.city?.shade(); } } }); }); if (this.airport) for (const q of this.airport.parts()) B.add(q); S.push(...B.boxes()); } this.solids = new Solids(S); if (this.town) this.city = new City(this, this.town, { COMMON, PAINT, SHADOWF, SHADOWV, haze: hazeChunk });
   }
 
   // Static sun shadows of trees and buildings, 1 m texels over |z| < 1024 at full quality.
   async _bakeShadows(b) {
-    const W = this.q >= .7 && this.r.capabilities.maxTextureSize >= 4096 ? 4096 : 2048, rt = this.shRT = new THREE.WebGLRenderTarget(W, W / 2, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4, wrapS: THREE.RepeatWrapping }); this.res.push(rt);
-    const o = { blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }, U = this.shU = { ...this.U, uBase: { value: 0 }, uShift: { value: 0 } }, sc = this.shScene = new THREE.Scene();
-    const g = instanced(quadGeo(), {}, 0), t = this.shT = new THREE.Mesh(g, SM({ vertexShader: TSHV, fragmentShader: TSHF, uniforms: U, ...o })), pm = SM({ vertexShader: PSHV, fragmentShader: 'void main(){ gl_FragColor=vec4(.06); }', uniforms: U, ...o }); t.frustumCulled = false; sc.add(t); this.shP = [...this.props, this.airport.caster].map(p => { const m = new THREE.Mesh(p.geometry, pm); m.frustumCulled = false; sc.add(m); return m; });
-    const R = this.r, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(); R.setClearColor(0xffffff, 1); b.draw(rt, new THREE.Scene(), b.cam, 0, true); R.setClearColor(cc, ca);
-    const step = 6000; for (let i = 0; i < this.nT; i += step) { U.uBase.value = i; g.instanceCount = Math.min(step, this.nT - i); this.shP.forEach(m => { m.visible = !i; }); for (const s of [0, T, -T]) { U.uShift.value = s; b.draw(rt, sc); } await b.pace(1); }
+    const W = this.q >= .7 && this.r.capabilities.maxTextureSize >= 4096 ? 4096 : 2048, rt = this.shRT = new THREE.WebGLArrayRenderTarget(W, W / 2, this.nl, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4, wrapS: THREE.RepeatWrapping }); this.res.push(rt);
+    const o = { blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }, U = this.shU = { ...this.U, uLy: { value: 0 }, uBase: { value: 0 }, uShift: { value: 0 } }, sc = this.shScene = new THREE.Scene();
+    const g = instanced(quadGeo(), {}, 0), t = this.shT = new THREE.Mesh(g, SM({ vertexShader: TSHV, fragmentShader: TSHF, uniforms: U, ...o })), pm = SM({ vertexShader: PSHV, fragmentShader: 'void main(){ gl_FragColor=vec4(.06); }', uniforms: U, ...o }); t.frustumCulled = false; sc.add(t); this.shP = [...this.props, ...this.airport ? [this.airport.caster] : []].map((p, i) => { const m = new THREE.Mesh(p.geometry, pm); m.once = i > 1; m.frustumCulled = false; sc.add(m); return m; });
+    const R = this.r, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(); R.setClearColor(0xffffff, 1); for (let l = 0; l < this.nl; l++) b.draw(rt, new THREE.Scene(), b.cam, l, true); R.setClearColor(cc, ca);
+    const step = 6000; for (let l = 0; l < this.nl; l++) for (let i = 0; i < Math.max(1, this.nT); i += step) { U.uLy.value = l; U.uBase.value = i; g.instanceCount = Math.min(step, this.nT - i); this.shP.forEach(m => { m.visible = !i && !(l && m.once); }); for (const s of [0, T, -T]) { U.uShift.value = s; b.draw(rt, sc, b.cam, l); } await b.pace(1); }
     this._mip(rt); this.U.uTreeSh.value = rt.texture;
   }
-  _reshade(ids) {                                                       // redraw the shadow map around trees that fell or were restored
+  // what stands or stood near a point, as boxes { x, z, hl, hw, c, s, y0, y1 }: farms, houses, hangars, town blocks. What has come down is lower or gone
+  footprints(x, z, r = 300) { const L = this.barns ? this.barns.footprints(x, z, r) : [], near = (q, home) => Math.hypot(home ? q.x - x : wrap(q.x - x), home ? q.z - z : wrap(q.z - z)) < r + Math.hypot(q.hl, q.hw); for (const q of this.solids.list) if (!q.barn && near(q, q.home)) L.push(q.home ? q : { ...q, x: x + wrap(q.x - x), z: z + wrap(q.z - z) }); if (this.city) this.city.footprints().forEach((q, i) => { const st = this.city.b[i].standing ?? 1; if (st > .06 && near(q, true)) L.push(st < .97 ? { ...q, y1: q.y0 + (q.y1 - q.y0) * st } : q); }); return L; }
+  // a farm has changed its shape: its shadow on the grass is drawn again from what is there now
+  reshade(x, z, site) { if (!this.shU) return; const M = this.barnSh ||= []; for (let i = M.length; i--;) if (!site || M[i].site === site) { if (site || M[i].x === x && M[i].z === z) { this.shScene.remove(M[i].m); M[i].m.material.dispose(); M.splice(i, 1); } } if (site) for (const B of site.b) if (B.mesh) { const m = new THREE.Mesh(B.geo, SM({ vertexShader: BSHV, fragmentShader: 'void main(){ gl_FragColor=vec4(.06); }', uniforms: { ...this.shU, uA: { value: new THREE.Vector4(x, site.y, z, site.a) } }, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); m.frustumCulled = false; this.shScene.add(m); M.push({ m, site, x, z }); } const P = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) P.push([(x + i * 42 + T) % T, wrap(z + j * 42)]); this._reshade([], P); }
+  _reshade(ids, spots = []) {                                                       // redraw the shadow map around trees that fell or were restored
     const U = this.shU, D = this.D, rt = this.shRT, k = rt.width / T, R = this.r, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(), e = new THREE.Scene(), done = new Set(); this.shP.forEach(m => { m.visible = true; });
-    for (const id of ids) { const cx = D[id * 4] - SUN.x / SUN.y * 7, cz = D[id * 4 + 1] - SUN.z / SUN.y * 7, key = Math.round(cx / 24) + ',' + Math.round(cz / 24); if (done.has(key)) continue; done.add(key); const r = 44, x0 = clamp(cx - r, 0, T), x1 = clamp(cx + r, 0, T), z0 = clamp(cz - r, -1024, 1024), z1 = clamp(cz + r, -1024, 1024); if (x1 <= x0 || z1 <= z0) continue;
-      rt.scissorTest = true; rt.scissor.set(Math.floor(x0 * k), Math.floor((z0 + 1024) * k), Math.ceil((x1 - x0) * k), Math.ceil((z1 - z0) * k)); R.setClearColor(0xffffff, 1); this.b.draw(rt, e, this.b.cam, 0, true);
-      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const c = ((Math.floor(cz / 128) + j & 31) << 5) + (Math.floor(cx / 128) + i & 31), a = this.cellAt[c], n = this.cellAt[c + 1] - a; if (!n) continue; U.uBase.value = a; this.shT.geometry.instanceCount = n; for (const s of [0, T, -T]) { if (s && cx > 200 && cx < T - 200) continue; U.uShift.value = s; this.b.draw(rt, this.shScene); } } }
+    for (let l = 0; l < this.nl; l++) { U.uLy.value = l; done.clear(); this.shP.forEach(m => { m.visible = !(l && m.once); }); for (const q of this.barnSh || []) q.m.visible = !(l && q.site.home); for (const id of [...ids, ...spots]) { const cx = id.length ? id[0] : D[id * 4] - SUN.x / SUN.y * 7, cz = id.length ? id[1] : D[id * 4 + 1] - SUN.z / SUN.y * 7, key = Math.round(cx / 24) + ',' + Math.round(cz / 24); if (done.has(key)) continue; done.add(key); const r = 44, x0 = clamp(cx - r, 0, T), x1 = clamp(cx + r, 0, T), z0 = clamp(cz - r, -1024, 1024), z1 = clamp(cz + r, -1024, 1024); if (x1 <= x0 || z1 <= z0) continue;
+      rt.scissorTest = true; rt.scissor.set(Math.floor(x0 * k), Math.floor((z0 + 1024) * k), Math.ceil((x1 - x0) * k), Math.ceil((z1 - z0) * k)); R.setClearColor(0xffffff, 1); this.b.draw(rt, e, this.b.cam, l, true);
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const c = ((Math.floor(cz / 128) + j & 31) << 5) + (Math.floor(cx / 128) + i & 31), a = this.cellAt[c], n = this.cellAt[c + 1] - a; if (!n) continue; U.uBase.value = a; this.shT.geometry.instanceCount = n; for (const s of [0, T, -T]) { if (s && cx > 200 && cx < T - 200) continue; U.uShift.value = s; this.b.draw(rt, this.shScene, this.b.cam, l); } } } }
     rt.scissorTest = false; R.setClearColor(cc, ca); this._mip(rt);
   }
 
@@ -601,7 +650,7 @@ export class World {
     this.U.uMorph = { value: mo };
     const u = Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.lights), this.U), m = this.terr = new THREE.Mesh(instanced(g, { inst: iattr(new Float32Array(1200 * 4), 4, true) }, 0), SM({ vertexShader: TERRV, fragmentShader: TERRF, uniforms: u, lights: true })); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 20; this.group.add(m);
     // per-block height bounds, pyramid of 64, 128 ... 2048 m
-    let B = 64; const Y = this.Y = [new Float32Array(B * B * 2)]; for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) { let a = 1e9, c = -1e9; for (let q = 0; q <= 16; q += 1) for (let p = 0; p <= 16; p += 1) { const h = this.H[(j * 16 + q & 1023) << 10 | (i * 16 + p & 1023)]; if (h < a) a = h; if (h > c) c = h; } Y[0][(j * B + i) * 2] = a; Y[0][(j * B + i) * 2 + 1] = c; }
+    let B = 64; const Y = this.Y = [new Float32Array(B * B * 2)]; for (let j = 0; j < B; j++) for (let i = 0; i < B; i++) { let a = 1e9, c = -1e9; for (let q = 0; q <= 16; q += 1) for (let p = 0; p <= 16; p += 1) { for (let l = 0; l < this.nl; l++) { const h = this.HB[l << 20 | (j * 16 + q & 1023) << 10 | (i * 16 + p & 1023)]; if (h < a) a = h; if (h > c) c = h; } } Y[0][(j * B + i) * 2] = a; Y[0][(j * B + i) * 2 + 1] = c; }
     while (B > 2) { const S = Y[Y.length - 1], C = B / 2, N = new Float32Array(C * C * 2); for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { let a = 1e9, c = -1e9; for (let k = 0; k < 4; k++) { const o = ((j * 2 + (k >> 1)) * B + i * 2 + (k & 1)) * 2; a = Math.min(a, S[o]); c = Math.max(c, S[o + 1]); } N[(j * C + i) * 2] = a; N[(j * C + i) * 2 + 1] = c; } Y.push(N); B = C; }
   }
   _digTex() {
@@ -657,8 +706,8 @@ export class World {
     this.nn = 0; const s = 2048, a0 = W((cx - 7900) / s), a1 = W((cx + 7900) / s), b0 = W((cz - 7900) / s), b1 = W((cz + 7900) / s); for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) this._node(5, i, j); const ia = this.terr.geometry.attributes.inst; ia.clearUpdateRanges(); ia.addUpdateRange(0, this.nn * 4); ia.needsUpdate = true; this.terr.geometry.instanceCount = this.nn;
     this._digTiles(); this._digFlush();
     // felled trees leave the impostor set (and the static shadow) only while they are down at the current sim time
-    let ch = this.shDirty; this.shDirty = null; for (const [k, f] of this.felled) { const d = t >= f[1]; if (d !== f[2]) { f[2] = d; this.hid[k] = d ? 255 : 0; (ch ||= []).push(k); this.tx.hid.needsUpdate = true; } } if (ch) this._reshade(ch);
-    this._trees(cam, cx, cy, cz); this.airport.update(cam); this.city?.update(cam, t); this._shadow(focus || cam.position);
+    let ch = this.shDirty; this.shDirty = null; for (const [k, f] of this.felled) { const d = t >= f[1]; if (d !== f[2]) { f[2] = d; this.hid[k] = d ? 255 : this.mark0[k]; (ch ||= []).push(k); this.tx.hid.needsUpdate = true; } } if (ch) this._reshade(ch);
+    this._trees(cam, cx, cy, cz); this.airport?.update(cam); this.city?.update(cam, t); this._shadow(focus || cam.position);
     // grass only when the camera is low
     const ag = cy - this.height(cx, cz), G = this.grass; G.visible = ag < 11 && MAPN !== 1; if (G.visible) { const d = cam.getWorldDirection(this.fwd), l = Math.hypot(d.x, d.z) || 1, n = this.gN, off = n * .16 * .78 * Math.min(1, l * 1.2), gx = cx + d.x / l * off, gz = cz + d.z / l * off, u = G.material.uniforms; u.uGr.value.set(Math.round(gx / .32) - n / 2, Math.round(gz / .32) - n / 2, gx, gz); u.uFade.value = 1 - ss(6, 11, ag); }
     if (this.sea) this.sea.update(cam, t, dt, focus);
@@ -670,12 +719,12 @@ export class World {
       const c = ((j & 31) << 5) + (i & 31), a = this.cellAt[c], e = this.cellAt[c + 1]; if (a === e) continue; const x = i * 128, z = j * 128, dx = Math.max(x - cx, 0, cx - x - 128), dz = Math.max(z - cz, 0, cz - z - 128), d = Math.hypot(dx, dz); if (d > far) continue;
       B.min.set(x - 6, this.cellY[c * 2], z - 6); B.max.set(x + 134, this.cellY[c * 2 + 1], z + 134); if (!this.fr.intersectsBox(B)) continue;
       for (let k = a; k < e && n < this.maxPages; k += PAGE) { pa[n * 2] = k; pa[n * 2 + 1] = Math.min(PAGE, e - k); n++; }
-      if (d < R) for (let k = a; k < e; k++) { if (this.felled.has(k)) continue; const ex = wrap(D[k * 4] - cx), ez = wrap(D[k * 4 + 1] - cz), q = ex * ex + ez * ez; if (q < R * R) bins[D[k * 4 + 3] / 64 | 0].push(q, k); }
+      if (d < R) for (let k = a; k < e; k++) { if (this.felled.has(k) || this.mark0[k] && !this.stands(k, cx, cz)) continue; const ex = wrap(D[k * 4] - cx), ez = wrap(D[k * 4 + 1] - cz), q = ex * ex + ez * ez; if (q < R * R) bins[D[k * 4 + 3] / 64 | 0].push(q, k); }
     }
     pg.clearUpdateRanges(); pg.addUpdateRange(0, n * 2); pg.needsUpdate = true; this.far3.geometry.instanceCount = n;
     // mesh trees inside a radius that shrinks when crowded
     let r2 = R * R; bins.forEach((b, s) => { const cap = this.cap[s] - (s < 3 ? 24 : 0); if (b.length / 2 > cap) { L.length = 0; for (let i = 0; i < b.length; i += 2) L.push(b[i]); L.sort((p, q) => p - q); r2 = Math.min(r2, L[cap]); } }); this.U.uTR.value.set(Math.sqrt(r2), far, far * .5, 0);
-    const N = [0, 0, 0, 0], put = (k, an, t) => { const w = D[k * 4 + 3], s = w / 64 | 0, i = N[s]; if (i >= this.cap[s]) return; N[s]++; const g = this.near3[s].geometry.attributes, A = g.a.array, C = g.b.array; A[i * 4] = D[k * 4]; A[i * 4 + 1] = D[k * 4 + 2]; A[i * 4 + 2] = D[k * 4 + 1]; A[i * 4 + 3] = w - s * 64; C[i * 4] = hashf(k, 5) * 6.2831853; C[i * 4 + 1] = Math.min(hashf(k, 77), .9999); C[i * 4 + 2] = an; C[i * 4 + 3] = t; };
+    const N = [0, 0, 0, 0], put = (k, an, t) => { if (this.mark0[k] && !this.stands(k, cx, cz)) return; const w = D[k * 4 + 3], s = w / 64 | 0, i = N[s]; if (i >= this.cap[s]) return; N[s]++; const g = this.near3[s].geometry.attributes, A = g.a.array, C = g.b.array; A[i * 4] = D[k * 4]; A[i * 4 + 1] = D[k * 4 + 2]; A[i * 4 + 2] = D[k * 4 + 1]; A[i * 4 + 3] = w - s * 64; C[i * 4] = hashf(k, 5) * 6.2831853; C[i * 4 + 1] = Math.min(hashf(k, 77), .9999); C[i * 4 + 2] = an; C[i * 4 + 3] = t; };
     const ft = this.U.uTime.value; for (const [k, f] of this.felled) if (f[2]) put(k, f[0], f[1]); else { const ex = wrap(D[k * 4] - cx), ez = wrap(D[k * 4 + 1] - cz); if (ex * ex + ez * ez < r2) put(k, 0, 1e9); }
     for (const b of bins) for (let i = 0; i < b.length; i += 2) if (b[i] < r2) put(b[i + 1], 0, 1e9);
     this.near3.forEach((q, s) => { const g = q.geometry; g.instanceCount = N[s]; q.visible = N[s] > 0; for (const a of [g.attributes.a, g.attributes.b]) { a.clearUpdateRanges(); a.addUpdateRange(0, N[s] * 4); a.needsUpdate = true; } });
@@ -686,7 +735,7 @@ export class World {
   }
   // let go of everything that belongs to the current map; the light, the soil grid and the shared uniforms stay
   free() {
-    this.sea?.dispose(); this.sea = null; this.city?.dispose(); this.city = null; this.airport?.dispose(); this.airport = null; const G = new Set(), M = new Set(); this.group.traverse(o => { if (o.isMesh) { G.add(o.geometry); M.add(o.material); } }); this.group.clear(); for (const m of [this.mk, this.shT, ...this.shP || []]) if (m) { G.add(m.geometry); M.add(m.material); } G.forEach(g => g.dispose()); M.forEach(m => m.dispose());
+    this.barns?.dispose(); this.barns = null; this.barnSh = null; this.sea?.dispose(); this.sea = null; this.city?.dispose(); this.city = null; this.airport?.dispose(); this.airport = null; const G = new Set(), M = new Set(); this.group.traverse(o => { if (o.isMesh) { G.add(o.geometry); M.add(o.material); } }); this.group.clear(); for (const m of [this.mk, this.shT, ...this.shP || []]) if (m) { G.add(m.geometry); M.add(m.material); } G.forEach(g => g.dispose()); M.forEach(m => m.dispose());
     for (const k in this.tx) this.tx[k].dispose(); this.tx = {}; this.res.forEach(r => r.dispose()); this.res.length = 0; this.paint?.dispose(); this.digT?.dispose(); this.digM?.dispose(); this.sky?.dispose(); this.sky = null; if (this.scene.environment === this.env) this.scene.environment = null; this.env = null;
     this.trunks = []; this.felled.clear(); this.shDirty = null; this.marks.length = 0; this.clearReq = true; this.near3 = []; this.U = this.terr = this.shScene = this.mScene = this.D = this.M = this.W = this.polys = this.lines = this.F = this.S = null; this.farms = []; this.bales = []; this.trees.count = 0;
   }

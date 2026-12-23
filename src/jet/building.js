@@ -18,15 +18,15 @@ import { attach } from './solver.js';
 import { Rubble } from './rubble.js';
 import { Out, In } from './tape-file.js';
 import { layout, material, crowdMesh, STYLES, SLAB, COL, PANEL, CORE, PROP, ROOFTOP, PARAPET, THICK, CW } from './building-look.js';
-const T = 4096, wrap = d => d - T * Math.round(d / T), clamp = (x, a, b) => x < a ? a : x > b ? b : x, HB = 1 / 400, G9 = 9.81, R = Math.random, rr = (a, b) => a + (b - a) * R(), LAW = { e: 1.45 }, B_COL = 0, B_EDGE = 1, B_CROSS = 2, B_BRACE = 3;
+const T = 4096, wrap = d => d, /* the town stands once: no copies */ clamp = (x, a, b) => x < a ? a : x > b ? b : x, HB = 1 / 400, G9 = 9.81, R = Math.random, rr = (a, b) => a + (b - a) * R(), LAW = { e: 1.45 }, B_COL = 0, B_EDGE = 1, B_CROSS = 2, B_BRACE = 3;
 export const LOAD = 430; // kg per square metre of floor, furniture and paperwork included
 
-class Lattice { // just enough of a Shell for its solver
+export class Lattice { // just enough of a Shell for its solver
   constructor(n, m) { const F = Float64Array; this.nb = 0; this.tick = 0; this.h = HB; this.law = LAW; this.plastic = this.popped = 0; this.fail = []; this.p = new F(n * 3); this.v = new F(n * 3); this.w = new F(n); this.ba = new Int32Array(m); this.bb = new Int32Array(m); for (const k of ['L', 'L0', 'k', 'c', 'fy', 'fb']) this[k] = new F(m); this.on = new Uint8Array(m); this.bt = new Uint8Array(m).fill(2); this.riv = new Uint8Array(m); this.rivN = new Uint8Array(m); this.cool = new Int32Array(m); this.dmg = new Float32Array(n); this.slp = new Uint8Array(n); }
   ready() { if (!attach(this)) this.solve = Shell.prototype.solve; }
   pop() { }
 }
-class Yard { // everything the buildings share
+export class Yard { // everything the buildings share
   constructor() { this.list = []; this.grav = 1; this.time = 0; this.ev = []; this.fr = []; this.showing = false; this.seenOn = new Set(); this.rub = new Rubble(this); this.world = this.scene = null; this.crowd = null; this.hooks = {}; this.shells = new Set(); this.max = 900; this.moving = 0; }
   height(x, z) { return this.world ? this.world.height(x, z) : 0; }
   thud(B, x, y, z, v, m) { const s = Math.min(3, .5 + m * v / 9000); this.hooks.dust?.([B.wx(x, z), y + B.base, B.wz(x, z)], [rr(-2, 2), 1, rr(-2, 2)], s); }
@@ -39,10 +39,10 @@ class Yard { // everything the buildings share
 }
 const Y = new Yard();
 const O = { p: [0, 0, 0], q: [0, 0, 0, 1], v: [0, 0, 0] }, X = [0, 0, 0], U = [0, 0, 0], W = [0, 0, 0];
-const quat = (x, y, z, q) => { // axes to quaternion
+export const quat = (x, y, z, q) => { // axes to quaternion
   const m = x[0] + y[1] + z[2]; if (m > 0) { const s = .5 / Math.sqrt(m + 1); q[3] = .25 / s; q[0] = (y[2] - z[1]) * s; q[1] = (z[0] - x[2]) * s; q[2] = (x[1] - y[0]) * s; } else if (x[0] > y[1] && x[0] > z[2]) { const s = 2 * Math.sqrt(1 + x[0] - y[1] - z[2]); q[3] = (y[2] - z[1]) / s; q[0] = .25 * s; q[1] = (y[0] + x[1]) / s; q[2] = (z[0] + x[2]) / s; } else if (y[1] > z[2]) { const s = 2 * Math.sqrt(1 + y[1] - x[0] - z[2]); q[3] = (z[0] - x[2]) / s; q[0] = (y[0] + x[1]) / s; q[1] = .25 * s; q[2] = (z[1] + y[2]) / s; } else { const s = 2 * Math.sqrt(1 + z[2] - x[0] - y[1]); q[3] = (x[1] - y[0]) / s; q[0] = (z[0] + x[2]) / s; q[1] = (z[1] + y[2]) / s; q[2] = .25 * s; } return q; };
-const turn = (q, v) => { const [x, y, z, w] = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a]; };
-const norm = a => { const l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) || 1; a[0] /= l; a[1] /= l; a[2] /= l; return a; };
+export const turn = (q, v) => { const [x, y, z, w] = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a]; };
+export const norm = a => { const l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) || 1; a[0] /= l; a[1] /= l; a[2] /= l; return a; };
 
 export class Building {
   constructor(spec, { quality = 'high', scene = null, world = null } = {}) {
@@ -222,7 +222,7 @@ export class Building {
     if (this.mesh || !this.geo) return; const n = this.E.length, h = Math.ceil(n / 64); this.tab = new Float32Array(128 * h * 4); this.tex = new THREE.DataTexture(this.tab, 128, h, THREE.RGBAFormat, THREE.FloatType); this.E.forEach((e, i) => this.write(i, e.c, [0, 0, 0, 1])); this.tex.needsUpdate = true; const [mat, dep] = material(Y.world, this.tex, this.quality < .8), m = this.mesh = new THREE.Mesh(this.geo, mat); m.customDepthMaterial = dep; m.castShadow = m.receiveShadow = true; m.rotation.y = -(this.spec.heading || 0); m.visible = false; this.geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, this.Y[this.F] / 2, 0), Math.hypot(this.r, this.Y[this.F] / 2) + 3); Y.scene.add(m);
   }
   update(cam, show) { // cam: where the camera is, for the wrapped world
-    if (!show) { if (this.mesh) this.mesh.visible = false; return; } this.build(); const m = this.mesh; m.visible = true; m.position.set(this.x + T * Math.round((cam.x - this.x) / T), this.base, this.z + T * Math.round((cam.z - this.z) / T)); const all = this.f1 >= 0, d = Math.hypot(cam.x - m.position.x, cam.z - m.position.z); this.geo.setDrawRange(0, all ? this.runs[Math.min(this.F + 2, 3 + this.f1 + 1)] : d < this.r + 75 || this.quality > .9 ? this.runs[2] : this.runs[1]); m.frustumCulled = !this.hurt; this.sync();
+    if (!show) { if (this.mesh) this.mesh.visible = false; return; } this.build(); const m = this.mesh; m.visible = true; m.position.set(this.x, this.base, this.z); const all = this.f1 >= 0, d = Math.hypot(cam.x - m.position.x, cam.z - m.position.z); this.geo.setDrawRange(0, all ? this.runs[Math.min(this.F + 2, 3 + this.f1 + 1)] : d < this.r + 75 || this.quality > .9 ? this.runs[2] : this.runs[1]); m.frustumCulled = !this.hurt; this.sync();
   }
   draw(cam) { if (this.index === 0) Building.draw(cam.position || cam); } // once for all of them
   sync() {
@@ -249,18 +249,19 @@ Yard.prototype.pose = function (t, back) {
   for (; this.iF < fr.length && fr[this.iF].t <= t; this.iF++) { const f = fr[this.iF]; for (let k = 0; k < f.id.length; k++) { free(f.id[k]); put(f, k); const K = at.get(f.id[k]); if (K) { K.f = this.iF; K.k = k; } } for (const [b, p] of f.lat) { net(b, p); list[b] && (list[b].from = [this.iF, p]); } } const f = fr[this.iF - 1], g = fr[this.iF]; if (f && g) { const u = (t - f.t) / (g.t - f.t); for (let m = 0; m < g.id.length; m++) { const K = at.get(g.id[m]); if (K && K.f === this.iF - 1) put(f, K.k, g, m, u); } for (const [b, q] of g.lat) { const B = list[b]; net(b, B?.from ? B.from[1] : B ? Float32Array.from(B.rest || q) : q, q, u); } }
 };
 const NQ = 200; // half a centimetre
-Building.track = {
+export const trackOf = Y => ({ // the same film for anything that keeps its pieces in a Yard
   save() { const F = Y.fr; if (!Y.ev.length && !F.some(f => f.lat.length)) return null; Y.film(true); const O2 = new Out(1 << 16), last = new Map(), net = new Map(), n = F.length; let t0 = 0; O2.u(n); for (const f of F) { const us = Math.round(f.t * 1e5); O2.u(us - t0); t0 = us; O2.u(f.id.length); let l = 0; for (const i of f.id) { O2.s(i - l); l = i; } for (let j = 0; j < 7; j++) f.id.forEach((i, k) => { let a = last.get(i); if (!a) last.set(i, a = new Int32Array(14)); if (j < 3) { const x = Math.round(f.p[k * 3 + j] * 100); O2.s(x - 2 * a[j] + a[j + 7]); a[j + 7] = a[j] || x; a[j] = x; } else { const x = f.q[k * 4 + j - 3] >> 3; O2.s(x - a[j]); a[j] = x; } }); O2.u(f.lat.length); for (const [b, p] of f.lat) { O2.u(b); O2.u(p.length); let a = net.get(b); if (!a) net.set(b, a = Int32Array.from(Y.list[b].rest, x => Math.round(x * NQ))); for (let j = 0; j < 3; j++) for (let i = j; i < p.length; i += 3) { const x = Math.round(p[i] * NQ); O2.s(x - a[i]); a[i] = x; } } } return { names: Y.list.map(B => B.spec.id), parts: Y.list.map(B => B.E.length), film: O2.done().slice(), ev: Float32Array.from(Y.ev.flatMap(e => { const a = e.slice(0, 12); while (a.length < 12) a.push(0); return a; })) }; },
   load(d) {
-    if (!d) return; const no = () => { throw new Error('buildings do not match'); }; if (!Array.isArray(d.names) || d.names.length !== Y.list.length || !d.names.every((x, i) => x === Y.list[i].spec.id && d.parts[i] === Y.list[i].E.length) || !(d.film instanceof Uint8Array) || !(d.ev instanceof Float32Array) || d.ev.length % 12) no(); const I = new In(d.film), last = new Map(), net = new Map(), fr = [], N = Y.list.map(B => (B.nx + 1) * (B.nz + 1) * (B.F + 1) * 3), ev = []; let t0 = 0;
-    for (let n = I.n(60000); n > 0; n--) { t0 += I.n(1e9); const m = I.n(60000), id = new Uint32Array(m), p = new Float32Array(m * 3), q = new Int16Array(m * 4), lat = []; let l = 0; for (let k = 0; k < m; k++) { l += I.s(); if (!(l >= 0 && l < 60000)) no(); id[k] = l; } for (let j = 0; j < 7; j++) for (let k = 0; k < m; k++) { let a = last.get(id[k]); if (!a) last.set(id[k], a = new Int32Array(14)); if (j < 3) { const x = I.s() + 2 * a[j] - a[j + 7]; a[j + 7] = a[j] || x; a[j] = x; p[k * 3 + j] = x / 100; } else { a[j] += I.s(); q[k * 4 + j - 3] = a[j] * 8 + 4; } } for (let c = I.n(64); c > 0; c--) { const b = I.n(Y.list.length - 1), c2 = I.n(1e6); if (c2 !== N[b]) no(); let a = net.get(b); if (!a) { if (!Y.list[b].lat) Y.list[b].wake(); Y.list[b].awake = false; net.set(b, a = Int32Array.from(Y.list[b].rest, x => Math.round(x * NQ))); } const o = new Float32Array(c2); for (let j = 0; j < 3; j++) for (let i = j; i < c2; i += 3) { a[i] += I.s(); o[i] = a[i] / NQ; } lat.push([b, o]); } fr.push({ t: t0 / 1e5, id, p, q, lat }); }
+    if (!d) return; const no = () => { throw new Error('buildings do not match'); }; if (!Array.isArray(d.names) || d.names.length !== Y.list.length || !d.names.every((x, i) => x === Y.list[i].spec.id && d.parts[i] === Y.list[i].E.length) || !(d.film instanceof Uint8Array) || !(d.ev instanceof Float32Array) || d.ev.length % 12) no(); const I = new In(d.film), last = new Map(), net = new Map(), fr = [], N = Y.list.map(B => B.size || (B.nx + 1) * (B.nz + 1) * (B.F + 1) * 3), ev = []; let t0 = 0;
+    for (let n = I.n(60000); n > 0; n--) { t0 += I.n(1e9); const m = I.n(60000), id = new Uint32Array(m), p = new Float32Array(m * 3), q = new Int16Array(m * 4), lat = []; let l = 0; for (let k = 0; k < m; k++) { l += I.s(); if (!(l >= 0 && l < 60000)) no(); id[k] = l; } for (let j = 0; j < 7; j++) for (let k = 0; k < m; k++) { let a = last.get(id[k]); if (!a) last.set(id[k], a = new Int32Array(14)); if (j < 3) { const x = I.s() + 2 * a[j] - a[j + 7]; a[j + 7] = a[j] || x; a[j] = x; p[k * 3 + j] = x / 100; } else { a[j] += I.s(); q[k * 4 + j - 3] = a[j] * 8 + 4; } } for (let c = I.n(Math.max(64, Y.list.length)); c > 0; c--) { const b = I.n(Math.max(0, Y.list.length - 1)), c2 = I.n(1e6); if (c2 !== N[b]) no(); let a = net.get(b); if (!a) { if (!Y.list[b].lat) Y.list[b].wake(); Y.list[b].awake = false; net.set(b, a = Int32Array.from(Y.list[b].rest, x => Math.round(x * NQ))); } const o = new Float32Array(c2); for (let j = 0; j < 3; j++) for (let i = j; i < c2; i += 3) { a[i] += I.s(); o[i] = a[i] / NQ; } lat.push([b, o]); } fr.push({ t: t0 / 1e5, id, p, q, lat }); }
     for (let i = 0; i < d.ev.length; i += 12) { const a = Array.from(d.ev.subarray(i, i + 12)), B = Y.list[a[1]]; if (!a.every(Number.isFinite) || !B || !B.E[a[3]] || ![1, 2, 3].includes(a[2]) || a[2] === 1 && !(a[4] >= 0 && a[4] < 60000) || a[2] === 3 && !(a[4] >= 0 && a[4] < B.bayOn.length)) no(); ev.push(a); } Y.fr = fr; Y.ev = ev; Y.showing = true;
   },
   reset() { Y.fr = []; Y.ev = []; Y.seenOn = new Set(); Y.iE = undefined; Y.showing = false; for (const B of Y.list) B.filmed = null; },
   enter(loaded) { if (!Y.list.length) return; Y.film(true); Y.showing = true; Y.stash = loaded ? null : Y.list.map(B => B.snapshot()); Y.iE = undefined; },
   pose(t, back) { if (Y.list.length && Y.showing) Y.pose(t, back); },
   exit() { if (!Y.list.length) return; Y.showing = false; if (Y.stash) Y.list.forEach((B, i) => { if (B.hurt && !Y.stash[i].hurt) B.fresh(); }); if (Y.stash) Y.list.forEach((B, i) => B.restore(Y.stash[i])); Y.stash = null; },
-};
+});
+Building.track = trackOf(Y);
 // A loose thing of the aircraft's (rivet, seat, suitcase) against walls, floors and heaps: p, v arrays, a its offset in them, r its size
 Building.bit = (p, v, a, r) => {
   const L = Y.list; if (!L.length) return false; const x0 = p[a], y0 = p[a + 1], z0 = p[a + 2]; if (Math.abs(wrap(x0 - L[0].x)) > 700 || Math.abs(wrap(z0 - L[0].z)) > 500 || y0 > L[0].base + 75) return false; const q = Y.rub.pile.at(x0, z0); let hit = false, f = -1e9; if (q > y0 - r * .5 && q < y0 + 2.5) f = q;
@@ -272,5 +273,5 @@ Building.bit = (p, v, a, r) => {
 Building.yard = Y; Building.hooks = Y.hooks;
 Building.ready = async (list, { scene, world }) => { Y.scene = scene; Y.world = world; if (!scene) return; const c = Y.crowd = crowdMesh(world, list.map(B => ({ B, far: B.far })), list[0].quality < .8); for (const B of list) B.far = null; scene.add(c.mesh); };
 Building.draw = cam => { // the nearest few and everything damaged are drawn one by one, the rest as one
-  if (!Y.scene || !Y.list.length) return; const n = Y.list[0].quality < .8 ? 2 : 4, D = Y.list.map(B => [Math.hypot(wrap(cam.x - B.x), wrap(cam.z - B.z)) - B.r, B]).sort((a, b) => a[0] - b[0]); D.forEach(([d, B], i) => { const own = B.hurt || i < n && d < 90; if (Y.crowd) Y.crowd.hidden[B.index] = own ? 1 : 0; B.update(cam, own || !Y.crowd); }); if (Y.crowd) { const m = Y.crowd.mesh, b = Y.list[0]; m.position.set(T * Math.round((cam.x - b.x) / T), 0, T * Math.round((cam.z - b.z) / T)); }
+  if (!Y.scene || !Y.list.length) return; const n = Y.list[0].quality < .8 ? 2 : 4, D = Y.list.map(B => [Math.hypot(wrap(cam.x - B.x), wrap(cam.z - B.z)) - B.r, B]).sort((a, b) => a[0] - b[0]); D.forEach(([d, B], i) => { const own = B.hurt || i < n && d < 90; if (Y.crowd) Y.crowd.hidden[B.index] = own ? 1 : 0; B.update(cam, own || !Y.crowd); }); 
 };

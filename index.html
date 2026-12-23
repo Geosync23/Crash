@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Total Loss crash lab</title>
-<meta name="claude:search" content="Total Loss is a 3D crash simulator game with real-time soft-body physics. Fly, land or sabotage a private jet, an airliner or a helicopter over farmland, mountains, the ocean or a small city whose buildings collapse: engine fires, lost wings, slow leaks, runway and mid-air collisions, damage by hand, with rescue crews and saved replays. Place cars, walls and ramps in a test hall and watch metal crumple and glass shatter, or steam an expedition ship into an iceberg and watch it flood and sink, then read the pink insurance claim form.">
+<meta name="claude:search" content="Total Loss is a 3D crash simulator game with real-time soft-body physics. Fly, land or sabotage a private jet, an airliner or a helicopter over farmland, mountains, the ocean or a small city whose buildings collapse: engine fires, lost wings, goose strikes, missiles, runway and mid-air collisions, damage by hand, with rescue crews and saved replays. Place cars, walls and ramps in a test hall and watch metal crumple and glass shatter, or steam an expedition ship into an iceberg and watch it flood and sink, then read the pink insurance claim form.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
@@ -37,18 +37,18 @@
 </div>
 <div id="j-root">
 <canvas id="j-view" aria-label="A private jet in flight over farmland. Drag to look around."></canvas>
-<button id="j-unit" class="unit">kt, ft</button>
+<div id="j-top"><button id="j-pause" data-icon="pause" aria-label="Pause"></button><button id="j-again" data-icon="again" aria-label="Restart"></button><button id="j-bare" data-icon="hide" aria-pressed="false" aria-label="Hide the controls"></button></div>
 <p id="j-tag" class="tag" hidden></p>
-<button id="j-bare" aria-pressed="false" aria-label="Hide the controls">Hide</button>
-<button id="j-track" aria-pressed="true" hidden>Tracking on</button>
 <div class="tally"><span>Claim so far</span><strong id="j-sum">$0</strong><dl><div><dt>Speed</dt><dd id="j-spd">175 kt</dd></div><div><dt>Height</dt><dd id="j-alt">550 ft</dd></div><div><dt>Rivets popped</dt><dd id="j-riv">0</dd></div><div><dt>Pieces of hull</dt><dd id="j-pc">1</dd></div><div><dt>Peak load</dt><dd id="j-pk">0 g</dd></div></dl><p id="j-crew" class="crew" hidden></p><ul id="j-feed" class="feed" aria-live="off"></ul></div>
-<div class="deck">
-  <div id="j-tools" class="strip" role="group" aria-label="Touch tool"></div>
-  <div id="j-fails" role="group" aria-label="Choose what goes wrong"></div>
-  <div id="j-reel" class="reel"><button id="j-play" class="play">Pause</button><div class="rail"><div id="j-ticks" class="ticks"></div><input id="j-scrub" class="scrub" type="range" step="any" aria-label="Replay position"></div><button id="j-mark">Set mark</button><output id="j-clock" class="clock">0.00 s</output></div>
-  <div class="strip" id="j-cams" role="group" aria-label="Camera"></div>
-  <div class="strip" role="group" aria-label="Time"><button data-jts="auto" aria-pressed="true">Auto</button><button data-jts="1">1x</button><button data-jts="0.25">1/4</button><button data-jts="0.05">1/20</button><button data-jts="0.01">1/100</button><button data-jts="0.0025">1/400</button><button data-jts="0">Pause</button><output id="j-rate" class="rate">Real time</output></div>
-  <div class="strip"><button data-vol="1" aria-pressed="false" title="Switch to volumetric smoke and fire">3D smoke</button><button id="j-fly" aria-pressed="false">Fly</button><button id="j-hand" aria-pressed="false">Touch</button><button id="j-more" aria-expanded="false" aria-controls="j-side">More</button><button id="j-again">Restart</button><button id="j-replay">Replay</button><button id="j-live">Exit replay</button></div>
+<div id="j-deck">
+  <div id="j-reel" class="reel"><button id="j-play" class="play">Pause</button><div class="rail"><div id="j-ticks" class="ticks"></div><input id="j-scrub" class="scrub" type="range" step="any" aria-label="Replay position"></div><output id="j-clock" class="clock">0.00 s</output><button id="j-mark">Set mark</button></div>
+  <div id="j-after" class="after" hidden><button id="j-again3" class="big">Fly again</button><button id="j-replay3">Watch replay</button></div>
+  <div id="j-shots" class="after" hidden><button class="big" data-fail="sam">Fire another</button></div>
+  <div class="tray" data-tray="fail"><div id="j-fails" role="group" aria-label="Choose what goes wrong"></div></div>
+  <div class="tray tools"><div id="j-tools" class="strip" role="group" aria-label="Touch tool"></div></div>
+  <div class="tray" data-tray="cams"><div class="strip" id="j-cams" role="group" aria-label="Views"></div><div class="strip" id="j-styles" role="group" aria-label="Styles"></div></div>
+  <div class="tray" data-tray="speed"><div class="strip" role="group" aria-label="Speed"><button data-jts="auto" aria-pressed="true">Auto</button><button data-jts="1">1x</button><button data-jts="0.25">1/4</button><button data-jts="0.05">1/20</button><button data-jts="0.01">1/100</button><button data-jts="0.0025">1/400</button></div></div>
+  <nav id="j-bar" aria-label="Controls"><button class="t-fail" data-open="fail" data-icon="fail"><span>Fail</span></button><button data-open="cams" data-icon="cams"><span>Camera</span></button><button data-open="speed" data-icon="speed"><output id="j-rate">Real time</output></button><button id="j-hand" class="live-only" data-icon="touch" aria-pressed="false"><span>Touch</span></button><button id="j-phys" class="live-only" data-icon="phys"><span>Physics</span></button><button id="j-fly" class="live-only" data-icon="fly" aria-pressed="false"><span>Fly</span></button><button id="j-replay" class="live-only" data-icon="replay"><span>Replay</span></button><button id="j-live" data-icon="exit"><span>Exit</span></button><button id="j-more" data-icon="more" aria-expanded="false" aria-controls="j-side"><span>More</span></button></nav>
 </div>
 <aside id="j-report" class="sheet report" hidden aria-label="Claim form"><button id="j-hide" class="hide" aria-label="Close claim form">Close</button><h2>Aircraft claim form</h2><div class="fig"><strong id="j-rt">$0</strong><em id="j-stamp" class="stamp">Total loss</em></div><p id="j-rb"></p><div id="j-rows" class="rows"></div><div class="row"><button id="j-replay2">Watch replay</button><button id="j-again2">Fly again</button></div></aside>
 <p id="j-note" class="note" role="status" hidden></p>
