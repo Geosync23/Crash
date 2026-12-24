@@ -24,6 +24,7 @@ import { Sparks, Smoke } from '../fx.js';
 import { World, TILE } from './world.js';
 import { showFx } from './failures-fx.js';
 import { impact } from './surface-fx.js';
+import { floatTrack } from './flotsam.js';
 import { Rescue } from './rescue.js';
 import { Missiles, SAM } from './missiles.js';
 import { gaggle } from './geese.js';
@@ -391,7 +392,7 @@ export function tick(rt) {
   if (world.city && !tape.on && moved) world.city.step(moved); if (world.barns) { if (!tape.on && moved) world.barns.step(moved); world.barns.draw(G.real); }
   // draw between physics steps
   const n = S.nn * 3, back = !tape.on && G.calm < 1.5 && lag > 0; if (back) { save ||= new Float64Array(S.maxN * 3); save.set(S.p.subarray(0, n)); for (let i = 0; i < n; i++) S.p[i] -= S.v[i] * lag; F.state(); }
-  if (!tape.on && moved) { fans.step(J, F, moved, S.time); if (other?.F2 && other.J.eng) (other.fans ||= new Fans()).step(other.J, other.F2, moved, S.time); } cargo.spin = fans.turn; if (other?.cargo) other.cargo.spin = other.fans?.turn; cameras(rt, moved); world.shadowSize = G.first >= 0 && S.time > G.first + .5 ? Math.min(34, 16 + (S.time - G.first) * 6) * Math.sqrt(craft.len / 15) : 16 * craft.len / 15; const ox = Math.round(focus.x), oy = Math.round(focus.y), oz = Math.round(focus.z); skin.mesh.position.set(ox, oy, oz); skin.U.uLamp.value = F.f.fuel ? 0 : G.first >= 0 && S.time > G.first ? 0 : 1; skin.update(ox, oy, oz); extra?.update(F, G.ts, ox, oy, oz); cargo.sync(lag); if (other) other.draw(ox, oy, oz, tape.on || G.calm >= 1.5 ? 0 : lag); if (!tape.on) bits.sync(lag); if (back) { S.p.set(save.subarray(0, n)); }
+  if (!tape.on && moved) { fans.step(J, F, moved, S.time); if (other?.F2 && other.J.eng) (other.fans ||= new Fans()).step(other.J, other.F2, moved, S.time); } if (world.sea) world.sea.flot.stage(cargo, bits, camera.position); cargo.spin = fans.turn; if (other?.cargo) other.cargo.spin = other.fans?.turn; cameras(rt, moved); world.shadowSize = G.first >= 0 && S.time > G.first + .5 ? Math.min(34, 16 + (S.time - G.first) * 6) * Math.sqrt(craft.len / 15) : 16 * craft.len / 15; const ox = Math.round(focus.x), oy = Math.round(focus.y), oz = Math.round(focus.z); skin.mesh.position.set(ox, oy, oz); skin.U.uLamp.value = F.f.fuel ? 0 : G.first >= 0 && S.time > G.first ? 0 : 1; skin.update(ox, oy, oz); extra?.update(F, G.ts, ox, oy, oz); cargo.sync(lag); if (other) other.draw(ox, oy, oz, tape.on || G.calm >= 1.5 ? 0 : lag); if (!tape.on) bits.sync(lag); if (back) { S.p.set(save.subarray(0, n)); }
   hand?.frame(moved);
   sparks.exposure(G.ts); if (G.vol) { smoke.m.visible = false; if (!G.noDraw) vol.gather(smoke.P, focus, S.time); } else smoke.step(0, camera.position); if (G.shock && !tape.on) { G.shock.t += moved; tmp.copy(G.shock.p).project(camera); fin.uniforms.uW.value.set(tmp.x / 2 + .5, tmp.y / 2 + .5, tmp.z < 1 ? G.shock.t * 2 : -1, Math.max(0, 1 - G.shock.t * 2) * Math.min(.6, G.shock.t * 6)); if (G.shock.t > .6) { G.shock = null; fin.uniforms.uW.value.z = -1; } } else fin.uniforms.uW.value.z = -1;
   const U = fin.uniforms; U.uCA.value = .003 + G.shake * .002; U.uT.value = G.real % 10; U.uBars.value = lerp(U.uBars.value, G.cam === 'auto' && G.ts < .9 && innerWidth > innerHeight ? .055 : 0, .1); world.update(camera, G.cam === 'orbit' && !G.track ? controls.target : focus, S.time, rt); hud(); if (!G.noDraw) { world.flushPaint(); R3.info.reset(); comp.render(); }
@@ -511,7 +512,7 @@ const NOTES = ['first', 'hard', 'hitV', 'hitP', 'hitDir', 'smash', 'last', 'side
 function wireTape() {
   { const at = k => (...a) => { const c = world.city?.b[0]?.constructor.track; return c?.[k]?.(...a); }; tape.track('blocks', { save: at('save'), load: at('load'), reset: at('reset'), enter: at('enter'), pose: at('pose'), exit: at('exit') }); }
   { const at = k => (...a) => world.barns?.track[k]?.(...a); tape.track('barns', { save: at('save'), load: at('load'), reset: at('reset'), enter: at('enter'), pose: at('pose'), exit: at('exit') }); } /* farms, sheds, houses */
-  tape.track('fans', fans.track);
+  tape.track('fans', fans.track); floatTrack(tape, { sea: () => world.sea });
   tape.track('town', { save: () => world.city ? { halt: world.city.halt ?? null, site: G.site?.id ?? null, way: G.hitWay || 0 } : null, load: d => { if (world.city && d && Number.isFinite(d.halt)) world.city.alarm(d.halt); if (world.city && d && typeof d.site === 'string') { G.site = world.city.b.find(b => b.spec.id === d.site)?.spec || null; G.hitWay = Number.isFinite(d.way) ? d.way : 0; } }, reset: () => { } }); /* when the traffic pulled up */
   Object.defineProperty(tape.c, 'soil', { get: () => world.soil }); tape.does('mark', (...a) => world.mark(...a)).does('fell', (i, x, z, t) => { if (!(tape.loaded && !(tape.loaded.land >= 3)) && world.trees.tree(i)) world.trees.fell(i, x, z, t); }).does('soil', e => world.soil.play(e)); tape.onMarks = () => { ticks(); frames?.chips(); };
 }
