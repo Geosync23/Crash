@@ -30,7 +30,7 @@ One crew films every mode. `src/cams/` holds what they share: the list of camera
 
 ## Turning by hand
 
-While a director or a style is at work, a drag turns round the subject, or turns the head in a view from on board; pinch or wheel go nearer and farther. It stays that way until the next cut, which is held back while a finger is down and for 1.5 s after, for ten seconds at most. It works while paused and in the replay. In Touch mode the finger belongs to the tool. `src/cams/grip.js` does this on the finished picture, so directors need not know.
+While a director or a style is at work, a drag turns round the subject, or turns the head in a view from on board; pinch or wheel go nearer and farther. It stays that way until the next cut, which is held back while a finger is down and for 1.5 s after, for ten seconds at most. Choosing another camera ends it at once. It works while paused and in the replay. In Touch mode the finger belongs to the tool. `src/cams/grip.js` does this on the finished picture, so directors need not know.
 
 ## Place
 
@@ -80,7 +80,7 @@ node docs/tools/pacing.mjs          # what the even clock does for a screen that
 
 - Long lens and Passer-by are hidden in up to a quarter of the time when trucks queue in front of them.
 - Blame needs about a second to glide to the next one, during which its subject is outside the picture.
-- An aircraft that breaks up does not fall where it was going to: Impact corrects its aim all the way down, and now and then a tree gets in the way.
+- An aircraft that breaks up does not fall where it was going to: Impact corrects its aim all the way down and is a little off for up to a tenth of the time.
 - While a cutaway of the ship is shown, turning by hand is off: the sea is opened for one direction only.
 - In Downtown a tree can stand in front of a tripod; only houses, posts and the elevated line are looked at.
 - Trains do not use the crew yet.

@@ -53,7 +53,7 @@ class Host {
 export class CarCams {
   constructor(x) {
     this.x = x; this.host = new Host(x); this.crew = new Studio(this.host); this.places = this.crew.places = new Places('cars'); this.slow = 0; this.tag = ''; this.eyes = null; this.v = new THREE.Vector3(); this.track = true; this.G = x.G; this.G.view = { auto: 0 }; this.aim = new THREE.Vector3();
-    this.grip = new Grip(x.controls.domElement, { on: () => this.G.mode === 'run' && (this.G.cam === 'auto' || STYLED.has(this.G.cam)), K: () => .7 });
+    this.grip = new Grip(x.controls.domElement, { on: () => this.G.mode === 'run' && (this.G.cam === 'auto' || STYLED.has(this.G.cam)), key: () => this.G.cam + this.view(), K: () => .7 });
   }
   views(id) { return id === 'auto' ? DIRECTORS : id === 'chase' ? ['Standard', 'Close, low', 'High, far', 'Looking back'] : id === 'ground' ? ['Passer-by', 'In its path', 'From the back'] : id === 'inside' ? (this.G.cars[this.host.star()]?.T.dummies || []).map((_, i) => i ? 'Passenger' + (i > 1 ? ' ' + i : '') : 'Driver') : []; }
   view(id = this.G.cam) { return min(this.G.view[id] || 0, max(0, this.views(id).length - 1)); }
