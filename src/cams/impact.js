@@ -99,6 +99,7 @@ function blame(c) {
     if (h.sent?.(true)) to = h.star(); if (to >= 0 && to !== s.id && h.at(to)) { s.id = to; s.since = c.real; } }
   if (!this.shot.name) { this.newShot('blame'); this.shot.name = 'blame'; }
   q = this.aim(s.id, 3); const u = this.dir(q), side = this.side, K = h.K, slow = soft(1 - q.speed / 8); s.w = (s.w || 0) + c.rt * .05 * c.speed;
+  /* nothing to see from here: walk round until there is */ if (c.real >= (s.look || 0)) { s.look = c.real + .2; const w = h.ray(this.m.p, [q.x, q.y + q.high * .4, q.z], q.group, 0); s.blind = w > .5 ? min(2, (s.blind || 0) + .2) : max(0, (s.blind || 0) - .4); } s.go = (s.go || 0) + ((s.blind > .7 ? .55 : 0) - (s.go || 0)) * (1 - exp(-c.rt * 2)); s.w += s.go * c.rt;
   const R = (12 + q.len * .7 + 3 * slow) * (c.aspect < 1 ? 1.25 : 1), a0 = atan2(u[1], u[0]) + PI - .62 * side; s.a = s.a === undefined ? a0 : s.a + clamp(near(a0 - s.a), -.5, .5) * (1 - exp(-c.rt * .8)); const a = s.a + s.w * side, y = (4.4 + q.high * .7 + 1.6 * slow) * (K < 1.5 ? 1 : sqrt(K)), g = h.ground(q.x, q.z), P = [q.x + cos(a) * R, g + y + max(0, q.y - q.high * .6 - g - 1.2 * K), q.z + sin(a) * R];
   const look = [q.x, q.y + q.high * .2, q.z], d = dist(P, q.p); this.lead(look, q, P, d, 52, .18); this.shot.cv ||= q.v.slice(); return { pos: P, look, fov: c.aspect < 1 ? 62 : 52, vel: this.carry(q), stiff: 1.9, turn: 95, quick: 6.5, group: q.group, ride: 1, see: q.p, pad: 1.7 };
 }

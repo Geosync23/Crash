@@ -7,8 +7,10 @@ import * as THREE from 'three';
 import { forecast } from '../cams/predict.js';
 const { abs, min, max, hypot } = Math, V3 = THREE.Vector3;
 export class TrainHost {
-  constructor(cams, x) { this.c = cams; this.x = x; this.K = 1.5; this.room = 1.2; this.brisk = 2.6; this.floor = 2.2; /* above the cabinets beside the track, which only the drawing knows */ this.skip = ['chase']; /* behind a car there is the next one */ /* what falls off a bridge is followed all the way down */ this.doc = [110, 85, 60]; this.phone = [30, 22, 42]; this.hill = [60, 80, 45]; this.va = new V3(); this.vb = new V3(); this.clear(); }
+  constructor(cams, x) { this.c = cams; this.x = x; this.K = 1.5; this.room = 1.2; this.brisk = 2.6; this.skip = ['chase']; /* behind a car there is the next one */ /* what falls off a bridge is followed all the way down */ this.doc = [110, 85, 60]; this.phone = [30, 22, 42]; this.hill = [60, 80, 45]; this.va = new V3(); this.vb = new V3(); this.clear(); }
   clear() { this.hits = []; this.soft = []; this.nt = -9; this.F = []; this.T0 = null; }
+  /* the thin things beside the track (cabinets, posts) are in solids.cut; where that is missing, cameras stay above them */
+  get floor() { return this.c.world().solids?.cut ? .45 : 2.2; }
   get T() { return this.c.train(); }
   get now() { return this.c.clock(); }
   star() { return max(0, this.T.cars.indexOf(this.c.hero())); }
@@ -50,7 +52,7 @@ export class TrainHost {
   tree(x, y, z, r) { const W = this.c.world(); if (!W.trees?.near) return false; for (const i of W.trees.near(x, z, 6)) { const t = W.trees.tree(i); if (t && !t.down && y < t.y + t.h + .5 && y > t.y - 1 && hypot(t.x - x, t.z - z) < (t.bush ? 1.6 : 2.6) + r) return true; } return false; }
   /* one line over land, rock, timber and trees, and one past the other cars */
   ray(a, b, group, ahead = 0) {
-    const v = this.c.veil(this.va.set(...a), this.vb.set(b[0], b[1] + .8, b[2])); if (v >= 3) return 1; let n = v / 5; const T = this.T; for (let i = 0; i < T.cars.length; i++) { if (i === group) continue; const c = T.cars[i], V = c.still ? [0, 0, 0] : c.V; for (let k = 2; k < 9; k++) { const t = k / 10, x = a[0] + (b[0] - a[0]) * t - c.c[0] - V[0] * ahead, y = a[1] + (b[1] + .8 - a[1]) * t - c.c[1], z = a[2] + (b[2] - a[2]) * t - c.c[2] - V[2] * ahead, m = c.m; if (abs(x * m[0] + y * m[3] + z * m[6]) < c.J.spec.len / 2 && abs(x * m[2] + y * m[5] + z * m[8]) < 1.5 && abs(y) < 2) { n += .5; break; } } } return min(1, n);
+    const v = this.c.veil(this.va.set(...a), this.vb.set(b[0], b[1] + .8, b[2])); if (v >= 3) return 1; { const k = this.c.world().solids?.cut?.(a, [b[0], b[1] + .8, b[2]]); if (k >= 0 && k < .93) return 1; } let n = v / 5; const T = this.T; for (let i = 0; i < T.cars.length; i++) { if (i === group) continue; const c = T.cars[i], V = c.still ? [0, 0, 0] : c.V; for (let k = 2; k < 9; k++) { const t = k / 10, x = a[0] + (b[0] - a[0]) * t - c.c[0] - V[0] * ahead, y = a[1] + (b[1] + .8 - a[1]) * t - c.c[1], z = a[2] + (b[2] - a[2]) * t - c.c[2] - V[2] * ahead, m = c.m; if (abs(x * m[0] + y * m[3] + z * m[6]) < c.J.spec.len / 2 && abs(x * m[2] + y * m[5] + z * m[8]) < 1.5 && abs(y) < 2) { n += .5; break; } } } return min(1, n);
   }
   frameOf(i) { const c = this.body(i); if (!c) return null; const m = c.m, d = c.dir || 1, l = c.still ? 0 : this.c.lag || 0, p = c.pt(0, 0, 0, [0, 0, 0]); return { p: [0, 1, 2].map(k => p[k] - (c.still ? 0 : c.V[k]) * l), x: [m[0] * d, m[3] * d, m[6] * d], y: [m[1], m[4], m[7]], z: [m[2] * d, m[5] * d, m[8] * d] }; }
   bolts(i) { const c = this.body(i); if (!c || i >= 500) return null; const s = c.J.spec, l = s.len / 2, w = s.half || 1.45, h = s.tall || 3.9; return [{ p: [l * .35, 2.2, w + .35], look: [1, -.03, -.06], fov: 72 }, { p: [-l * .5, h + .75, 0], look: [1, -.07, 0], fov: 70 }, { p: [-l * .6, .75, -(w + .45)], look: [1, .03, .05], fov: 76 }, { p: [l * .4, 2.4, -(w + .35)], look: [-1, -.03, .06], fov: 72 }, ...i === 0 ? [{ p: [l + .35, 1.25, .5], look: [1, .02, 0], fov: 80 }] : []]; }
