@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { sheet, rough, GLASS, VOID } from './car-paint.js';
 import { SPEC, LAY, PROF, nose } from './fleet-lrv.js';
-import { light, type, holder, panes, noseGlass, shape, ends, bent, ring, sideOf, STAND, box, cyl, pad, pill, glow, col, COL as C } from './look-kit.js';
+import { light, type, holder, panes, noseGlass, shape, ends, bent, ring, sideOf, STAND, outside, box, cyl, pad, pill, glow, col, COL as C } from './look-kit.js';
 
 const F = LAY.floor, sun = '#f6b91f', chalk = '#f3f1e9', ink = '#14282d', teal = '#1f7f86', coral = '#ef5a45', plum = '#6d3a5d', mint = '#9fd8c4', zAt = sideOf(PROF), R = Math.random;
 const DOTS = [teal, coral, chalk, plum, mint], NAME = 'DAWDLE LINE';
@@ -47,28 +47,28 @@ function paint(kind, k) {
 }
 
 /* ---- furniture ---- */
-const bulb = (c, r, k) => { const g = cyl(.02, 0, 0, r, r, .03, c, 14, 'x', .3), a = g.attributes.color.array; for (let i = 0; i < a.length; i++) a[i] *= k; return g; };
+const bulb = (c, r, k) => { const g = cyl(.02, 0, 0, r, r, .03, c, 8, 'x', .3), a = g.attributes.color.array; for (let i = 0; i < a.length; i++) a[i] *= k; return g; };
 const tint = y => y < 1.06 ? sun : y < 1.09 ? chalk : ink;
 const seatOf = c => [pad(.02, -.06, 0, .42, .09, .44, c, .035, .8), pad(-.22, .28, 0, .09, .62, .43, c, .035, .8, .08), pad(-.255, .26, 0, .04, .66, .46, '#e9e4d6', .015, .4), box(0, -.13, 0, .36, .06, .36, '#8d9698', .4, .6), pill(-.24, .62, .15, .016, .10, '#e9b63a', 0, 1.57, .35)];
 type('lSeatA', [.28, .38, .24], seatOf(teal)); type('lSeatB', [.28, .38, .24], seatOf(coral)); type('lSeatC', [.28, .38, .24], seatOf(plum));
 type('lBox', [1.10, .16, .30], [pad(0, 0, 0, 2.2, .32, .60, '#d6d8d2', .03, .45), box(0, -.08, -.305, 2.0, .05, .01, sun, .4)]);
 const leafW = .66;
 type('lLeaf', [leafW / 2, 1.09, .04], [...bent(PROF, leafW - .01, .37, 2.56, 1.465, 1.325, .045, tint, [.255, .62, 2.40], zAt, .2, .05), box(.25, -.25, -.05, .02, .5, .03, C.yellow, .35), box(0, -1.06, -.03, .60, .04, .05, C.yellow, .5)]);
-type('lPole', [.03, 1.16, .03], [cyl(0, 0, 0, .019, .019, 2.36, '#f6b91f', 9, 'y', .3, .2), cyl(0, 1.16, 0, .05, .05, .04, '#9aa2a6', 9, 'y', .3, .8)]);
+type('lPole', [.03, 1.16, .03], [cyl(0, 0, 0, .019, .019, 2.36, '#f6b91f', 7, 'y', .3, .2), cyl(0, 1.16, 0, .05, .05, .04, '#9aa2a6', 7, 'y', .3, .8)]);
 type('lFork', [.16, 1.16, .16], [cyl(0, -.55, 0, .022, .022, 1.25, '#f6b91f', 9, 'y', .3, .2), ...[0, 2.09, 4.19].flatMap(a => [pill(.07 * Math.cos(a), .16, .07 * Math.sin(a), .017, .22, '#f6b91f', -.55 * Math.cos(a), .55 * Math.sin(a), .3), cyl(.14 * Math.cos(a), .52, .14 * Math.sin(a), .017, .017, .55, '#f6b91f', 7, 'y', .3, .2)]), cyl(0, .98, 0, .15, .15, .4, '#e9e4d6', 12, 'y', .5)]);
-type('lStraps', [.8, .18, .04], [cyl(0, .14, 0, .016, .016, 1.6, C.steel, 6, 'x', .3, .9), ...[-.6, -.2, .2, .6].flatMap((x, i) => [box(x, .03, 0, .03, .2, .008, '#2a2d2e', .8), col(new THREE.TorusGeometry(.055, .012, 5, 12).translate(x, -.11, 0), DOTS[i % 2 ? 1 : 0], .4)])]);
+type('lStraps', [.8, .18, .04], [cyl(0, .14, 0, .016, .016, 1.6, C.steel, 6, 'x', .3, .9), ...[-.6, -.2, .2, .6].flatMap((x, i) => [box(x, .03, 0, .03, .2, .008, '#2a2d2e', .8), col(new THREE.TorusGeometry(.055, .012, 3, 9).translate(x, -.11, 0), DOTS[i % 2 ? 1 : 0], .4)])]);
 type('lScreen', [.03, .80, .30], [box(0, -.42, 0, .035, .75, .58, '#e9e4d6', .4), pill(0, 0, -.29, .018, 1.6, '#f6b91f', 0, 0, .3), box(0, .10, 0, .012, .25, .56, '#9fd8c4', .2)]);
 type('lPerch', [.45, .10, .10], [pad(0, 0, 0, .9, .16, .10, coral, .03, .8), box(0, -.02, .07, .7, .04, .08, '#8d9698', .4, .6)]);
 type('lPanel', [.45, .13, .01], [box(0, 0, 0, .90, .26, .012, chalk, .5), ...[-.3, 0, .3].map((x, i) => box(x, .02, .008, .22, .14, .004, DOTS[i], .5)), box(0, -.09, .008, .8, .015, .004, ink, .5)]);
-type('lSign', [.30, .08, .03], [box(0, 0, 0, .62, .16, .05, '#101414', .4), ...Array.from({ length: 7 }, (_, i) => glow(-.24 + i * .08, i % 2 ? .02 : -.01, -.028, .055, .05, .004, '#ffb52e', 2))]);
+type('lSign', [.30, .08, .03], [box(0, 0, 0, .62, .16, .05, '#101414', .4), ...Array.from({ length: 4 }, (_, i) => glow(-.21 + i * .14, i % 2 ? .02 : -.01, -.028, .055, .05, .004, '#ffb52e', 2))]);
 type('lPlant', [.14, .30, .14], [cyl(0, -.20, 0, .13, .09, .20, coral, 10, 'y', .7), ...Array.from({ length: 7 }, (_, i) => col(new THREE.ConeGeometry(.05, .42, 4).translate(0, .21, 0).rotateZ(.35 + (i % 3) * .18).rotateY(i * .9).translate(0, -.12, 0), i % 2 ? '#3f7a3a' : '#5a9a4a', .8))]);
 type('lPizza', [.19, .03, .19], [box(0, 0, 0, .36, .045, .36, '#d9b98a', .9), box(0, .024, 0, .26, .003, .2, coral, .8)]);
 type('lSkate', [.38, .07, .10], [pad(0, .02, 0, .74, .025, .19, teal, .01, .6), ...[-.24, .24].flatMap(x => [-.07, .07].map(z => cyl(x, -.035, z, .03, .03, .035, sun, 9, 'z', .5)))]);
-type('lBrolly', [.05, .42, .05], [cyl(0, .02, 0, .035, .012, .62, plum, 8, 'y', .7), cyl(0, 0, 0, .008, .008, .84, '#8d9698', 6, 'y', .3, .8), pill(0, .42, .03, .014, .06, '#6b4427', 0, 1.2, .4)]);
+type('lBrolly', [.05, .42, .05], [cyl(0, .02, 0, .035, .012, .62, plum, 7, 'y', .7), box(0, 0, 0, .014, .84, .014, '#8d9698', .3, .8), box(0, .42, .03, .02, .02, .08, '#6b4427', .4)]);
 type('lCello', [.30, .62, .18], [pad(0, -.18, 0, .50, .80, .28, '#23262b', .12, .5), pad(0, .38, 0, .20, .45, .18, '#23262b', .05, .5), box(0, -.15, .145, .3, .3, .004, coral, .5)]);
 type('lDuckBox', [.24, .20, .20], [box(0, 0, 0, .46, .38, .38, '#c9a77a', .9), box(0, .192, 0, .08, .004, .38, '#e8dcc0', .7)]);
 /* outside */
-type('lHoop', [.2, 1.5, 1.35], [ring(PROF, .40, -.02, -.12, '#2f383b', 7)]);
+type('lHoop', [.2, 1.5, 1.35], [ring(PROF, .40, -.02, -.12, '#2f383b', 3)]);
 type('lWalk', [.25, .06, .72], [cyl(0, -.02, 0, .70, .70, .04, '#7b8386', 22, 'y', .5, .4)]);
 type('lCool', [1.0, .15, .75], [pad(0, 0, 0, 2.0, .28, 1.5, chalk, .10, .4), ...[-.5, .5].flatMap(x => [cyl(x, .145, 0, .36, .36, .02, '#30393c', 18, 'y', .6, .3), cyl(x, .16, 0, .09, .09, .03, '#8d9698', 10, 'y', .4, .6), ...[0, 1, 2].map(i => col(new THREE.BoxGeometry(.70, .012, .02).rotateY(i * 1.047).translate(x, .165, 0), '#8d9698', .4, .6))])]);
 type('lOhm', [.7, .14, .5], [box(0, -.10, 0, 1.4, .05, 1.0, '#8d9698', .4, .5), ...Array.from({ length: 9 }, (_, i) => box(-.56 + i * .14, .03, 0, .05, .2, .9, i % 2 ? '#6d5a4a' : '#857060', .7, .2))]);
@@ -78,8 +78,8 @@ const lowSkirt = l => [...bent(PROF, l - .02, .16, .41, .26, 1.27, .03, () => '#
 type('lSkirt', [.75, .10, .05], lowSkirt(1.5)); type('lSkirtS', [.5, .10, .05], lowSkirt(1.0));
 type('lCrate', [.7, .08, .55], [box(0, 0, 0, 1.4, .14, 1.1, '#3b4143', .6, .3)]);
 type('lBump', [.10, .13, .95], [pad(0, 0, 0, .16, .20, 1.84, '#22292b', .07, .6), box(.07, .02, 0, .03, .04, 1.5, coral, .5)]);
-type('lEye', [.03, .08, .08], [cyl(0, 0, 0, .085, .085, .05, '#20282a', 14, 'x', .3, .6), bulb('#fff4d6', .062, 6)]); type('lRed', [.03, .06, .06], [bulb('#ff1a0a', .055, 5)]);
-type('lEar', [.05, .17, .12], [pad(0, 0, 0, .07, .30, .16, '#1b2224', .03, .5), box(-.037, 0, 0, .004, .25, .12, '#bcd0d6', .05, .9), box(.02, .13, 0, .03, .03, .30, '#1b2224', .5)]);
+type('lEye', [.03, .08, .08], [cyl(0, 0, 0, .085, .085, .05, '#20282a', 8, 'x', .3, .6), bulb('#fff4d6', .062, 6)]); type('lRed', [.03, .06, .06], [bulb('#ff1a0a', .055, 5)]);
+type('lEar', [.05, .17, .12], [box(0, 0, 0, .07, .30, .16, '#1b2224', .5), box(-.037, 0, 0, .004, .25, .12, '#bcd0d6', .05, .9), box(.02, .13, 0, .03, .03, .30, '#1b2224', .5)]);
 type('lDesk', [.30, .26, .80], [pad(.05, .10, 0, .46, .10, 1.56, '#2b3436', .03, .6), box(.12, -.10, 0, .30, .34, 1.3, '#3c474a', .6), glow(.04, .175, -.24, .16, .02, .30, '#2f8f94', 1.7), glow(.04, .175, .24, .16, .02, .30, '#8a5a2a', 1.7), cyl(-.08, .20, .55, .028, .034, .10, '#111', 9), box(-.08, .26, .55, .05, .05, .10, coral, .4), pill(.10, .22, 0, .04, .04, coral, 0, 0, .5)]);
 type('lStool', [.24, .42, .24], [pad(.02, .02, 0, .42, .10, .44, teal, .04, .8), pad(-.20, .34, 0, .08, .58, .42, teal, .035, .8, .1), cyl(0, -.20, 0, .05, .08, .34, '#6d7478', 10, 'y', .4, .7)]);
 
@@ -97,7 +97,7 @@ export const LOOK = {
     function seat(x, s, yaw, up) { at(seats[n++ % 3], x, F + up + .16, s * .97, yaw, 'side', { hold: 1.4, sd: s }); if (R() < (few ? .35 : .62)) at('dummy', x + (yaw ? -.02 : .02), F + up + .18, s * .97, yaw, 'side', { hold: .5, sd: s, who: 'Passenger', loose: true }); else if (R() < .5) at(pick(['lPizza', 'tsackL', 'caseR', 'lDuckBox', 'brief'].filter(t => t !== 'tsackL')), x, F + up + (R() < .5 ? .34 : .30), s * .97, yaw, 'side', { hold: .1, sd: s, loose: true }); }
     const D = head ? LAY.head.door : LAY.mid.door, L = head ? [[.75, 1.6]] : [[0, 1.4]];
     for (const d of D) for (const s of [1, -1]) {
-      for (const e of [-1, 1]) { at('lLeaf', d + e * leafW / 2, 1.465, s * 1.325, s > 0 ? 0 : Math.PI, 'side', { hold: .7, sd: s, door: e, dx: d }); if (!(head && e > 0)) at('lScreen', d + e * .82, F + .82, s * .97, s > 0 ? 0 : Math.PI, 'side', { hold: 1, sd: s }); }
+      for (const e of [-1, 1]) { outside(at)('lLeaf', d + e * leafW / 2, 1.465, s * 1.325, s > 0 ? 0 : Math.PI, 'side', { hold: .7, sd: s, door: e, dx: d }); if (!(head && e > 0)) at('lScreen', d + e * .82, F + .82, s * .97, s > 0 ? 0 : Math.PI, 'side', { hold: 1, sd: s }); }
       at('lSign', d, F + 2.32, s * 1.10, s > 0 ? 0 : Math.PI, 'side', { hold: .8, sd: s });
     }
     /* poles, straps, people holding on to them */
@@ -109,13 +109,13 @@ export const LOOK = {
     /* things people bring on a tram */
     const X = head ? [-1.6, -.4] : [1.35, -1.35, .9]; for (const [i, t] of [pick(['lCello', 'lPlant']), pick(['lSkate', 'lDuckBox']), pick(['lPlant', 'lBrolly', 'lCello'])].entries()) if (i < X.length && R() < .8) { const h = { lCello: .62, lPlant: .31, lSkate: .07, lDuckBox: .2, lBrolly: .43 }[t]; at(t, X[i], F + h, (i % 2 ? -1 : 1) * .98, rr(-.4, .4), 'floor', { hold: .15, loose: true }); }
     for (const x of head ? [-1.2] : [1.9, -1.9]) at('lPanel', x, F + 2.30, 1.10, 0, 'side', { hold: .3, sd: 1 }), at('lPanel', x, F + 2.30, -1.10, Math.PI, 'side', { hold: .3, sd: -1 });
-    /* outside */
+    /* outside */ const inn = at; at = outside(at);
     if (head) { at('lCool', -2.2, 3.57, 0, 0, 'roof', { hold: 1.1 }); at('lOhm', .9, 3.57, 0, 0, 'roof', { hold: 1 }); } else { at('lPanto', 1.9, 4.24, 0, 0, 'roof', { hold: .8 }); at('lCool', -2.3, 3.57, 0, 0, 'roof', { hold: 1.1 }); at('lOhm', -.1, 3.57, 0, 0, 'roof', { hold: 1 }); }
     for (const s of [1, -1]) { const a = s > 0 ? 0 : Math.PI; for (const x of head ? [-.45, 1.4] : [.75, -.75]) at('lSkirt', x, .26, s * 1.27, a, 'under', { hold: .5 }); for (const x of head ? [-4.3] : [4.05, -4.05]) at('lSkirtS', x, .26, s * 1.27, a, 'under', { hold: .5 }); }
     at('lCrate', head ? .4 : 0, .24, 0, 0, 'under', { hold: 1.2 });
-    const open = J.no !== undefined, rearJoint = head ? open : open && true; if (rearJoint) { const front = J.dir > 0; if (head ? front : true) { at('lHoop', (head ? -5.05 : -4.80), 1.87, 0, 0, 'rear', { hold: .9 }); at('lWalk', (head ? -5.05 : -4.80), F - .03, 0, 0, 'rear', { hold: .9 }); } }
+    const open = J.no !== undefined, rearJoint = head ? open : open && true; if (rearJoint) { const front = J.dir > 0; if (head ? front : true) { at('lHoop', (head ? -5.05 : -4.80), 1.87, 0, 0, 'rear', { hold: .9 }); inn('lWalk', (head ? -5.05 : -4.80), F - .03, 0, 0, 'rear', { hold: .9 }); } }
     if (head) {
-      at('lDesk', 4.62, F + .56, 0, 0, 'floor', { hold: 1.5 }); at('lStool', LAY.head.seat - .05, F + .40, 0, 0, 'floor', { hold: 1.4 }); if (!J.tail) at('dummy', LAY.head.seat - .02, F + .47, 0, 0, 'floor', { hold: .8, who: 'Driver' });
+      inn('lDesk', 4.62, F + .56, 0, 0, 'floor', { hold: 1.5 }); inn('lStool', LAY.head.seat - .05, F + .40, 0, 0, 'floor', { hold: 1.4 }); if (!J.tail) inn('dummy', LAY.head.seat - .02, F + .47, 0, 0, 'floor', { hold: .8, who: 'Driver' });
       const tip = z => nose(5.45, z, .55)[0]; at('lBump', tip(.6) + .02, .47, 0, 0, 'front', { hold: 1 });
       for (const s of [1, -1]) { at(J.tail ? 'lRed' : 'lEye', nose(5.45, s * 1.03, 1.03)[0] + .03, 1.03, s * .86, 0, 'front', { hold: 1.2, lamp: true }); at('lEar', 4.55, 2.35, s * 1.33, 0, 'out', { hold: .4 }); }
     }

@@ -82,8 +82,11 @@ Options a train may set, all optional; without them everything is as for the com
 | `LOOK` | `Load` | a class in place of `Load` for what the cars carry |
 | `TRAIN` | `lead` | seconds before the first event at which a run begins, else 19 |
 | item in `cargo()` | `stand`, `reach` | the person stands; one hand up |
+| item in `cargo()` | `out: true` | stands outside the body: worth a shadow and seen from afar. Set by `outside(at)` in `look-kit.js`; the commuter train does not use it yet |
 
 Paint with a roughness below .09 counts as glass and below .03 as an opening. Lamps and shiny surrounds must stay above that.
+
+**Triangles:** a seat stays under 300, small things around 60. People are by far the largest part of a passenger car.
 
 ### Freight
 - `consist(n)` draws the wagons: always one absurd load (yacht, pineapple, church organ, garden gnome), always an open hopper, a caboose, two diesels from 14 vehicles on.

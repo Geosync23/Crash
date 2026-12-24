@@ -22,7 +22,7 @@ export function makeFFT(n) {
   const flip = A => { for (let j = 0; j < n; j++) for (let i = j + 1; i < n; i++) { const a = j * n + i, b = i * n + j, t = A[a]; A[a] = A[b]; A[b] = t; } };
   return (re, im, top = n) => { rows(re, im, top, n - top); flip(re); flip(im); rows(re, im, n, 0); flip(re); flip(im); }; // rows top+1 .. n-top-1 are known to be zero
 }
-const abs1 = Math.abs;
+const abs1 = Math.abs, RATE = 15;
 export class Waves {
   constructor(o = {}) {
     Object.assign(this, { wind: 8, dir: .5, chop: 1, swell: .7, seed: 3, scale: 1, ...o }); this.L = [640, 97, 17.3]; this.rot = [.35, 1.31, 2.4].map(a => [Math.cos(a), Math.sin(a)]);
@@ -39,20 +39,25 @@ export class Waves {
         const A = Math.sqrt(e) / 2 * dk * this.scale; H.re[o] = a * A; H.im[o] = b * A; m0 += (a * a + b * b) * A * A * 2; this.slope2 += (a * a + b * b) * A * A * 2 * k * k; H.w[o] = Math.sqrt(G * k); // undo the B-spline's smoothing here, exactly
         const f = q => (2 + Math.cos(q)) / 3; H.b[o] = 1 / (f(TAU * m / N) * f(TAU * n / N)); }
       this.h0.push(H); }
-    this.Hs = 4 * Math.sqrt(m0); this.t = null;
+    this.Hs = 4 * Math.sqrt(m0); this.t = null; this.slices = null;
   }
   // how much of everything: 1 is the sea as designed. Sideways motion grows more slowly, or the crests would fold over
   setGain(g) { if (abs1(g - (this.gain ?? 1)) < .002) return; this.gain = g; const t = this.t; this.t = null; if (t !== null) this.set(t); }
   // one long ridge crossing the sea: { nx, nz direction, c where its crest is, w its width, a its height }
   ridge(x, z) { const r = this.roll, d = (x * r.nx + z * r.nz - r.c) / r.w, l = ((x - r.x) * r.nz - (z - r.z) * r.nx) / 190, e = 1 / Math.cosh(d < -40 ? -40 : d > 40 ? 40 : d); return r.a * (e * e - .35 * Math.exp(-((d - 1.9) ** 2) * .9)) * Math.exp(-l * l); }
-  set(t) { if (t === this.t) return; this.t = t; for (let c = 0; c < NC; c++) this.grid(c, t); }
-  grid(c, t) {
-    const gy = this.gain ?? 1, gx = gy < 1 ? gy : 1 + (gy - 1) * .28, H = this.h0[c], { re, im } = this, T = this.tex[c], NN = N * N; // h(k,t) = h0 e^{-iwt} + conj(h0(-k)) e^{iwt}
+  // The transforms are worked out for fixed moments, 15 a second and each patch at its own, and blended in between: the sea stays a pure
+  // function of time, and no single picture has to pay for more than one of them. `gain` is applied while blending.
+  set(t) {
+    if (t === this.t) return; this.t = t; const K = this.slices ||= this.L.map(() => ({ k: NaN, a: new Float32Array(N * N * 4), b: new Float32Array(N * N * 4) })), gy = this.gain ?? 1, gx = gy < 1 ? gy : 1 + (gy - 1) * .28;
+    for (let c = 0; c < NC; c++) { const s = K[c], q = t * RATE + c / NC, k = Math.floor(q), f = q - k; if (k !== s.k) { if (k === s.k + 1) { const h = s.a; s.a = s.b; s.b = h; } else this.grid(c, (k - c / NC) / RATE, s.a); this.grid(c, (k + 1 - c / NC) / RATE, s.b); s.k = k; }
+      const A = s.a, B = s.b, T = this.tex[c], x1 = f * gx, x0 = gx - x1, y1 = f * gy, y0 = gy - y1; for (let o = 0, n = T.length; o < n; o += 4) { T[o] = A[o] * x0 + B[o] * x1; T[o + 1] = A[o + 1] * y0 + B[o + 1] * y1; T[o + 2] = A[o + 2] * x0 + B[o + 2] * x1; T[o + 3] = A[o + 3] * y0 + B[o + 3] * y1; } } }
+  grid(c, t, T) {
+    const H = this.h0[c], { re, im } = this, NN = N * N; // h(k,t) = h0 e^{-iwt} + conj(h0(-k)) e^{iwt}
     const R = this.hr ||= new Float32Array(NN), I = this.hi ||= new Float32Array(NN), M = N - 1, { ex, ez, w: Hw, b: Hb, re: Hr, im: Hi } = H, V = this.wr ||= new Float32Array(NN), W = this.wi ||= new Float32Array(NN);
     for (let j = 0; j <= N / 2; j++) for (let i = 0; i < N; i++) { const o = j * N + i, w = Hw[o], q = (N - j & M) * N + (N - i & M); if (j === N / 2 || !w) { R[o] = I[o] = V[o] = W[o] = R[q] = I[q] = V[q] = W[q] = 0; continue; } const a = w * t % TAU, C = Math.cos(a), S = Math.sin(a), b = Hb[o], x = (Hr[o] * C + Hi[o] * S) * b, y = (Hi[o] * C - Hr[o] * S) * b, X = (Hr[q] * C + Hi[q] * S) * b, Y = -(Hi[q] * C - Hr[q] * S) * b; R[o] = R[q] = x + X; I[o] = y + Y; I[q] = -I[o]; V[o] = V[q] = w * (y - Y); W[o] = -w * (x - X); W[q] = -W[o]; }
     // two real fields per transform, A + iB. Displacement i k/|k| h pushes water toward the crests; the fourth field is dh/dt
-    for (let o = 0; o < NN; o++) { const e = ex[o]; re[o] = I[o] * e - I[o]; im[o] = R[o] - R[o] * e; } this.fft(re, im, 21); for (let o = 0; o < NN; o++) { T[o * 4] = re[o] * gx; T[o * 4 + 1] = im[o] * gy; }
-    for (let o = 0; o < NN; o++) { const e = ez[o]; re[o] = I[o] * e - W[o]; im[o] = V[o] - R[o] * e; } this.fft(re, im, 21); for (let o = 0; o < NN; o++) { T[o * 4 + 2] = re[o] * gx; T[o * 4 + 3] = im[o] * gy; }
+    for (let o = 0; o < NN; o++) { const e = ex[o]; re[o] = I[o] * e - I[o]; im[o] = R[o] - R[o] * e; } this.fft(re, im, 21); for (let o = 0; o < NN; o++) { T[o * 4] = re[o]; T[o * 4 + 1] = im[o]; }
+    for (let o = 0; o < NN; o++) { const e = ez[o]; re[o] = I[o] * e - W[o]; im[o] = V[o] - R[o] * e; } this.fft(re, im, 21); for (let o = 0; o < NN; o++) { T[o * 4 + 2] = re[o]; T[o * 4 + 3] = im[o]; }
   }
   // sum of B-spline values (and slopes) of all patches at one undisplaced point -> S[]
   eval(x, z, grad) {

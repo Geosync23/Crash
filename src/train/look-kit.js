@@ -10,6 +10,8 @@
      type(name, [hx, hy, hz], parts)             registers furniture once (src/jet/debris.js)
      bent(prof, w, y0, y1, cy, z0, thick, tint, hole, z)   a panel that follows the side of a body; sideOf(prof): its half width by height
      ring(prof, d, out, in, colour)              a gangway hood round the whole outline, d long
+     outside(at)                   the same `at`, but everything placed with it is marked out: true: it stands outside the body, so it is
+                                   worth a shadow and is seen from afar; all other items are furniture
      standing(c)                   turns a seated person into a standing one; c.reach: one hand up at a strap or pole             */
 import * as THREE from 'three';
 import { TYPES, addTypes, box, cyl, pad, pill, glow, col, COL } from '../jet/debris.js';
@@ -59,6 +61,8 @@ export function holder(o = {}) {
     return [a, [...a, N(i, h), N(j, h - 1), N(j, h + 1)]];
   };
 }
+
+export const outside = at => (t, x, y, z, yaw = 0, how = 'out', o = {}) => at(t, x, y, z, yaw, how, { ...o, out: true });
 
 /* ---- windows ---- */
 export function panes(J, list, y0, y1) {

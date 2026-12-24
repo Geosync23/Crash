@@ -66,19 +66,21 @@ Two classes are called `World`. The one in `src/physics.js` is the cars' soft-bo
 | `src/jet/deck.js`, `panel.js`, `stick.js`, `touch.js`, `tune.js` | Bottom bar, menu, flying controls, touch damage, physics settings |
 | `src/jet/skin.js`, `gear-mesh.js`, `vol.js` | Drawing the hull, the landing gear, the smoke |
 | `src/ship/` | The ship; see [ship.md](ship.md) |
+| `src/road/` | The highway; see [highway.md](highway.md) |
 | `android/` | The Android app; see [release.md](release.md) |
 
 Most files describe their interface in the comment at the top. That comment is the first thing to read, and the first thing to update.
 
 ## How a mode loads
 
-`app.js` decides what to open, in this order: the address parameter `?app=`, the aircraft or ship used last, then the jet. It never opens on the cars unless asked.
+`app.js` decides what to open, in this order: the address parameter `?app=`, the aircraft, ship or highway used last, then the jet. It never opens on the cars unless asked.
 
 | `?app=` | Module | Hook for tests |
 |---|---|---|
 | `cars` | `src/main.js` | `window.__tl` |
 | `jet`, `a320`, `dolphin` | `src/jet/main.js`, craft `light`, `a320`, `dolphin` | `window.__jet` |
 | `ship` | `src/ship/main.js` | `window.__ship` |
+| `road` | `src/road/main.js` | `window.__road` |
 
 Each mode is imported the first time it is opened. A mode module exports:
 

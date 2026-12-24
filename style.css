@@ -54,7 +54,8 @@ body[data-jreplay] #j-live{display:block}body[data-jreplay] :is(#j-again,#j-repl
 
 @media(max-width:900px){header{gap:6px;padding:10px 12px;right:0;width:auto}header strong{font-size:19px}header nav{gap:0}header nav button{padding:0 8px;font-size:15px}.unit{top:54px;right:10px;font-size:13px;min-height:36px}#j-track{top:92px}}
 @media(max-width:900px) and (max-height:500px){#j-track{top:92px}}
-@media(max-width:480px){header{gap:2px;padding:10px 8px}header strong{font-size:15px;white-space:nowrap}header nav button{padding:0 6px;font-size:14px}}
+@media(max-width:900px){header strong{flex:none}header nav{overflow-x:auto;min-width:0;scrollbar-width:none;pointer-events:auto;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),#0000);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),#0000);padding-right:18px}header nav button{flex:none}}
+@media(max-width:480px){header{gap:2px;padding:10px 0 10px 8px}header strong{display:none}header nav button{padding:0 6px;font-size:14px}}
 
 /* side menu */
 .side{right:0;top:0;bottom:0;width:min(380px,92vw);z-index:6;border-radius:0;display:flex;flex-direction:column}
@@ -89,7 +90,7 @@ body[data-jreplay] .fly,.side-open .fly{display:none!important}
 .fold-b{padding-bottom:10px}.folds{margin-top:4px}.folds .fold{border:0;border-top:1px solid #1d141833}.sheet .folds .fold-h{min-height:44px;font-size:16px}.fold .opt:last-child{padding-bottom:4px}
 @media(min-width:901px){.tray[data-tray=cams]{width:auto;max-width:100%}.tray[data-tray=cams] .strip button{padding:0 10px;font-size:14px;min-height:42px}.tray[data-tray=cams] .strip{justify-content:safe center}body.side-open #j-deck{right:380px}body.side-open #j-top,.jrep #j-top{right:390px}}
 @media(max-width:600px) and (orientation:portrait){.side-open #j-deck{display:none}}
-@media(max-width:900px){#j-top button{width:40px;min-height:40px}header{padding-right:150px}}@media(max-width:600px){#j-top{top:54px}.tag{top:104px}header{padding-right:12px}}
+@media(max-width:900px){#j-top button{width:40px;min-height:40px}header{padding-right:150px}}@media(max-width:600px){#j-top{top:54px}.tag{top:104px}header{padding-right:0}}
 @media(max-height:500px){#j-bar button{min-height:44px;flex-direction:row;gap:6px;font-size:13px}#j-bar svg{width:20px;height:20px}#j-root #j-fails{grid-template-columns:repeat(10,auto)}#j-root #j-fails .plain{grid-column:auto;min-height:44px}#j-bar,.tray,#j-root .reel{max-width:none}}
 @media(prefers-reduced-motion:reduce){.tray{animation:none}}
 body[data-jreplay] .tools{display:none!important}@media(max-width:900px){.side-open #j-deck{display:none}}
