@@ -4,7 +4,10 @@
 // Drawn and recorded by missiles.js (one mesh for everything that comes up to meet an aircraft).
 import { rnd } from './shell.js';
 const { hypot, min, max, sin, cos, atan2, asin } = Math, rr = (a, b) => a + (b - a) * rnd(), mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
-const KG = 5.5, AIR = 17;
+const KG = 5.5, AIR = 17, CELL = 1.6, { floor } = Math;
+/* where the corners of the aircraft are, in boxes of 1.6 m, so that a goose looks only at what it is about to meet */
+const HEAD = new Int32Array(4096); let NEXT = new Int32Array(8192); const slot = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & 4095;
+function chart(S) { if (NEXT.length < S.nn) NEXT = new Int32Array(S.maxN); HEAD.fill(-1); const p = S.p; for (let i = 0; i < S.nn; i++) { const o = i * 3, k = slot(floor(p[o] / CELL), floor(p[o + 1] / CELL), floor(p[o + 2] / CELL)); NEXT[i] = HEAD[k]; HEAD[k] = i; } return true; }
 export class Flock {
   constructor(F, { aims, extra = 7, strike, delay = 0, spread = 0, mild = false }) {
     this.mild = mild;
@@ -21,12 +24,12 @@ export class Flock {
   get busy() { let n = 0; for (const g of this) if (!g.still && !g.gone) n++; return n; }
   get waiting() { return this.g.some(g => g.aim && !g.dead); }
   step(dt) {
-    for (const o of this.old) o.step(dt); if (this.t > 40) return; this.t += dt; const { F } = this, S = F.S, len = spanOf(S), R = .3 + .012 * len;
+    for (const o of this.old) o.step(dt); if (this.t > 40) return; this.t += dt; const { F } = this, S = F.S, len = spanOf(S), R = .3 + .012 * len; let grid = false;
     for (const g of this.g) {
       if (g.still || g.gone) continue; const { p, v } = g;
       if (!g.dead) {
         g.left -= dt; if (g.aim) { const o = g.aim.n * 3, tt = max(.03, g.left), d = [0, 1, 2].map(k => (S.p[o + k] - p[k]) / tt + F.vel[k] - v[k]), l = hypot(...d) || 1, u = min(l, (g.left < 1.6 ? 40 : 14) * dt); if (Number.isFinite(l)) for (let k = 0; k < 3; k++) v[k] += d[k] / l * u; } else if (g.left < .5 && g.left > -2) { g.v[1] += dt * 7; g.beat = 1.7; /* seen it */ } else if (g.left < -2) { g.v[1] += (1 - g.v[1]) * dt; g.beat = 1; }
-        const near = hypot(p[0] - F.pos[0], p[1] - F.pos[1], p[2] - F.pos[2]); let b = -1, bd = R * R; if (near < len * .75 + 4 && !(g.aim && g.aim.thru && g.left > .05)) { const ux = F.vel[0] - v[0], uy = F.vel[1] - v[1], uz = F.vel[2] - v[2], L = (ux * ux + uy * uy + uz * uz) * dt * dt || 1e-9; for (let i = 0; i < S.nn; i++) { const o = i * 3, x = p[0] - S.p[o], y = p[1] - S.p[o + 1], z = p[2] - S.p[o + 2]; if (x * x + y * y + z * z > 9) continue; const t = min(1, max(0, (x * ux + y * uy + z * uz) * dt / L)), e = (x - ux * dt * t) ** 2 + (y - uy * dt * t) ** 2 + (z - uz * dt * t) ** 2; if (e < bd) { bd = e; b = i; } } }
+        const near = hypot(p[0] - F.pos[0], p[1] - F.pos[1], p[2] - F.pos[2]); let b = -1, bd = R * R; if (near < len * .75 + 4 && !grid) grid = chart(S); if (near < len * .75 + 4 && !(g.aim && g.aim.thru && g.left > .05)) { const ux = F.vel[0] - v[0], uy = F.vel[1] - v[1], uz = F.vel[2] - v[2], L = (ux * ux + uy * uy + uz * uz) * dt * dt || 1e-9; const X = floor(p[0] / CELL), Y = floor(p[1] / CELL), Z = floor(p[2] / CELL); for (let c = 0; c < 27; c++) for (let i = HEAD[slot(X + c % 3 - 1, Y + (c / 3 | 0) % 3 - 1, Z + (c / 9 | 0) - 1)]; i >= 0; i = NEXT[i]) { const o = i * 3, x = p[0] - S.p[o], y = p[1] - S.p[o + 1], z = p[2] - S.p[o + 2]; if (x * x + y * y + z * z > 2.6) continue; const t = min(1, max(0, (x * ux + y * uy + z * uz) * dt / L)), e = (x - ux * dt * t) ** 2 + (y - uy * dt * t) ** 2 + (z - uz * dt * t) ** 2; if (e < bd) { bd = e; b = i; } } }
         for (let k = 0; k < 3; k++) p[k] += v[k] * dt; if (b < 0 && g.aim && g.left < -.02) { const o = g.aim.n * 3; if (g.aim.must || hypot(S.p[o] - p[0], S.p[o + 1] - p[1], S.p[o + 2] - p[2]) < 4) b = g.aim.n; else g.aim = null; } if (b >= 0) this.hit(g, b); else { const h = hypot(v[0], v[2]), y = -atan2(v[2], v[0]) / 2, e = atan2(v[1], h) / 2; g.q = mul([0, sin(y), 0, cos(y)], [0, 0, sin(e), cos(e)]); if (this.t > 14 && near > 400) g.gone = true; }
       } else { const s = hypot(...v), d = Math.exp(-dt * .012 * s); for (let k = 0; k < 3; k++) { v[k] *= d; p[k] += v[k] * dt; } v[1] -= 9.81 * dt; const [a, b, c] = g.w, l = hypot(a, b, c) || 1, h = l * dt / 2, q = mul([a / l * sin(h), b / l * sin(h), c / l * sin(h), cos(h)], g.q), m = hypot(...q); g.q = q.map(x => x / m); const y = this.high(p) + .14; if (p[1] < y) { p[1] = y; if (v[1] < -5) this.fx.push([p.slice(), [v[0] * .2, 2, v[2] * .2], 5]); v[1] *= -.2; v[0] *= .55; v[2] *= .55; g.w = g.w.map(x => x * .5); if (hypot(...v) < .7) { g.still = true; g.dead = 3; } } }
     }

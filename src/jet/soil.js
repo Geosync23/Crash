@@ -12,11 +12,13 @@ export class Soil {
   // is there anything in the strip that cannot be dug at all?
   survey() { this.locked = false; if (this.lock) for (let j = 2; j < NZ && !this.locked; j += 24) for (let i = 2; i < NX; i += 24) if (this.stuck(i, j)) { this.locked = true; break; } }
   inside(x, z) { if (!this.live) return false; const a = wrap(x - this.x), b = wrap(z - this.z), u = a * this.c + b * this.s, v = b * this.c - a * this.s; return u > 1.5 - HX && u < HX - 1.5 && v > 1.5 - HZ && v < HZ - 1.5; }
+  // the same again for the spot just asked about (height() has usually been there a moment before)
+  again(x, z) { return this.live && this.qx === x && this.qz === z ? this.hold : this.at(x, z); }
   // surface offset at a point; slope left in gx, gz (world axes)
   at(x, z) {
-    this.gx = this.gz = 0; if (!this.live) return 0; const a = wrap(x - this.x), b = wrap(z - this.z), u = (a * this.c + b * this.s + HX) * 4 - .5, v = (b * this.c - a * this.s + HZ) * 4 - .5; if (!(u >= 0 && v >= 0 && u < NX - 1 && v < NZ - 1)) return 0;
-    const i = u | 0, j = v | 0; if (!this.touched[(j / TC | 0) * TX + (i / TC | 0)]) return 0; const D = this.D, o = (j * NX + i) * 2, p = u - i, q = v - j, A = D[o], B = D[o + 2], C = D[o + NX * 2], E = D[o + NX * 2 + 2]; let du = ((B - A) * (1 - q) + (E - C) * q) * 4, dv = ((C - A) * (1 - p) + (E - B) * p) * 4; const m = Math.hypot(du, dv); if (m > GRIP.wall) { du *= GRIP.wall / m; dv *= GRIP.wall / m; }
-    this.gx = du * this.c - dv * this.s; this.gz = du * this.s + dv * this.c; return (A * (1 - p) + B * p) * (1 - q) + (C * (1 - p) + E * p) * q;
+    this.gx = this.gz = 0; if (!this.live) return 0; this.qx = x; this.qz = z; this.hold = 0; let a = x - this.x, b = z - this.z; if (a > 2048 || a < -2048) a = wrap(a); if (b > 2048 || b < -2048) b = wrap(b); const u = (a * this.c + b * this.s + HX) * 4 - .5, v = (b * this.c - a * this.s + HZ) * 4 - .5; if (!(u >= 0 && v >= 0 && u < NX - 1 && v < NZ - 1)) return 0;
+    const i = u | 0, j = v | 0; if (!this.touched[(j / TC | 0) * TX + (i / TC | 0)]) return 0; const D = this.D, o = (j * NX + i) * 2, p = u - i, q = v - j, A = D[o], B = D[o + 2], C = D[o + NX * 2], E = D[o + NX * 2 + 2]; let du = ((B - A) * (1 - q) + (E - C) * q) * 4, dv = ((C - A) * (1 - p) + (E - B) * p) * 4; if (du * du + dv * dv > GRIP.wall * GRIP.wall * .999) { const m = Math.hypot(du, dv); if (m > GRIP.wall) { du *= GRIP.wall / m; dv *= GRIP.wall / m; } }
+    this.gx = du * this.c - dv * this.s; this.gz = du * this.s + dv * this.c; return this.hold = (A * (1 - p) + B * p) * (1 - q) + (C * (1 - p) + E * p) * q;
   }
   put(i, j, h, d) { // every write goes through here: keeps a clear margin so touched blocks always meet untouched ground level
     if (i < 6 || j < 6 || i > NX - 7 || j > NZ - 7) return;

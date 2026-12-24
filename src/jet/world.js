@@ -460,7 +460,7 @@ export class World {
   surface(x, z) { return SURFACES[this.kind(x, z)]; }
   height(x, z) { const h = this.base(x, z) + (this.soil.live ? this.soil.at(x, z) : 0); if (this.sea && h < 3) { const w = this.sea.level(x, z); return w > h ? w : h; } return h; } /* what you would land on: water counts */
   heightN(x, z, N, o = 0) {
-    const H = this.two && (x >= 2048 || x < -2048 || z >= 2048 || z < -2048) ? this.HA : this.H; x *= .25; z *= .25; const fx = Math.floor(x), fz = Math.floor(z), u = x - fx, v = z - fz, a = fx & 1023, b = (fz & 1023) << 10, c = fx + 1 & 1023, d = (fz + 1 & 1023) << 10, h = H[b + a], k = H[d + c]; let gx, gz;
+    const H = this.two && (x >= 2048 || x < -2048 || z >= 2048 || z < -2048) ? this.HA : this.H; x *= .25; z *= .25; const fx = Math.floor(x), fz = Math.floor(z), u = x - fx, v = z - fz, a = fx & 1023, b = (fz & 1023) << 10, c = fx + 1 & 1023, d = (fz + 1 & 1023) << 10, h = H[b + a], k = H[d + c]; let gx = 0, gz = 0;
     if (u > v) { const m = H[b + c]; gx = m - h; gz = k - m; } else { const m = H[d + a]; gz = m - h; gx = k - m; }
     const S = this.soil, dg = S.live ? S.at(x * 4, z * 4) : 0, nx = -gx * .25 - (dg || S.live ? S.gx : 0), nz = -gz * .25 - (S.live ? S.gz : 0), l = 1 / Math.sqrt(nx * nx + nz * nz + 1); N[o] = nx * l; N[o + 1] = l; N[o + 2] = nz * l; return h + u * gx + v * gz + dg;
   }

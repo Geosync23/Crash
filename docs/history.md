@@ -1,0 +1,27 @@
+# History
+
+What each version brought. The first commit in this repository's present history is a baseline of 0.11, so earlier steps are only known in outline.
+
+| Version | Main additions |
+|---|---|
+| up to 0.11 | Cars in a test hall. A light jet of riveted sheet metal, then soil that can be dug and thinner, volumetric smoke. The A320 and the Dolphin. A first mid-air collision. The ship, with ice, flooding and sinking. Replays. The Android app. |
+| 0.12 | Airfield, alps and ocean. Landing gear. Crews that land and take off. Landings, take-offs and runway scenes with two aircraft. Seven kinds of mid-air approach. 29 more failures for the jets, 18 for the helicopter. Ejection seats, cargo charges. Fly it yourself. Physics settings and presets. Touch damage. Replay files and library. Camera styles. Rescue crews. The side menu. |
+| 0.13 | Downtown: twenty buildings that carry real loads, break and collapse, with streets, traffic and signs. Cameras that keep out of walls. |
+| 0.14 | A new, clean interface: bottom bar with trays, folding menu, failures of your choice on the main screen. Directors B and C, several views per camera. The airport as its own map, the valley without runways again. Crews that land in fields. Missiles and geese that are really there. Mountains solid at any height. Farms, houses, hangars and the fire station break. |
+| 0.15 | Trees and hedges push back. Open landing strips in the farmland. Better missile trails and explosions. Taking the controls gives the chase view at normal speed. "Fly again" after a replay. |
+| 0.16 | Cars in Downtown. Goose strikes as often as you like, and a bombardment. |
+| 0.17 | Geese bounce, dent, break glass and choke engines. Engine fans turn. A flight deck without pilots flies nothing; knocked-out pilots may wake up. |
+| 0.18 | Frame-by-frame stepping in every replay. |
+| 0.19 | Far less stuttering: compiled solver for the cars, cheaper ground and contact checks, even pacing, warm-up and rehearsal behind the loading screen. Speed buttons no longer start a paused run. Ship: cameras in the rooms, one that follows the flooding, cutaways and odd angles; people who swim, wade and climb; nineteen mishaps besides the iceberg, wave control, a rogue wave. Rescue scene that grows: more ambulances, police, press, investigators. Back to mark in every replay. This documentation. |
+
+What is being worked on elsewhere is in [roadmap.md](roadmap.md).
+
+## Lessons that shaped the code
+
+- **Defaults are sacred.** Settings arrived with a proof that an unchanged setting changes nothing; the checksums come from there.
+- **The airfield was drawn once per tile** at first, so there were three in a row. That is why land that exists once has its own copy of the height map.
+- **Pieces were invisibly tied together** by inner beams after their skin had parted; `sever()` is the answer.
+- **The camera followed a point in thin air** when a break ran between the two halves it averaged. `follow.js` now picks the largest piece.
+- **Ordinary cameras failed on long falls**: `cams.js` has shots of its own for them, and `sight.js` has the last word on every outside shot.
+- **Stutters came from first times**, not from the physics alone: first drawing, first running, first waking.
+- **Interface clutter** led to the trays: whatever is new goes behind a button.

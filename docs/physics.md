@@ -1,0 +1,165 @@
+# Physics
+
+Units everywhere: metres, kilograms, newtons, seconds. Axes of a vehicle: x forward, y up, z to starboard (right).
+
+There are two soft-body engines. They share the idea and the solver arithmetic style, not the code.
+
+| | `Shell` (`src/jet/shell.js`) | `World` (`src/physics.js`) |
+|---|---|---|
+| Used by | aircraft, ship; its solver also by buildings and farms | cars |
+| Structure | thin sheets that tear | cells of nodes with a detailed mesh embedded in them |
+| Holds | one vehicle | all cars, dummies, walls and loose parts |
+| Step | 1/1200 s (light jet, helicopter), 1/800 s (A320), 1/600 s (ship) | 1/1200 s |
+
+## Shell
+
+### Nodes, sheets, beams
+
+- `S.node(x, y, z, mass)` adds a node. `S.p` holds positions, `S.v` velocities, `S.w` inverse masses, `S.x0` the undamaged shape.
+- `S.tri(a, b, c, kind, cl)` adds a sheet. `kind` says what it is (skin, wing, floor and so on); `cl` is how strongly the air acts on it.
+- `S.sew(material)` turns every sheet edge into a beam (`EDGE`), and adds bending beams (`BEND`) between neighbouring sheets.
+- `S.beam(a, b, FRAME, ...)` adds unseen structure: ribs, stringers, spars.
+- `S.finish()` sets the damping and remembers what was joined to what.
+
+A beam has stiffness `k`, a yield force `fy` and a breaking force `fb`. Below `fy` it springs back. Above it, its rest length changes for good; this is a dent, and the work done is added to `S.plastic`. The solver is implicit per beam, so stiff beams stay stable at these step lengths.
+
+### Rivets and tearing
+
+1. An edge that is overloaded or stretched too far is put on the `fail` list.
+2. If its nodes lie on a production joint (`S.joint`), the edge is held by rivets, five by default. They pop one at a time, and each one left carries more.
+3. `tear()` takes the list, at most about 30 a step. `split()` cuts the sheets around the node at the crack tip along the plane of the tear.
+4. `divide()` makes one new node per group of sheets, shares out the mass, and moves the beams to the side they belong to. `S.par` and `S.src` remember which node it came from and which original node it once was.
+5. The load moves on to the next node, so cracks run by themselves.
+6. `sever()` removes hidden beams that still join two visibly separate pieces.
+
+Splitting adds nodes and beams; sheets never increase. A shell must be built with spare room: about three times the nodes and twice the beams. When `maxN` is reached, tearing silently stops, which looks wrong. `headless.mjs` prints both numbers.
+
+### Order of one step
+
+`S.step()`: gravity; hand tools and guards; every 4th step air loads and a look at the ground; every 20th step after a crash a search for pieces that meet; the solver; contact with ground, solids, trees, farms, water and town; pieces pushing each other apart; movement; tearing.
+
+### Sleeping and waking
+
+After the first contact with the ground, `doze()` counts how long each node has been slow. The limit rises with time so that a wreck really comes to rest. Nodes counted beyond 15 are held still and beams between two sleeping nodes are skipped. A node that gets a push above the limit wakes. `S.asleep` is the number of sleeping nodes; the main loop stops stepping when more than 98.5 % sleep.
+
+If you push a wreck from outside, clear `S.slp` for the nodes you touch, as `missiles.js` does, and set `G.calm = 0` so that the loop runs again.
+
+### Laws
+
+`S.law` holds the rules of one shell: friction, soil strength, gravity, toughness and more. `LAW` is the frozen default. `tune.js` gives an aircraft its own set when the player changes something. At the defaults the shell keeps `LAW` itself, so results are bit for bit the same as without `tune.js`.
+
+## The WebAssembly solvers
+
+The beam loop is the hottest code. `jet/solver.js` and `car-solver.js` hold a compiled version of `Shell.solve()` and `World.solveBeams()`:
+
+- `attach(S)` moves the arrays into WebAssembly memory and replaces the method. All other code goes on using `S.p` and friends.
+- The compiled module is a base64 string at the top of the file, and its source in AssemblyScript is a comment at the bottom.
+- Without WebAssembly the JavaScript method stays. Both do the same arithmetic in the same order. Any change must be made in both.
+
+To rebuild after a change:
+
+```sh
+npm install --no-save assemblyscript@0.28.21
+node docs/tools/solver.mjs src/jet/solver.js           # compare source and module
+node docs/tools/solver.mjs src/jet/solver.js --write   # compile and store
+node docs/tools/solver.mjs src/car-solver.js
+```
+
+With that version both shipped modules are reproduced byte for byte. The flags are `-O3 --runtime stub --importMemory`, plus `--initialMemory 1` for the shell's solver.
+
+To compare the two versions: `new Shell(n, b, t, { js: true })` keeps the JavaScript solver, and the cars accept `?js` in the address.
+
+## Cars
+
+- `garage.js` describes a car in about ten lines of dimensions. `car.js` turns that into 480 to 560 nodes and about 4000 beams, and embeds a mesh of some 27,000 triangles in the cells between them.
+- Beam types: `SOLID`; `PUSH`, which only resists being squashed (what keeps the dummies out of the dashboard, or a door that has come open against its frame); `STRUT`, the suspension with its end stops; `ROPE`, which only resists being pulled and is not used by any car at present.
+- Four wheels run on real suspension with tyre slip. Doors, bonnet and lid hang on hinges and latches made of beams.
+- Two dummies per car are parts of the same `World`. With belts off, the belt beams have a very low breaking load.
+- `broadphase()` looks for parts that may touch and is repeated less often once speeds are low. `solvePairs()` handles contact.
+- Wheels, bumper bits and boxes that come off become rigid `Body` objects.
+- When the cars have stood still for a while, `W.idle()` only advances loose bodies and the clock.
+
+## Ground
+
+`world.kind(x, z)` says what is there. `surface.js` holds the numbers.
+
+| Kind | Surface | Digs | Friction, relative to soil |
+|---|---|---|---|
+| 0 | soil | yes | 1 |
+| 1 | tarmac | no | 0.68 |
+| 2 | rock | no | 0.9 |
+| 3 | snow | yes, deep | 0.27 |
+| 4 | water | no | see below |
+
+**Soil** (`soil.js`) is a strip of 640 by 160 m in cells of 25 cm, laid along the crash when the aircraft is about to hit. Only one strip exists per crash, because the replay stores its changes. Wreckage that overloads the ground pushes cells down, the earth is heaped ahead and aside, and slopes that are too steep slump. Beyond the strip the ground is hard.
+
+**Water** (`water.js`) pushes back on every sheet that moves into it. At speed it is a wall, at a shallow angle a ski. Hulls float on the air inside; torn edges let the sea in, and it spreads from node to node.
+
+## Solid things
+
+| File | What | How |
+|---|---|---|
+| `surface.js` `Solids` | parked vehicles, walls and other boxes that never break | push nodes out |
+| `wood.js` | trees and hedges | a trunk takes a certain force and a certain amount of work, then snaps; crowns and hedges are drag |
+| `building.js` | the town's 20 buildings | see below |
+| `barn.js` | farms, houses at the edge of town, hangars, the fire station | posts and sheets in timber, brick or metal |
+| `rubble.js` | pieces of both | rigid boxes that end up as a heap with a height map |
+
+A **building** is a lattice: a mass at every crossing of columns and floors. Asleep it costs nothing and is one mesh for the whole town. When hit it wakes, and every column starts squeezed by exactly the load above it, so nothing moves without a cause. Columns that are overloaded, lean or are cut let go. Their load looks for another way down; if there is none, the floors fall on the floor below. It is solved with the shell's solver at 1/400 s. Nothing decides in advance how it will fall.
+
+A limit keeps this affordable: when more than 1500 pieces are moving at once (650 below high quality), further columns lie flat under the floor that brought them down instead of tumbling.
+
+## Loose things
+
+- `Bits` in `debris.js`: rivets, scraps, glass, claim forms, insulation, clods. Fixed numbers per kind, for example 10,000 rivets and 2,600 scraps. When a kind is used up no new one is made; none is ever removed.
+- `Cargo` in `debris.js`: seats, bags, galleys, engine cores, people. Each is a box with real corners, tied to three nodes until the structure around it opens. All of it is one draw call.
+- `people.js`: torso, head, arms and legs as separate boxes held by joints. In the seat only the limbs swing. Once loose the whole body tumbles, and sleeps when it lies still.
+
+## Geese, crews and presence
+
+- `geese.js`: every goose flies, sees the aircraft too late, and hits particular nodes with 5.5 kg of bird. It can dent, break glass, or be swallowed by an engine, which may cost power or the engine.
+- `seats.js`: watches each pilot in the seat. A pilot can leave, be hurt or be knocked out, and may come round. With nobody left the levers stay where they were and `F.crew` is false.
+- `fans.js`: engine fans turn with the engine, run down, or stop dead with a goose in them.
+
+## Ship
+
+The ship is a `Shell` of 1,764 nodes and 28,904 rivets in thick steel. `flood.js` handles the water inside: 25 compartments with doors, stairwells, vents and pumps. Water flows through real openings at a speed given by the difference in level, and its weight is added to the nodes around it. `hydro()` pushes on every wet sheet with the pressure of the real wave surface.
+
+`Sim` has two gears: `step()` moves every plate; `glide()` moves the dented ship as one rigid body while she floods, which makes fast-forward possible. `canGlide` tells when nothing bends or touches. See [ship.md](ship.md).
+
+## Performance rules
+
+- Aim at a high-end phone. Real phones can only be judged by trying them; so count draw calls, triangles and milliseconds and stay frugal.
+- Asleep must mean free. Buildings, barns, wrecks, debris and people all follow this.
+- Look rarely, act often: contact candidates are searched every few steps and used in between.
+- Spread work out: rescue planning, waking a full cabin and settling rubble are done a little per picture.
+- No allocation in inner loops.
+- Everything drawn for the first time stutters. New kinds of object must be part of the warm-up; see [rendering.md](rendering.md).
+- Limit effects per picture. A collapse must not flood the smoke.
+
+## Determinism and reference checks
+
+Random choices in the physics use `rnd()` from `shell.js`, seeded with `srand()`. `Math.random` is for decoration, with one known exception: slow digging in `soil.js`. A headless run that seeds both is repeatable:
+
+```sh
+node docs/tools/headless.mjs light wing 3
+```
+
+Values on this version (Node 22, x86-64 Linux), with the default 6 s after impact:
+
+| Command | Impact after | Pieces | Checksum |
+|---|---|---|---|
+| `light wing 3` | 7.67 s | 484 | `eebd0790848e` |
+| `light dive 5` | 7.08 s | 397 | `f999bc3ea8bb` |
+| `a320 wing 3` | 8.55 s | 766 | `9c6c3757fb66` |
+| `dolphin blade 3` | 5.31 s | 388 | `3a0ebd3c37cb` |
+| `light cruise 1 10` | none | 1 | `89fbd9eaf4fc` |
+
+A change that is meant to be neutral must leave these untouched. If a change is meant to alter crashes, look at several seeds and update the table. Other processors or engine versions may round `Math.sin` and the like differently; compare before and after on the same machine.
+
+In the game, crashes are not repeatable: every restart draws a new seed. Replays are recordings, not re-runs.
+
+## Known gaps
+
+- `src/ship/ship-sim.js`, method `touch()`: the text after `//` in the line that sets `this.al` also contains code (`if (tot > 0) { this.lastHit = ...`). It is therefore commented out, so ice contact does not refresh `lastHit`. It has been so since the first commit here. What restoring it would do to the ship's behaviour has not been tried.
+- There is no automated reference check for the cars or the ship, only for aircraft over flat soil. Water, buildings and trees are not covered.

@@ -1,0 +1,103 @@
+# Rendering
+
+three.js 0.180.0 on WebGL 2. Each mode owns a renderer, a scene and an `EffectComposer`.
+
+## Passes
+
+| Mode | Order |
+|---|---|
+| Aircraft | scene, volumetric smoke, bloom, output, final pass (lens colour, shock ripple, vignette, grain, bars) |
+| Ship | scene, sea with everything wet, bloom, output, final pass |
+| Cars | set up in `Stage` in `src/view.js`: scene, bloom, output, final pass, and a mirrored floor |
+
+In the aircraft and ship modes the bloom shader is patched so that one broken pixel cannot spread over the whole picture.
+
+## Metal: the skin
+
+`src/jet/skin.js` draws a whole hull in one draw call; `ship-skin.js` does the same for the ship.
+
+- Node positions, damage and soot go into one small float texture; which nodes a sheet has, and which edges are torn, into another. Both are uploaded when they change.
+- Each sheet carries its own piece of the true curved surface. The vertex shader bends it with the three nodes, so the hull is smooth while whole and creased once bent.
+- The fragment shader cuts torn edges ragged and shows bare metal there. Seen from inside it draws ribs, primer or cabin panels.
+- Paint comes from two canvas textures made at load time by the craft's `atlas()`: colour, and relief, roughness and metal. A window is a spot with very low roughness in that texture and is cut out, so one looks through.
+- The ship's planks, rivets and windows are computed in the shader; only lettering is a texture.
+
+Cars work differently: each vertex is bound to a cell of eight nodes, looked up from textures in the vertex shader (`carMaterial()` in `view.js`).
+
+## Many things, one draw call
+
+| What | How |
+|---|---|
+| Seats, bags, people | one mesh; each vertex looks up the place of its item in a texture |
+| Rivets, scraps, glass, clods | one instanced mesh per kind |
+| Rescue vehicles and crews | one mesh with "bones" in a texture |
+| A building | one mesh; every part it can lose is an element with its own place |
+| The sleeping town | one mesh for all buildings; damaged and nearby ones get their own |
+| Trees | instanced models nearby, pictures from an atlas further away |
+
+This is what keeps a crash affordable on a phone. A new kind of object should join one of these, not add meshes of its own.
+
+## Landscape
+
+`world.js` holds the terrain (a quadtree with levels of detail), grass near the camera, and the shaders for all grounds. Several textures are baked at load: field map, shadows from the sun, tree pictures, clouds. `Baker` in `sky.js` slices this work so that a phone does not freeze.
+
+`hazeChunk` and `hazeUniforms` give everything the same haze as the horizon. Every new material in the landscape must pass through `hazed(material, world)` from `debris.js`, or it will glow against the distance. The ship's `sky-sea.js` exports the same names, so shared code gets the right one passed in.
+
+`town-shade.js` adds the shadows and street lamps of Downtown to all of them.
+
+## Smoke and fire
+
+Puffs are created by `puff(kind, ...)` in the aircraft mode. They can be drawn in two ways:
+
+- **Cards** (`fx.js` `Smoke`): soft pictures facing the camera. Used by cars and ship, and by aircraft when 3D smoke is off.
+- **Volume** (`vol.js`): the same puffs are gathered into a grid of 96 x 36 x 56 cells (80 x 28 x 44 on a phone). Sunlight is swept through the grid so smoke shades itself, and rays are marched through it at half resolution or less.
+
+Smoke must stay see-through. What hangs between the camera and the wreck is thinned on purpose. The number of dust puffs per picture is limited.
+
+What a missile leaves behind (`blast-fx.js`) is computed from its path and the time alone, so a replay shows exactly the same clouds.
+
+## Sea
+
+`src/ship/ocean.js` draws the sea of the ship mode; `src/jet/sea.js` puts the same sea under the aircraft's sky.
+
+- `waves.js`: open sea as a sum of waves, evaluated with small Fourier transforms on the processor. The graphics card and the physics read the same surface. It depends on time only.
+- `patch.js`: a live grid round the ship for wake, splashes and rings.
+- Reflections use the sky map and the picture itself. Foam is kept in its own texture.
+- `setVoid()` tells the sea where the inside of the hull is, so no water is drawn in dry rooms.
+
+## Quality settings
+
+| Setting | How chosen | Effect |
+|---|---|---|
+| `q` | `phone` on touch screens, otherwise `high`; `?q=low` for tests | texture sizes, number of trees, grass, soil detail, waves |
+| Touch screen | detected | lower pixel ratio, fewer puffs and sparks, less antialiasing |
+| Resolution | automatic | drops in small steps to half when pictures take too long |
+| 3D smoke | menu, Display | switched off by itself as a last resort, with a note; comes back on the next visit |
+
+In the aircraft mode, `high` is 1, `phone` 0.65 and `low` 0.4 (`world.q`); code compares with thresholds such as `q >= .7`.
+
+There is no menu entry for quality. A low graphics mode is on the wish list.
+
+## Warm-up
+
+The graphics driver prepares a shader the first time something is drawn with it, and JavaScript runs slowly the first times. Both used to cause a stutter at the worst moment: the impact. Therefore, behind the loading screen:
+
+1. `warm()` makes every object visible once, including those that only appear later (glass, rescue crews, missiles, smoke, water inside the ship), and renders twice. Shadows are only prepared the second time.
+2. `rehearse()` in the aircraft mode flies a short crash that nobody sees, with geese and a fireball, then resets.
+
+If you add an object that appears later, make sure it is in the scene when `warm()` runs, or create it there. A stutter at first use means that it was missed. `warm()` runs again after a change of map.
+
+## Budgets
+
+There is no hard number. As a guide, additions near the airport were once limited to 60 draw calls, 250,000 triangles and 3 ms on a phone; the town to 40, 250,000 and 4 ms while something collapses. Measure with:
+
+```js
+__jet.R3.info.render.calls; __jet.R3.info.render.triangles
+```
+
+after a picture has been drawn (see [development.md](development.md)). The counter is reset just before the composer runs, so it covers all passes of one picture, shadows included. For comparison, a crash of the jet in the farm valley at `q=low` showed 44 calls and about 600,000 triangles.
+
+## Known gaps
+
+- The test hall of the cars ignores `q`; only their Downtown uses it.
+- Loss of the graphics context is handled by reloading the page. A replay that has not been saved is lost.
