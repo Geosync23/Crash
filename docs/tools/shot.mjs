@@ -27,7 +27,7 @@ page.on('pageerror', e => { console.log('PAGE ERROR', e.stack.slice(0, 900)); pr
 page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|ERR_FAILED/.test(m.text())) console.log(m.type(), m.text().slice(0, 900)); });
 // the library comes from node_modules instead of the network, and the web font is left out
 await page.route('https://cdn.jsdelivr.net/npm/three@*/**', r => r.fulfill({ path: path.join(root, 'node_modules/three', r.request().url().replace(/.*three@[^/]*\//, '')), contentType: 'text/javascript' })); await page.route('https://fonts.g*/**', r => r.abort());
-const t0 = Date.now(), hook = mode === 'ship' ? '__ship' : mode === 'cars' ? '__tl' : mode === 'road' ? '__road' : '__jet';
+const t0 = Date.now(), hook = mode === 'ship' ? '__ship' : mode === 'cars' ? '__tl' : mode === 'train' ? '__train' : mode === 'road' ? '__road' : '__jet';
 await page.goto(`http://localhost:${server.address().port}/?manual&app=${mode}&q=${env.Q || 'low'}${env.QUERY ? '&' + env.QUERY : ''}`);
 /* a mode that cannot start says so at once instead of running into the timeout */
 await page.waitForFunction(k => window[k] || /could not start/.test(document.getElementById('msg')?.textContent), hook, { timeout: 240000 }); if (!await page.evaluate(k => !!window[k], hook)) { console.log(mode + ' could not start'); await browser.close(); server.close(); process.exit(1); } console.log(`${mode} ready after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
