@@ -6,17 +6,17 @@ One crew films every mode. `src/cams/` holds what they share: the list of camera
 
 | Camera | Highway | Aircraft | Ship | Cars | If missing, why |
 |---|---|---|---|---|---|
-| Director: Classic, Action, Wide | yes | own | Classic own, the others yes | see "Not yet" | |
-| Director: Impact; Impact, drone; Blame | yes | yes | yes | see "Not yet" | |
+| Director: Classic, Action, Wide | yes | own | Classic own, the others yes | Classic own, the others yes | |
+| Director: Impact; Impact, drone; Blame | yes | yes | yes | yes | |
 | Free, with tracking | yes | yes | yes | yes | |
-| Place | yes | yes | yes | see "Not yet" | |
+| Place | yes | yes | yes | yes | |
 | Chase | yes | yes | yes | yes | |
-| From inside | Inside: driver, dashcam, passenger, back seat | Wing, Belly, Cabin, Window, Cockpit, Cargo hold | Flooding, Cutaway, Saloons, Cabins, Machinery, Bridge, Odd angles | Dummy | each has its own rooms |
-| Ground | yes | yes | no | see "Not yet" | at sea there is nothing to stand on |
-| Drone | follow; along the queue | yes | yes | see "Not yet" | |
+| From inside | Inside: driver, dashcam, passenger, back seat | Wing, Belly, Cabin, Window, Cockpit, Cargo hold | Flooding, Cutaway, Saloons, Cabins, Machinery, Bridge, Odd angles | Inside: driver, passengers | each has its own rooms |
+| Ground | yes | yes | no | yes | at sea there is nothing to stand on; Bystander has a boat |
+| Drone | follow; along the queue | yes | yes | yes | |
 | Overhead | yes | yes | yes | yes | |
 | Rescue | yes | yes | yes | no | nobody comes to the test hall |
-| The nine styles | yes | own | yes, Passengers through the eyes of the people aboard | see "Not yet" | |
+| The nine styles | yes | own | yes, Passengers through the eyes of the people aboard | yes | |
 | X-ray | no | no | in Free | no | only the ship has something going on behind her plating |
 
 *Own*: made for a subject that comes from a mile up, in `src/jet/cams.js` and `src/jet/main.js`. Names and order are the same.
@@ -47,7 +47,7 @@ Choose *Place*, fly with the gestures of the free camera, press *Set here*. *On 
 | `predict.js` | who will hit whom, from positions, speeds and braking |
 | `kit.js`, `steady.js` | springs; following a moving target evenly; the even clock |
 | `list.js`, `tray.js`, `wear.js` | names and order; the tray; putting a shot onto a three.js camera |
-| `src/road/`, `src/jet/`, `src/ship/cam-host.js` | highway, aircraft and ship as the crew sees them |
+| `src/road/`, `src/jet/`, `src/ship/cam-host.js`, `src/car-cams.js` | highway, aircraft, ship and cars as the crew sees them |
 
 A shot is found by trying a handful of places (`KINDS` in `studio.js`) at several moments of the next three seconds: is anything in the way, will something drive through it, is there clutter right in front of the lens? The cheapest wins.
 
@@ -81,4 +81,7 @@ node docs/tools/pacing.mjs          # what the even clock does for a screen that
 - Long lens and Passer-by are hidden in up to a quarter of the time when trucks queue in front of them.
 - Blame needs about a second to glide to the next one, during which its subject is outside the picture.
 - An aircraft that breaks up does not fall where it was going to: Impact corrects its aim all the way down, and now and then a tree gets in the way.
+- While a cutaway of the ship is shown, turning by hand is off: the sea is opened for one direction only.
+- In Downtown a tree can stand in front of a tripod; only houses, posts and the elevated line are looked at.
+- Trains do not use the crew yet.
 - Not judged on a real phone yet.

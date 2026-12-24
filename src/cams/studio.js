@@ -20,7 +20,8 @@
      stand(x, z)          may a person stand there without being run over?       axis(x, z)   [ux, uz] of the road, or null
      frameOf(id)          { p, x, y, z } place and axes (nose, roof, right) of a thing, for cameras bolted to it
      bolts(id)            [{ p, look, fov }] places on it for a camera, in its own axes       seats(id)   likewise for people inside, unharmed(id)  is the inside fit to be seen?
-     watching(q)          optional: told whom we film, so that it can prepare        K   size of things here: 1 for a car                       far(p)   optional: keep the lens inside the world
+     watching(q)          optional: told whom we film, so that it can prepare        K   size of things here: 1 for a car                       ceil, reach          optional, indoors: how high a camera may go, and how far away        brisk  optional: how much faster it may turn
+     far(p)   optional: keep the lens inside the world
      spots(x, z, rings)   optional: special places for a tripod about there, [[x, y, z], ...]   */
 import { sin, cos, tan, atan, atan2, hypot, abs, min, max, exp, PI, floor, sqrt, sign, D, clamp, mix, soft, near, dist, flat, add, blend, noise, spring, ease, Mount } from './kit.js';
 import { DIRECTING, calm } from './impact.js';
@@ -63,7 +64,7 @@ export class Studio {
     const q = id === 'auto' ? DIRECTING[view | 0].call(this, c) : STYLE[id]?.call(this, c, view | 0); if (!q) return null;
     o.cut = !!this.jump; this.jump = false; this.first = false;
     if (q.basis) { this.bolt(q, o.cut); return o; }
-    q.pos = this.free(q, c); this.m.to(q, c.rt, o.cut); o.p = this.m.p; o.f = this.m.f; o.r = this.m.r; o.u = q.up || UP;
+    q.pos = this.free(q, c); if (this.host.brisk) { q.turn = (q.turn ?? 60) * this.host.brisk; q.quick = (q.quick ?? 6) * 1.5; } this.m.to(q, c.rt, o.cut); o.p = this.m.p; o.f = this.m.f; o.r = this.m.r; o.u = q.up || UP;
     if (q.up) { const d = [0, 1, 2].map(k => q.look[k] - this.m.p[k]), l = hypot(...d) || 1; o.d = d.map(v => v / l); } else o.d = this.m.d;
     return o;
   }
@@ -87,7 +88,7 @@ export class Studio {
   dir(q) { const a = this.host.axis?.(q.x, q.z), g = q.g; if (!a) return [cos(g), sin(g)]; const k = q.speed > 2.5 ? a[0] * cos(g) + a[1] * sin(g) : a[0] * q.hx + a[1] * q.hz; if (abs(k) < .4 && this.way) return this.way; return this.way = k < 0 ? [-a[0], -a[1]] : a; }
 
   /* ---- where to stand -------------------------------------------------------------------------------------------------------- */
-  spot(q, off, u, sd, K) { const a = off[0], l = max(0, (a < 0 ? q.rear ?? q.len / 2 : q.len / 2) - 2.3 * K) / K * (a > 1 ? 1 : a < -1 ? -1 : 0); /* long things need more room at that end */ off = l ? [a + l, off[1], off[2]] : off; const x = q.x + (u[0] * off[0] - u[1] * off[1] * sd) * K, z = q.z + (u[1] * off[0] + u[0] * off[1] * sd) * K, g = this.host.ground(x, z), foot = q.y - q.high * .6, up = off[2] * (off[2] < 3 ? 1 : K); return [x, g + max(.5, up) + max(0, foot - this.host.ground(q.x, q.z) - 1.2 * K), z]; }
+  spot(q, off, u, sd, K) { const a = off[0], l = max(0, (a < 0 ? q.rear ?? q.len / 2 : q.len / 2) - 2.3 * K) / K * (a > 1 ? 1 : a < -1 ? -1 : 0); /* long things need more room at that end */ off = l ? [a + l, off[1], off[2]] : off; if (this.host.reach) { const f = min(1, this.host.reach / (hypot(off[0], off[1]) * K + .1)); if (f < 1) off = [off[0] * f, off[1] * f, off[2] * f]; } const x = q.x + (u[0] * off[0] - u[1] * off[1] * sd) * K, z = q.z + (u[1] * off[0] + u[0] * off[1] * sd) * K, g = this.host.ground(x, z), foot = q.y - q.high * .6, up = off[2] * (off[2] < 3 ? 1 : K); return [x, g + max(.5, up) + max(0, foot - this.host.ground(q.x, q.z) - 1.2 * K), z]; }
   /* the best of the places of one kind. lead: seconds the subject is given to come into the picture */
   choose(q, name, { goal, T = 2.6, strict } = {}) {
     const h = this.host, k = KINDS[name], K = h.K, u = this.dir(q), c = this.c; let best = null, bs = 1e9; const v = q.v, keep = c.real - this.sideAt < 25 && !strict;
@@ -130,11 +131,11 @@ export class Studio {
   }
   /* last word on every shot: not in the ground, not in anything, and over whatever stands in front of a camera that travels */
   free(q, c) {
-    const h = this.host, P = q.pos.slice(), pad = q.pad || .7; if (q.loose) return P; let up = 0;
+    const h = this.host, P = q.pos.slice(), pad = q.pad || .7; if (q.loose) { if (h.ceil) P[1] = min(P[1], h.ceil + (q.up ? 5 : 0)); return P; } let up = 0;
     if (c.real >= (this.fck || 0) || this.jump) {
       this.fck = c.real + .1; const at = q.see || q.look; for (const L of [0, .8, 1.8, 3.2, 5, 8, 12]) { up = L; const A = [P[0], P[1] + L, P[2]]; if (h.inside(A, pad, 0) || h.inside(A, pad, .35) || !q.ride && (h.inside(A, pad, .7) || h.inside(A, pad, 1.05))) continue; if (q.ride && h.ray(A, at, q.group ?? -9, 0) > .5) continue; break; } if (up === 12 && q.ride) up = 0; /* coming at us: rise in good time, and come down slowly */ this.up = up;
     }
-    if (this.jump) { this.lift.x = this.up; this.lift.v = 0; } else spring(this.lift, this.up, this.up > this.lift.x ? 5.5 : 1.2, c.rt); P[1] += this.lift.x; const g = h.ground(P[0], P[2]) + (q.floor ?? h.floor ?? .45); if (P[1] < g) P[1] = g; return P;
+    if (this.jump) { this.lift.x = this.up; this.lift.v = 0; } else spring(this.lift, this.up, this.up > this.lift.x ? 5.5 : 1.2, c.rt); P[1] += this.lift.x; if (h.ceil && P[1] > h.ceil) { const over = P[1] - h.ceil; P[1] = h.ceil; if (over > 1 && !q.up) for (const k of [0, 2]) P[k] += (P[k] - q.look[k]) * min(.25, over / 30); } const g = h.ground(P[0], P[2]) + min(q.floor ?? h.floor ?? .45, h.ceil ?? 1e9); if (P[1] < g) P[1] = g; return P;
   }
   /* bolted to something: takes on its place at once and its attitude a moment later, which takes the sting out of a blow */
   bolt(q, cut) {
