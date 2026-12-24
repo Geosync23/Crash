@@ -2,11 +2,12 @@
 // so a picture shows the same moment on a slow machine as on a fast one.
 //
 //   node docs/tools/shot.mjs <mode> <name for the pictures> <step> [<step> ...]
-//     mode   jet | a320 | dolphin | ship | cars
+//     mode   jet | a320 | dolphin | ship | cars | road
 //     step   shot                 save <name>0.png, <name>1.png, ...
 //            run 3                let three simulated-screen seconds pass without drawing (time scale applies)
 //            hit 60               go on until something has crashed, for at most 60 screen seconds
 //            profile 1            how long the next screen second takes without drawing, and which functions take it
+//            seq 6 .5             a picture every half second for six seconds, named <name>-00.png, <name>-01.png, ...
 //            anything else        JavaScript, run in the page; its result is printed
 //
 //   node docs/tools/shot.mjs jet /tmp/a "__jet.fail('wing')" "__jet.setTs('1')" "hit 40" "run 1" shot
@@ -24,16 +25,18 @@ page.on('pageerror', e => { console.log('PAGE ERROR', e.stack.slice(0, 900)); pr
 page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|ERR_FAILED/.test(m.text())) console.log(m.type(), m.text().slice(0, 900)); });
 // the library comes from node_modules instead of the network, and the web font is left out
 await page.route('https://cdn.jsdelivr.net/npm/three@*/**', r => r.fulfill({ path: path.join(root, 'node_modules/three', r.request().url().replace(/.*three@[^/]*\//, '')), contentType: 'text/javascript' })); await page.route('https://fonts.g*/**', r => r.abort());
-const t0 = Date.now(), hook = mode === 'ship' ? '__ship' : mode === 'cars' ? '__tl' : '__jet';
+const t0 = Date.now(), hook = mode === 'ship' ? '__ship' : mode === 'cars' ? '__tl' : mode === 'road' ? '__road' : '__jet';
 await page.goto(`http://localhost:${server.address().port}/?manual&app=${mode}&q=${env.Q || 'low'}${env.QUERY ? '&' + env.QUERY : ''}`);
-await page.waitForFunction(k => window[k], hook, { timeout: 240000 }); console.log(`${mode} ready after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-await page.evaluate(k => { const X = window[k], G = X.G; G.locked = true; /* never drop steps because the machine is slow */ const hit = () => k === '__ship' ? X.M.hit >= 0 : G.first >= 0;
+/* a mode that cannot start says so at once instead of running into the timeout */
+await page.waitForFunction(k => window[k] || /could not start/.test(document.getElementById('msg')?.textContent), hook, { timeout: 240000 }); if (!await page.evaluate(k => !!window[k], hook)) { console.log(mode + ' could not start'); await browser.close(); server.close(); process.exit(1); } console.log(`${mode} ready after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+await page.evaluate(k => { const X = window[k], G = X.G; G.locked = true; /* never drop steps because the machine is slow */ const hit = () => k === '__ship' ? X.M.hit >= 0 : k === '__road' ? !!G.first : G.first >= 0;
   window.advance = (sec, until) => { const dt = 1 / 30; G.noDraw = true; const draw = X.stage?.render; if (draw) X.stage.render = () => { }; let n = 0; while (n < sec / dt && !(until && hit())) { X.tick(dt); n++; } G.noDraw = false; if (draw) X.stage.render = draw; return until ? hit() : undefined; };
   window.picture = () => { if (X.vol) X.vol.wait = 0; X.tick(1e-5); }; }, hook);
-let n = 0; for (const s of steps) {
-  const [word, arg] = s.split(' ');
+let n = 0, sq = 0; for (const s of steps) {
+  const [word, arg, arg2] = s.split(' ');
   if (s === 'shot') { await page.evaluate(() => picture()); await page.screenshot({ path: `${name}${n}.png` }); console.log(`${name}${n++}.png`); }
   else if (word === 'run' && +arg) await page.evaluate(t => advance(t), +arg);
+  else if (word === 'seq' && +arg) for (let t = 0; t < +arg; t += +arg2 || .5) { await page.evaluate(d => { if (d) advance(d); picture(); }, t ? +arg2 || .5 : 0); await page.screenshot({ path: `${name}-${String(sq++).padStart(2, '0')}.png` }); }
   else if (word === 'hit') console.log('crashed:', await page.evaluate(t => advance(t, true), +arg || 60));
   else if (word === 'profile') {
     const cdp = await page.context().newCDPSession(page), sec = +arg || 1, own = {}; await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start');
