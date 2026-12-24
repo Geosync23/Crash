@@ -7,7 +7,7 @@ export function letters(size = 2048) { // R: ink, G: second ink
   const fit = (t, x, y, w, h, wt = 900) => { g.save(); g.font = f(wt, 100); const m = g.measureText(t).width; g.translate(x, y); g.scale(w / m, h / 72); g.fillText(t, 0, 6); g.restore(); };
   fit('TOTAL LOSS', 512, 128, 960, 150); fit('TOTAL LOSS', 1536, 92, 860, 110); fit('PORT OF CLAIMS', 1536, 196, 560, 52, 700); // bow; stern and home port
   for (let i = 0; i < 9; i++) { g.font = f(800, 46); g.fillText(String(60 - i * 5), 60, 300 + i * 78); } // draught marks in decimetres
-  g.save(); g.translate(360, 560); g.beginPath(); g.arc(0, 0, 150, 0, 7); g.fillStyle = '#0f0'; g.fill(); g.fillStyle = '#ff0'; fit('TL', 0, 4, 190, 150); g.restore(); fit('LIFEBOATS: 2. OPINIONS: 61.', 1200, 330, 900, 50, 700); fit('NO REFUNDS', 1000, 480, 600, 80); fit('MUSTER STATION A', 1000, 600, 700, 60, 700); fit('CREW ONLY', 1600, 480, 420, 60, 700);
+  g.save(); g.translate(360, 560); g.beginPath(); g.arc(0, 0, 150, 0, 7); g.fillStyle = '#0f0'; g.fill(); g.fillStyle = '#ff0'; fit('TL', 0, 4, 190, 150); g.restore(); fit('LIFEBOATS: 4. OPINIONS: 172.', 1200, 330, 900, 50, 700); fit('NO REFUNDS', 1000, 480, 600, 80); fit('MUSTER STATION A', 1000, 600, 700, 60, 700); fit('CREW ONLY', 1600, 480, 420, 60, 700);
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
 }
 const lin = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
@@ -58,7 +58,7 @@ Mat house(vec3 p,vec3 n,float px){ Mat M; float nn=n3(p*.8),fine=n3(p*9.);bool s
  vec2 w=win(p,n,1); float rg=smoothstep(.09,.07,w.x)*step(0.,w.x); c=mix(c,vec3(.10,.12,.125),rg); M.r=mix(M.r,.3,rg); M.m=mix(M.m,.6,rg); M.h+=rg*.6;
  if(sd&&p.y>11.05&&p.y<13.2){float d=abs(abs(fract((p.x+13.)/6.8)-.5)*6.8-3.1);float dr=step(d,.42)*step(p.y,13.);} 
  if(abs(p.z)>4.7&&p.y>13.5){float t=smoothstep(-px,px,p.y-13.85)*smoothstep(px,-px,p.y-14.0);c=mix(c,${lin(RED)},t);}
- if(!sd&&n.x<0.&&p.y>11.&&p.y<13.5&&abs(p.z)>2.4){vec2 q=vec2((p.z>0.?p.z-2.45:p.z+4.15)/1.65,(p.y-12.)/.3);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.)c=mix(c,${lin(RED)}*.6,lett(vec2(.34+(1.-q.x)*.35,.42-.5*.0+(-.04+q.y*.06))).r);}
+ if(!sd&&n.x<0.&&p.y>11.&&p.y<13.5&&abs(p.z)>2.4){vec2 q=vec2((p.z>0.?p.z-2.45:p.z+4.15)/1.65,(p.y-12.)/.3);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.)c=mix(c,${lin(RED)}*.6,lett(vec2(.34+q.x*.35,.42-.5*.0+(-.04+q.y*.06))).r);}
  M.c=c;return M; }
 Mat teak(vec3 p,float px){ Mat M; float k=floor(p.z/.125),z=fract(p.z/.125),len=4.2,ox=h1(k)*len,b=floor((p.x+ox)/len),r=h1(k*7.+b*13.); vec3 c=mix(vec3(.30,.185,.10),vec3(.44,.30,.18),r); c*=.72+.5*n3(vec3(p.x*1.3,p.z*34.,r*9.)); c=mix(c,vec3(.33,.30,.26),.35*n3(p*.7)); float f=max(px/.125,.02),g=1.-smoothstep(.03,.03+f,min(z,1.-z)); g*=clamp(.09/f,0.,1.);float bt=ln(p.x+ox,len,.005,max(px,.004)); g=max(g,bt); c*=1.-.8*g; M.c=c;M.r=.62+.2*r;M.m=0.;M.h=-g*.6;M.e=vec3(0.);M.lit=0.;return M; }
 Mat carpet(vec3 p,float px){ Mat M; vec2 q=p.xz*1.55; vec2 i=floor(q),f=fract(q)-.5; float d=abs(f.x)+abs(f.y); vec3 a=vec3(.16,.022,.026),b=vec3(.30,.05,.045),g=vec3(.42,.27,.10); float w=max(px*1.6,.015); vec3 c=mix(a,b,smoothstep(.5+w,.5-w,d)); c=mix(c,g,(1.-smoothstep(.02,.02+w,abs(d-.32)))*.8*clamp(.05/w,0.,1.)); c*=.75+.4*n3(p*40.); M.c=c;M.r=.95;M.m=0.;M.h=0.;M.e=vec3(0.);M.lit=1.;return M; }

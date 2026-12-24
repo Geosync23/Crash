@@ -56,6 +56,15 @@ bridge decks and parapets, tunnel walls, embankment walls and buildings.
 - Couplers and buffers have slack, strength and climb: cars telescope, jack-knife and ride up over each other.
 - Nothing disappears. Debris is `Bits`; seats, cargo and people are `Cargo` items (src/jet/debris.js, people.js).
 
+### Staying on the rails
+A flange climbs when the sideways push exceeds what the load on *that* rail allows (`LIMIT.nadal`). A car coupled the other way round (`dir` -1) has its own right
+over the left rail, so the load must be read from the other side; missing that once let reversed, top-heavy wagons leave the track by themselves in fast curves.
+`node docs/tools/trainline.mjs <train> <field|mountain> <notch> <first mix> <last mix>` drives whole lines and reports any derailment without a failure. Run it after every change to sim.js.
+
+### Cameras and rock
+Along a tunnel the ground used by the physics is an open slot, while the hill is drawn closed. `Cams.hid(x, y, z, r)` therefore asks the drawn hill, the bore and the solids.
+While the train is in a tunnel every outside view moves into the bore (`bore()`); elsewhere `free()` brings a hidden camera nearer until it stands in the open. A seat in a car that ends up in rock hands over to a view from outside (`sees()`).
+
 ### Reuse
 Shell, solver, soil, debris, people, tape, replay files, smoke and fire, rescue, wood (trees), barn and building (breakable houses), sight, frames
 stepper, vol. If something there needs an option, add it so that aircraft results stay bit for bit the same.

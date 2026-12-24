@@ -751,7 +751,7 @@ export class World {
   }
 
   _buildGrass() {
-    const n = this.gN = this.q >= .7 ? 104 : 72, P = [], B = [], I = []; for (let k = 0; k < 3; k++) { const b = P.length / 3; for (const [x, y] of [[-1, 0], [1, 0], [-.75, .55], [.75, .55], [0, 1]]) { P.push(x, y, 0); B.push(k, 0); } I.push(b, b + 1, b + 3, b, b + 3, b + 2, b + 2, b + 3, b + 4); }
+    const n = this.gN = (this.q >= .7 ? 104 : 72) * (this.opts.grass || 1) | 0, P = [], B = [], I = []; for (let k = 0; k < 3; k++) { const b = P.length / 3; for (const [x, y] of [[-1, 0], [1, 0], [-.75, .55], [.75, .55], [0, 1]]) { P.push(x, y, 0); B.push(k, 0); } I.push(b, b + 1, b + 3, b, b + 3, b + 2, b + 2, b + 3, b + 4); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aB', new THREE.Float32BufferAttribute(B, 2)); g.setIndex(I);
     const u = Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.lights), this.U, { uGr: { value: new THREE.Vector4() }, uN: { value: n }, uFade: { value: 1 } }); const m = this.grass = new THREE.Mesh(instanced(g, {}, n * n), SM({ vertexShader: GRV, fragmentShader: GRF, uniforms: u, lights: true, side: THREE.DoubleSide })); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 6; this.group.add(m);
   }

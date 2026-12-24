@@ -1,0 +1,84 @@
+# Cameras
+
+One crew films every mode. `src/cams/` holds what they share: the list of cameras, the tray, the shots, the motion, the prediction. A mode describes its world to them in a *host* and keeps only what exists nowhere else.
+
+## Which camera is where
+
+| Camera | Highway | Aircraft | Ship | Cars | If missing, why |
+|---|---|---|---|---|---|
+| Director: Classic, Action, Wide | yes | own | Classic own, the others yes | see "Not yet" | |
+| Director: Impact; Impact, drone; Blame | yes | yes | yes | see "Not yet" | |
+| Free, with tracking | yes | yes | yes | yes | |
+| Place | yes | yes | yes | see "Not yet" | |
+| Chase | yes | yes | yes | yes | |
+| From inside | Inside: driver, dashcam, passenger, back seat | Wing, Belly, Cabin, Window, Cockpit, Cargo hold | Flooding, Cutaway, Saloons, Cabins, Machinery, Bridge, Odd angles | Dummy | each has its own rooms |
+| Ground | yes | yes | no | see "Not yet" | at sea there is nothing to stand on |
+| Drone | follow; along the queue | yes | yes | see "Not yet" | |
+| Overhead | yes | yes | yes | yes | |
+| Rescue | yes | yes | yes | no | nobody comes to the test hall |
+| The nine styles | yes | own | yes, Passengers through the eyes of the people aboard | see "Not yet" | |
+| X-ray | no | no | in Free | no | only the ship has something going on behind her plating |
+
+*Own*: made for a subject that comes from a mile up, in `src/jet/cams.js` and `src/jet/main.js`. Names and order are the same.
+
+## The directors
+
+- **Classic** (highway) is wide enough to understand. It follows the front of the chain reaction: the hardest of what is about to happen and what has just happened, preferring what is near. A shot lasts 3 to 5 s and ends on a blow if it can. The camera stays on one side of the road unless the other is much better. The subject keeps to the middle third with room in front of it.
+- **Action** stays tight. **Wide** shows everything.
+- **Impact** works out who will meet whom, stands close and low before it happens, and eases into slow motion when the speed is on Auto. **Impact, drone** does the same from above and glides to the next one if it is near.
+- **Blame** is one uncut shot that goes from whoever hits to whoever is hit.
+
+## Turning by hand
+
+While a director or a style is at work, a drag turns round the subject, or turns the head in a view from on board; pinch or wheel go nearer and farther. It stays that way until the next cut, which is held back while a finger is down and for 1.5 s after, for ten seconds at most. It works while paused and in the replay. In Touch mode the finger belongs to the tool. `src/cams/grip.js` does this on the finished picture, so directors need not know.
+
+## Place
+
+Choose *Place*, fly with the gestures of the free camera, press *Set here*. *On the ground* it stays; *On the vehicle* it rides along, in the vehicle's own axes. Then: tracking, slow follow, zoom, move, forget. Up to four for each mode, kept between visits, usable live and in the replay. One that rides with tracking on turns to whatever is about to hit it.
+
+## How it works
+
+| File | Role |
+|---|---|
+| `studio.js` | `Studio`: runs a camera, chooses where to stand, steps aside when something stops in front, keeps the lens out of things. The comment at its top describes the host |
+| `impact.js` | the directors |
+| `styles.js` | the nine styles, chase, ground, drone, overhead, inside |
+| `place.js`, `grip.js` | placed cameras; the hand on a director's picture |
+| `predict.js` | who will hit whom, from positions, speeds and braking |
+| `kit.js`, `steady.js` | springs; following a moving target evenly; the even clock |
+| `list.js`, `tray.js`, `wear.js` | names and order; the tray; putting a shot onto a three.js camera |
+| `src/road/`, `src/jet/`, `src/ship/cam-host.js` | highway, aircraft and ship as the crew sees them |
+
+A shot is found by trying a handful of places (`KINDS` in `studio.js`) at several moments of the next three seconds: is anything in the way, will something drive through it, is there clutter right in front of the lens? The cheapest wins.
+
+### Why pictures tremble, and what to do
+
+- **Ease offsets, not positions**, and when a target moves use `trail()`, `chase()` or `Turn`. The usual `x += (b - x) * (1 - exp(-k * dt))` trails behind by a distance that depends on the length of that very frame, and frames are never equally long.
+- **Film what is drawn.** Physics runs in fixed steps; bodies are drawn between two of them. A camera that follows the raw position trembles against them.
+- **Know how old a position is.** The ship's pose is worked out every twelfth step, up to 20 cm behind her plates; `between()` in `src/ship/main.js` makes up for it.
+- **Follow every picture**, also those in which physics made no step. In slow motion that is most of them.
+- **Carry a camera on the average of many points**, not on three that may vibrate.
+- **Hand out even time.** `Clock` smooths the frame times a browser reports.
+
+### Adding a camera
+
+A style: a function in `STYLE` that returns `{ pos, look, fov, ... }`, a line in `list.js`, and its id in the mode's list. A kind of director's shot: a line in `KINDS` and its name in the lists at the top of `impact.js`. A mode: a host, a `Tray`, a `Grip`, and `wear()`.
+
+## Measuring
+
+```sh
+node docs/tools/shot.mjs road /tmp/x "import('/docs/tools/cam-probe.js').then(m => m.suite({ cams: [['auto', 0]], fail: 'jack' }))"
+node docs/tools/shot.mjs jet /tmp/x "import('/docs/tools/smooth.js').then(m => m.suite([['news'], ['cabin', 1]]))"
+node docs/tools/shot.mjs jet /tmp/x "__jet.fail('wing')" "drag .5 .4 .8 .4" shot release "wheel 300" shot
+node docs/tools/forecast.mjs        # do the predictions come true?
+node docs/tools/pacing.mjs          # what the even clock does for a screen that misses frames
+```
+
+`cam-probe.js` (highway) reports how often the subject is hidden or outside, cuts, and cost. `smooth.js` runs with uneven frame times and reports the tremble in pixels. `seq 6 .5` takes a picture every half second: look at them like a film editor.
+
+## Known gaps
+
+- Long lens and Passer-by are hidden in up to a quarter of the time when trucks queue in front of them.
+- Blame needs about a second to glide to the next one, during which its subject is outside the picture.
+- An aircraft that breaks up does not fall where it was going to: Impact corrects its aim all the way down, and now and then a tree gets in the way.
+- Not judged on a real phone yet.

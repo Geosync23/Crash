@@ -1,42 +1,53 @@
-/* The cameras of the highway: a director with three styles, and a handful you can choose yourself.
+/* The cameras of the highway. What they show and how they move is in src/cams, shared by all modes; the free camera is here.
 
-     const C = new Cams(camera, controls, () => context)
-     context: { S, scene: { x, side, r, x0, x1 } | null, hero (vehicle), bangs, real, rt, slow, hot, cam, style, lag, shake, rescue }
-     C.set(name)   C.update()   C.focus  a point worth lighting   C.cut = true  forces a new shot   C.look  { yaw, pitch } inside a car */
+     const C = new Cams(camera, controls, ctx)     ctx() -> { S, tape, W, hero, ask(take), real, rt, slow, lag, shake, rescue }
+     C.set(name, view)   C.update()   C.cut = true  forces a new shot   C.focus  a point worth lighting   C.look  { yaw, pitch } on board
+     C.slow   the time scale the director asks for, or 0      C.tag   caption or ''      C.driver   [vehicle, seat] whose eyes we use, or null
+     C.places, C.setHere()                                    see src/cams/place.js                                                  */
 import * as THREE from 'three';
-import { centre, slope, height, laneD, XO, DECK, EDGE, END } from './lay.js';
-const { sin, cos, abs, min, max, hypot, atan, PI, sign } = Math, V3 = THREE.Vector3, clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t;
-const ORDER = [['shoulder', 'mast', 'bank', 'bridge', 'follow'], ['low', 'chase', 'ditch', 'wheel', 'low', 'over'], ['heli', 'along', 'far', 'heli']];
+import { Studio } from '../cams/studio.js';
+import { Places } from '../cams/place.js';
+import { Grip } from '../cams/grip.js';
+import { trail } from '../cams/steady.js';
+import { wear, setHere } from '../cams/wear.js';
+import { STYLES, DIRECTORS, row, STYLED } from '../cams/list.js';
+import { centre, height, laneD } from './lay.js';
+import { RoadHost } from './cam-host.js';
+const V3 = THREE.Vector3, { sin, exp } = Math;
+export const IDS = ['auto', 'orbit', 'place', 'chase', 'inside', 'ground', 'drone', 'over', 'rescue'];
+const VIEWS = { auto: DIRECTORS, chase: ['Standard', 'Close, low', 'High, far', 'Looking back'], inside: ['Driver', 'Dashcam', 'Passenger', 'Back seat'], ground: ['Passer-by', 'In its path', 'Hill'], drone: ['Follow', 'Along the queue'] };
+export const viewsOf = id => VIEWS[id] || [];
 export class Cams {
-  constructor(camera, controls, ctx) { this.c = camera; this.o = controls; this.ctx = ctx; this.focus = new V3(); this.p = new V3(); this.t = new V3(); this.at = new V3(); this.cut = true; this.name = 'auto'; this.look = { yaw: 0, pitch: 0 }; this.jolt = new V3(); this.n = 0; this.until = 0; this.track = true; this.hv = new V3(); this.seed = 1; }
-  r() { this.seed = this.seed * 16807 % 2147483647; return this.seed / 2147483647; }
-  hit(x, y, z, but = -1, m = 0) { const S = this.ctx().S; if (y < height(x, z) + .15) return true; for (let i = 0; i < S.N; i++) { if (!S.mode[i] || S.group[i] === but) continue; const a = i * 3; if (x < S.wlo[a] - m || x > S.whi[a] + m || z < S.wlo[a + 2] - m || z > S.whi[a + 2] + m || y < S.wlo[a + 1] - m || y > S.whi[a + 1] + m) continue; if (m > .2 || S.inside(i, x, y, z, 0, 0, 0) >= 0) return true; } return false; }
-  blocked(a, b, but) { let n = 0; for (let k = 1; k < 9; k++) { const t = k / 9.6; if (this.hit(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t), but)) n++; } return n; }
-  hero(o = this.hv) { const { S, hero, scene } = this.ctx(), i = hero; if (i >= 0 && S.mode[i]) { const a = i * 3; return o.set(S.P[a], S.P[a + 1], S.P[a + 2]); } const x = scene?.x ?? 0; return o.set(x, 1, centre(x) + (scene?.side ?? 1) * laneD(1.5)); }
-  /* a road frame at the hero: x along its carriageway, d outwards */
-  spot(k, x, d, y, o) { const X = clamp(x, -END - 60, END + 60), z = centre(X) + d; return o.set(X, y + (k ? height(X, z) : 0), z); }
-  plan(kind) { /* where a tripod could stand, best of several */
-    const { S, hero } = this.ctx(), h = this.hero(), i = hero, d = h.z - centre(h.x), s = sign(d) || 1, u = i >= 0 ? sign(S.V[i * 3]) || S.dir[i] || 1 : 1, v = i >= 0 ? S.V[i * 3] : 0, L = []; const add = (x, D, y, fov, w = 0) => L.push([x, D, y, fov, w]);
-    if (kind === 'shoulder') for (const q of [16, 22, 30, -15]) add(h.x + v * .7 + u * q, s * (EDGE + 2.2), 2.1, 40, q < 0 ? 1 : 0); else if (kind === 'bank') for (const q of [10, 24, 38, -18]) add(h.x + v * .6 + u * q, s * (41 + (q & 7)), 3.2, 40); else if (kind === 'mast') for (const q of [26, 36, -30]) add(h.x + v * .5 + u * q, s * 2, 13, 42); else if (kind === 'bridge') add(XO - sign(XO - h.x) * 7.9, clamp(d, -27, 27), DECK + 2.6, 30); else if (kind === 'low') for (const [q, e] of [[9, 2.7], [11, -2.7], [7, 3.8], [-7, 3], [13, 0]]) add(h.x + v * .45 + u * q, d + e, .55, 60); else if (kind === 'ditch') for (const q of [8, 14, -8]) add(h.x + v * .4 + u * q, s * 1.5, .7, 62); else if (kind === 'far') add(h.x + 40 * u, -s * 74, 17, 32);
-    let b = null, bs = 1e9; for (const q of L) { const p = this.spot(kind !== 'bridge', q[0], q[1], q[2], new V3()); let c = q[4] + (S.info.some((e, k) => k >= S.fixed0 && k < S.fixed1 && S.kind[k] === 'sign' && abs(e.x - q[0]) < 8 && e.dir === s && kind !== 'mast') ? 6 : 0) + (this.hit(p.x, p.y, p.z, -1, 1.2) ? 20 : 0) + this.blocked(p, h, i >= 0 ? S.group[i] : -1) * 2 + this.r() * .8; if (c < bs) { bs = c; b = { p, fov: q[3], c }; } } return b; }
-  choose() { const c = this.ctx(), h = this.hero(), O = ORDER[c.style] || ORDER[0]; let k, best = null; for (let e = 0; e < O.length; e++) { k = O[this.n++ % O.length]; if (k === 'bridge' && (abs(h.x - XO) > 170 || abs(h.x - XO) < 22)) continue; if ((k === 'chase' || k === 'wheel' || k === 'follow') && c.hero < 0) continue; if (!c.hot && (k === 'low' || k === 'ditch') && this.n % 2) continue; const q = this.plan(k); if (q && q.c > 5) { best ||= { kind: k, ...q }; continue; } best = { kind: k, ...(q || {}) }; break; } best ||= { kind: 'heli' }; this.shot = best; this.a0 = this.r() * 6.28; this.born = c.real; this.until = c.real + ({ low: 4.2, wheel: 4, chase: 4.6, ditch: 4.4 }[best.kind] || 6); }
-  set(n) { if (n !== this.name || n === 'auto') this.cut = true; this.name = n; this.look.yaw = this.look.pitch = 0; this.o.enabled = n === 'orbit'; if (n === 'orbit') { this.o.target.copy(this.focus); if (this.c.position.distanceTo(this.focus) > 170 || this.c.position.distanceTo(this.focus) < 4) this.c.position.copy(this.focus).add(this.p.set(-22, 13, 20)); } }
+  constructor(camera, controls, ctx) { this.c = camera; this.o = controls; this.ctx = ctx; this.focus = new V3(); this.at = new V3(); this.t = new V3(); this.cut = true; this.name = 'auto'; this.view = 0; this.look = { yaw: 0, pitch: 0 }; this.jolt = new V3(); this.track = true; this.host = new RoadHost(ctx); this.crew = new Studio(this.host); this.places = this.crew.places = new Places('road'); this.slow = 0; this.tag = ''; this.driver = null; this.cutNow = false; this.grip = new Grip(controls.domElement, { on: () => (this.name === 'auto' || STYLED.has(this.name)) && !ctx().touching, K: () => 1 }); }
+  clear() { this.host.clear(); this.cut = true; }
+  /* a drag belongs to the hand on the director's picture */
+  get gripped() { return this.grip.x.on(); }
+  get free() { return this.name === 'orbit' || this.name === 'place' && this.places.setting; }
+  get aboard() { return this.name === 'inside' || this.name === 'place' && !this.free && this.places.cur?.on === 'ride'; }
+  set(n, view = 0) { const was = this.free; if (n !== this.name || view !== this.view) this.cut = true; this.name = n; this.view = view; this.look.yaw = this.look.pitch = 0; this.freeing(was); }
+  /* the free camera takes over from where the lens is now, unless that is too far away or too close to turn around anything */
+  freeing(was) { const on = this.free; this.o.enabled = on; if (this.name === 'place') this.setTrack(this.places.on === 'ride'); if (!on || was) return; this.o.target.copy(this.focus); const d = this.c.position.distanceTo(this.focus); if (d > 170 || d < 4) this.c.position.copy(this.focus).add(this.t.set(-22, 13, 20)); this.c.up.set(0, 1, 0); }
+  placing() { const was = this.wasFree; this.cut = true; this.freeing(was && this.free); this.wasFree = this.free; }
+  setHere() { const ok = setHere(this.c, this.places, this.host, this.ctx().hero, this.t); if (ok) { this.o.enabled = false; this.cut = true; } return ok; }
   setTrack(on) { this.track = on; this.o.enablePan = !on; this.o.maxDistance = on ? 260 : 700; }
+  subject() { return this.free ? this.ctx().hero : this.crew.point || this.crew.subject; }
+  /* where the thing we look at has been drawn, for docs/tools/smooth.js */
+  shown() { const q = this.host.at(this.free ? this.ctx().hero : this.crew.subject); return q ? [q.x, q.y, q.z] : [0, 0, 0]; }
+  kindName() { return this.crew.kind; }
+  hero(o = this.at) { const { S, hero: i } = this.ctx(), q = this.host.at(i); if (q) return o.set(q.x, q.y, q.z); /* as drawn, between two steps of the physics */ const x = S.scene?.x ?? 0; return o.set(x, 1, centre(x) + (S.scene?.side ?? 1) * laneD(1.5)); }
   update() {
-    const c = this.ctx(), { S, rt, real } = c, cam = this.c, h = this.hero(), i = (this.name === 'inside' || this.name === 'dash') && S.tug[c.hero] >= 0 ? S.tug[c.hero] : c.hero, n = this.name, tall = cam.aspect < 1; cam.position.sub(this.jolt); this.jolt.set(0, 0, 0); if (this.cut) this.focus.copy(h); else this.focus.lerp(h, 1 - Math.exp(-rt * (this.focus.distanceTo(h) > 60 ? 20 : 7))); const f = this.focus; let fov = 45, stiff = 5, p = this.p, t = this.t.copy(f); const wide = tall ? 1.35 : 1;
-    if (n === 'orbit') { if (this.track) { const q = this.was ? this.at.copy(f).sub(this.was) : this.at.set(0, 0, 0); if (q.length() < 40) { this.o.target.add(q); cam.position.add(q); } this.o.target.lerp(f, 1 - Math.exp(-rt * 3)); } (this.was ||= new V3()).copy(f); this.o.update(); const g = height(cam.position.x, cam.position.z) + .5; if (cam.position.y < g) cam.position.y = g; cam.fov = 50; cam.updateProjectionMatrix(); this.cut = false; this.shake(c, .5); return; } this.was = null;
-    if ((n === 'inside' || n === 'dash') && i >= 0 && S.spec[i]?.seats.length) { const s = S.spec[i], q = s.seats.find(e => e.driver) || s.seats[0] || { x: 0, y: .5, z: 0 }, d = n === 'dash'; const e = S.point(i, d ? q.x + .72 : q.x + .08, q.y + (d ? .70 : .64), d ? 0 : q.z), R = S.R, m = i * 9; const o = S.frameOf(i, c.lag, new Float64Array(12)); p.set(e[0] - S.V[i * 3] * c.lag, e[1] - S.V[i * 3 + 1] * c.lag, e[2] - S.V[i * 3 + 2] * c.lag); const M = this.m4 ||= new THREE.Matrix4(); M.set(-0 + o[2], o[1], -o[0], 0, o[5], o[4], -o[3], 0, o[8], o[7], -o[6], 0, 0, 0, 0, 1); cam.position.copy(p); cam.quaternion.setFromRotationMatrix(M).multiply((this.q4 ||= new THREE.Quaternion()).setFromEuler((this.eu ||= new THREE.Euler(0, 0, 0, 'YXZ')).set(this.look.pitch - (d ? .05 : .03), this.look.yaw, 0))); cam.fov = tall ? 82 : d ? 74 : 68; cam.updateProjectionMatrix(); this.cut = false; this.shake(c, .8); return; }
-    let kind = n; if (n === 'auto') { const b = this.shot, now = real; if (this.cut || !b || now > this.until || (now - this.born > 2.4 && c.jump)) { this.choose(); this.cut = true; } kind = this.shot.kind; } c.jumped?.();
-    const s = sign(h.z - centre(h.x)) || 1, u = i >= 0 ? sign(S.V[i * 3]) || S.dir[i] : 1, age = real - (this.born || 0), sl = atan(slope(h.x)), X = c.scene?.x ?? h.x;
-    if (kind === 'rescue') { const q = c.rescue?.active ? c.rescue.focus() : null; if (q) { const a = real * .06; p.set(q[0] - cos(a) * 15, q[1] + 6, q[2] - sin(a) * 15); t.set(...q); } else { p.set(f.x - 20, 12, f.z + 18); } stiff = 2; }
-    else if (kind === 'chase' || kind === 'follow') { const a = i * 9, L = i >= 0 ? S.half[i * 3] : 2, vx = i >= 0 ? S.V[i * 3] : 1, vz = i >= 0 ? S.V[i * 3 + 2] : 0, v = hypot(vx, vz); if (!this.cd || this.cut) this.cd = [u * cos(sl), u * sin(sl)]; if (v > 3) { const k = 1 - Math.exp(-rt * 2); this.cd[0] += (vx / v - this.cd[0]) * k; this.cd[1] += (vz / v - this.cd[1]) * k; } const e = kind === 'chase' ? L + 5.4 * wide : -(L + 10), l = hypot(...this.cd) || 1; p.set(f.x - this.cd[0] / l * e, f.y + 2.1 + L * .35, f.z - this.cd[1] / l * e); t.y += .6; fov = 60; stiff = 9; const my = i >= 0 ? S.group[i] : -1; for (let q = 0; q < 5 && this.hit(p.x, p.y, p.z, my, .35); q++) p.y += 1.1; }
-    else if (kind === 'wheel') { p.set(f.x - u * 1.5 + cos(sl) * u * 3.2, f.y + .35, f.z - s * 4.1); if (this.hit(p.x, p.y, p.z, -1, .3)) p.y += 2.4; fov = 66; stiff = 9; }
-    else if (kind === 'over') { p.set(f.x - .1, f.y + 46 * wide, f.z + .1); fov = 45; stiff = 3; }
-    else if (kind === 'heli') { const a = this.a0 + age * .05, R = (62 + min(40, (c.scene?.r || 0) * .35)) * wide; p.set(f.x + cos(a) * R, 27 + 6 * sin(this.a0), f.z + sin(a) * R * .8); fov = 42; stiff = 2; }
-    else if (kind === 'along') { p.set(f.x + u * 58 * wide - u * age * 2, 19, centre(f.x + u * 58) + s * 9); t.set(f.x - u * 12, 0, centre(f.x) + s * 12); fov = 44; stiff = 2; }
-    else if (kind === 'drone') { const a = c.scene?.x0 ?? h.x - 120, b = c.scene?.x1 ?? h.x + 120, w = max(80, b - a), q = (real * 11 / w) % 2, k = q < 1 ? q : 2 - q, x = a - 20 + (w + 40) * k, dr = q < 1 ? 1 : -1; if (abs(x - (this.dx ?? x)) > 40) this.cut = true; this.dx = x; p.set(x, 13 + 3 * sin(real * .3), centre(x) + s * 6 * sin(real * .17)); t.set(x + dr * 26, 0, centre(x + dr * 26) + s * 8); f.lerp(t, .5); fov = 58; stiff = 3; }
-    else if (kind === 'side') { const x = this.sx === undefined || abs(this.sx - h.x) > 70 || this.cut ? this.sx = h.x + u * 14 : this.sx, z = centre(x) + s * (EDGE + 1.2); p.set(x, height(x, z) + 1.65, z); fov = 48; stiff = 20; }
-    else { const b = this.shot; p.copy(b.p); fov = b.fov * (tall ? 1.35 : 1); const d = p.distanceTo(f); fov *= clamp(22 / d, .55, 1.15); stiff = 30; if (this.blocked(p, f, i >= 0 ? S.group[i] : -1) > 2 && age > 1.4) this.until = min(this.until, real + .35); }
-    const g = height(p.x, p.z) + .45; if (p.y < g) p.y = g; if (this.cut) { cam.position.copy(p); this.at.copy(t); } else { const k = 1 - Math.exp(-rt * stiff); cam.position.lerp(p, k); this.at.lerp(t, 1 - Math.exp(-rt * 9)); } cam.up.set(0, 1, 0); cam.lookAt(this.at); cam.fov = min(95, fov); cam.updateProjectionMatrix(); this.cut = false; this.shake(c, 1); }
+    const g = this.grip, h = this.host; g.before(this.c); this.shoot(); const i = this.crew.subject, on = (this.name === 'seat' || this.name === 'wreck') && !this.free; g.after(this.c, this.ctx().rt, { id: i, at: i => { const q = h.at(i); return q && [q.x, q.y, q.z]; }, inside: on, frame: i => { const F = h.frameOf(i); return F && new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(this.t.set(...F.x), new V3(...F.y), new V3(...F.z))).toArray(); }, ground: height, solid: p => h.inside(p, .5, 0) });
+  }
+  shoot() {
+    const c = this.ctx(), { rt, real, S } = c, cam = this.c; cam.position.sub(this.jolt); this.jolt.set(0, 0, 0); this.slow = 0; this.tag = ''; this.driver = null; this.cutNow = false; this.wasFree = this.free;
+    if (this.free) { this.follow(c, cam); this.cut = false; this.shake(c, .5); return; } this.was = null;
+    if (this.cut) { this.crew.cut(); this.cut = false; } const f = { rt, real, now: c.now, speed: c.slow, aspect: cam.aspect, look: this.look }; let q = this.crew.frame(this.name, this.view, f); if (!q) { this.crew.cut(); q = this.crew.frame('chase', 0, f) || this.crew.frame('auto', 0, f); if (!q) return; }
+    this.slow = q.slow; this.tag = q.tag; this.cutNow = q.cut; wear(cam, q, this.t); if (q.q && (this.name === 'inside' || this.name === 'seat')) this.driver = [q.who, q.seat?.n ?? -1];
+    const s = this.crew.S; if (s) { const k = q.cut ? 1 : 1 - exp(-rt * (this.focus.distanceTo(this.t.set(s.x, s.y, s.z)) > 60 ? 20 : 7)); this.focus.lerp(this.t.set(s.x, s.y, s.z), k); if (this.name === 'drone' && this.view === 1) this.focus.set(q.p[0] + q.d[0] * 24, 0, q.p[2] + q.d[2] * 24); } this.shake(c, this.name === 'top' || this.name === 'news' || this.name === 'over' ? 0 : q.q ? .7 : .8);
+  }
+  /* have everything thought through once before it matters, so that the first cut in earnest does not stutter */
+  rehearse() { const n = this.name, v = this.view; for (let k = 0; k < 3; k++) for (const id of ['auto', 'doc', 'phone', 'cctv', 'ground']) for (const w of id === 'auto' ? [0, 1, 2, 3] : [0]) { this.set(id, w); this.cut = true; this.update(); } this.set(n, v); this.cut = true; }
+  /* fly it yourself */
+  follow(c, cam) { const h = this.hero(), f = this.focus, rt = c.rt; { const w = this.hw ||= h.clone(), r = f.distanceTo(h) > 60 ? 20 : 7; if (w.distanceTo(h) > 12) w.copy(h); if (this.cut) f.copy(h); else f.set(trail(f.x, w.x, h.x, r, rt), trail(f.y, w.y, h.y, r, rt), trail(f.z, w.z, h.z, r, rt)); w.copy(h); } if (this.track) { const q = this.was ? this.t.copy(f).sub(this.was) : this.t.set(0, 0, 0); if (q.length() < 40) { this.o.target.add(q); cam.position.add(q); } this.o.target.lerp(f, 1 - exp(-rt * 3)); } (this.was ||= new V3()).copy(f); this.o.update(); const g = height(cam.position.x, cam.position.z) + .5; if (cam.position.y < g) cam.position.y = g; cam.fov = 50; cam.updateProjectionMatrix(); }
   shake(c, k) { const s = c.shake * c.shake * .11 * k; if (s < 1e-4) return; const t = c.real * 19 * (c.slow < .4 ? .35 : 1); this.jolt.set(sin(t * 1.7) * s, sin(t * 2.3 + 1) * s, sin(t * 1.9 + 4) * s); this.c.position.add(this.jolt); this.c.rotateZ(sin(t * 1.3 + 2) * s * .07); }
 }
