@@ -69,11 +69,11 @@ export class Mesh {
       const g = [V(-x, -y, s * Z, -u, -u, s), V(x, -y, s * Z, u, -u, s), V(x, y, s * Z, u, u, s), V(-x, y, s * Z, -u, u, s)]; s > 0 ? this.q(g[0], g[1], g[2], g[3]) : this.q(g[0], g[3], g[2], g[1]); f.push({ a, e, g });
     }
     if (!u) return; const [p, m] = f, A = [p.a, m.a], E = [p.e, m.e], G = [p.g, m.g]; // 0 = plus side, 1 = minus side
-    this.seam(c, A, E, G);
+    this.seam(A, E, G);
   }
-  seam(c, A, E, G) { // edges and corners of a softened block; the winding is checked against the outside
+  seam(A, E, G) { // edges and corners of a softened block; the winding is checked against the outside
     const P = this.pos, N = this.nrm, tri = (a, b, d) => { const x = P[b * 3] - P[a * 3], y = P[b * 3 + 1] - P[a * 3 + 1], z = P[b * 3 + 2] - P[a * 3 + 2], u = P[d * 3] - P[a * 3], v = P[d * 3 + 1] - P[a * 3 + 1], w = P[d * 3 + 2] - P[a * 3 + 2]; const s = (y * w - z * v) * N[a * 4] + (z * u - x * w) * N[a * 4 + 1] + (x * v - y * u) * N[a * 4 + 2]; s >= 0 ? this.t(a, b, d) : this.t(a, d, b); }, Q = (a, b, d, e) => { tri(a, b, d); tri(a, d, e); };
-    void c; for (const s of [0, 1]) { // s: which x side
+    for (const s of [0, 1]) { // s: which x side
       const a = A[s]; // -y-z, +y-z, +y+z, -y+z
       const e = (t, z) => E[t][s ? (z ? 1 : 0) : (z ? 2 : 3)], g = (t, y) => G[t][s ? (y ? 3 : 0) : (y ? 2 : 1)];
       Q(a[1], a[2], e(0, 1), e(0, 0)); Q(a[0], a[3], e(1, 1), e(1, 0)); Q(a[2], a[3], g(0, 0), g(0, 1)); Q(a[1], a[0], g(1, 0), g(1, 1));

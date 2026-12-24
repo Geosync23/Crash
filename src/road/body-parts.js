@@ -25,7 +25,7 @@ export function build(v, q, M, G) {
 function bodywork(v, L, q, M, G, ox, nested = false) {
   const d = L.body, S = shapeOf(d), hl = d.L / 2, big = d.W > 2.25, id = nested ? {} : L.ids, B = k => id[k] || 0, base = nested ? M.bone : 0;
   M.o[0] += ox; G.o[0] += ox;
-  const near = q === 2, far = q === 0, dent = L.dents * .55 + (L.wreck || 0), gloss = lerp(.36, .1, L.gloss), paint = (col, o) => M.set({ k: MAT.PAINT, col, r: gloss, ao: 1, dent, wear: L.rust || 0, ...o });
+  const near = q === 2, far = q === 0, dent = L.dents * (big || L.livery ? .1 : .5) + (L.wreck || 0), gloss = lerp(.36, .1, L.gloss), paint = (col, o) => M.set({ k: MAT.PAINT, col, r: gloss, ao: 1, dent, wear: L.rust || 0, ...o });
   const two = L.two, c1 = L.paint, c2 = L.paint2, odd = key => (L.odd === key ? L.oddColor : c1);
   const plain = (col, r = .6, k = 0, ao = 1) => M.set({ k, col, r, ao, dent: 0, wear: 0 }), bone = k => { M.bone = nested ? base : B(k); };
   const hasHood = hl - d.xA > .4, top = Math.max(d.yRF, d.yRR) + d.crown;
@@ -43,12 +43,11 @@ function bodywork(v, L, q, M, G, ox, nested = false) {
     bone(key); const g = near ? gap : 0, X = []; let a = x0 - g, b = x1 + g; const len = a - b; if (len < .02) return;
     const n = far ? Math.max(1, Math.round(len / 1.6)) : near ? Math.max(2, Math.round(len / (big ? .4 : .2))) : Math.max(1, Math.round(len / (big ? 1.2 : .6))); for (let i = 0; i <= n; i++) X.push([a - len * i / n, 0]);
     for (const xw of S.arches) { const m = far ? 3 : near ? 12 : 6, A = []; for (let i = 0; i <= m; i++) { const x = xw + S.RA * Math.cos(Math.PI * i / m); if (x < a && x > b) A.push([x, 1]); } if (xw + S.RA > b && xw - S.RA < a) { for (let i = X.length - 1; i >= 0; i--) if (i && i < X.length - 1 && Math.abs(X[i][0] - xw) < S.RA + .03) X.splice(i, 1); X.push(...A); for (const e of [xw + S.RA, xw - S.RA]) if (e < a && e > b) X.push([e + (e > xw ? 1e-4 : -1e-4), 0]); } }
-    X.sort((p, r) => r[0] - p[0]); const xs = X.map(p => p[0]), at = Math.abs, lows = xs.map(x => Math.max(S.low(x), d.sill * 0 + S.low(x)));
+    X.sort((p, r) => r[0] - p[0]); const xs = X.map(p => p[0]), lows = xs.map(x => Math.max(S.low(x), d.sill * 0 + S.low(x)));
     for (const [t0, t1, c, k, r] of bands) {
       const T = [t0, ...keys.filter(t => t > t0 + .02 && t < t1 - .02), t1]; paint(col && k === MAT.PAINT ? col : c, { k, r, dent: dent * dn });
       const us = xs.map(x => s * S.uAt(x)), hs = xs.map(x => S.H(x));
       M.sheet((x, t, i) => { let xi = x, u, h, lo; if (i != null && xs[i] === x) { u = us[i]; h = hs[i]; lo = lows[i]; } else { u = s * S.uAt(xi); h = S.H(xi); lo = i != null ? lows[i] : S.low(xi); } return S.shell(u, Math.min(h, Math.max(lo, lerp(d.sill, h, t)))); }, xs, T, [0, .12, s], {});
-      void at;
     }
     if (!far) { paint(col || bands[bands.length - 1][2]); lip(xs.map(x => s * S.uAt(x))); }
   };
@@ -57,11 +56,10 @@ function bodywork(v, L, q, M, G, ox, nested = false) {
   const xNose = S.at(L.uB)[0], xTail = L.hasCab ? -hl + .0 : S.at(L.uBR)[0];
 
   // nose and tail wrap round the corners, so they run along u
-  const wrap = (u0, u1, y0, y1, key, o = {}) => { bone(key); const len = Math.abs(u1 - u0), n = far ? 4 : near ? Math.max(6, Math.round(len / .11)) : Math.max(5, Math.round(len / .28)), U = [...new Set([...steps(u0, u1, n)])], ny = o.rows || (near ? 5 : far ? 1 : 2); M.sheet((u, t) => { const x = S.at(Math.abs(u))[0], a = typeof y0 === 'function' ? y0(x) : y0, b = typeof y1 === 'function' ? y1(x) : y1, y = lerp(a, b, t), p = S.shell(u, y); if (o.out) { const n = S.at(Math.abs(u)), f = o.out * (o.round ? Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) : 1); p[0] += n[2] * f; p[2] += Math.sign(u || 1) * n[3] * f; } return p; }, U, steps(0, 1, ny), o.dir || [1, .1, 0], {}); };
+  const wrap = (u0, u1, y0, y1, key, o = {}) => { bone(key); const len = Math.abs(u1 - u0), n = far ? 4 : near ? Math.max(6, Math.round(len / .11)) : Math.max(5, Math.round(len / .28)), U = o.edge ? [...new Set([...steps(u0, u1, n), ...[-1, -.84, -.62, -.45, -.3, 0, .3, .45, .62, .84, 1].filter((_, i) => near || !far && i % 2 || i === 0 || i === 5 || i === 10).map(e => e * S.uh)])].sort((a, b) => a - b) : steps(u0, u1, n), ny = o.rows || (near ? 5 : far ? 1 : 2); M.sheet((u, t) => { const x = S.at(Math.abs(u))[0], a = typeof y0 === 'function' ? y0(x) : y0, b = typeof y1 === 'function' ? y1(x) : y1, y = lerp(a, b, t), p = S.shell(u, y); if (o.out) { const n = S.at(Math.abs(u)), f = o.out * (o.round ? Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) : 1); p[0] += n[2] * f; p[2] += Math.sign(u || 1) * n[3] * f; } return p; }, U, steps(0, 1, ny), o.dir || [1, .1, 0], {}); };
   const tailU = (v0) => (v0 < 0 ? -1 : 1) * (S.U - Math.abs(v0)), wrapR = (v0, v1, y0, y1, key, o = {}) => { bone(key); const len = Math.abs(v1 - v0), n = far ? 4 : near ? Math.max(4, Math.round(len / .12)) : Math.max(3, Math.round(len / .3)), ny = o.rows || (near ? 5 : far ? 1 : 2); M.sheet((w, t) => { const x = S.at(S.U - Math.abs(w))[0], b = typeof y1 === 'function' ? y1(x) : y1, y = lerp(y0, b, t), u = tailU(w), p = S.shell(u, y); if (o.out) { const n = S.at(S.U - Math.abs(w)), f = o.out * (o.round ? Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) : 1); p[0] += n[2] * f; p[2] += Math.sign(w || 1) * n[3] * f; } return p; }, steps(v0, v1, n), steps(0, 1, ny), [-1, .1, 0], {}); };
   const yb = L.yb, ybR = L.ybR, chromeB = L.bumper === 'chrome', ybF = chromeB || L.bumper === 'plastic' ? Math.max(d.chin + .12, yb - .16) : d.chin;
-  paint(two === 'lower' || two === 'band' ? (two === 'lower' && !L.clad ? c2 : c1) : c1); wrap(-L.uB, L.uB, yb, x => S.H(x), ''); if (!far) lip(steps(-L.uB, L.uB, near ? 16 : 8));
-  if (two === 'lower') void 0;
+  paint(two === 'lower' || two === 'band' ? (two === 'lower' && !L.clad ? c2 : c1) : c1); wrap(-L.uB, L.uB, yb, x => S.H(x), '', { edge: 1 }); lip(steps(-L.uB, L.uB, near ? 16 : 8));
   // bumpers: body-coloured skin, black plastic, or a chrome bar over a dark valance
   if (chromeB || L.bumper === 'plastic') {
     plain('#202123', .8); wrap(-L.uB, L.uB, d.chin, yb - .01, '', { rows: 1 }); M.set(chromeB ? { k: MAT.CHROME, col: CHROME, r: .12, dent } : { k: 0, col: '#26282b', r: .7, dent }); wrap(-L.uB, L.uB, yb - (chromeB ? .15 : .19), yb - .0, 'bumpF', { out: .055, round: chromeB, rows: near ? 4 : 2 });
@@ -77,7 +75,7 @@ function bodywork(v, L, q, M, G, ox, nested = false) {
     flank(s, x, xTail, '');
     if (L.hasCab) continue;
     // rear quarter round the corner to the lid
-    const u1 = S.U - L.uBR, uT = L.uT; if (u1 > uT) { paint(two === 'lower' ? c1 : c1); wrapR(s * u1, s * uT, ybR, x => S.H(x), ''); }
+    const u1 = S.U - L.uBR, uT = L.uT; if (u1 > uT) { paint(c1); wrapR(s * u1, s * uT, ybR, x => S.H(x), ''); }
   }
   // tail face
   if (!L.hasCab) {
@@ -93,17 +91,17 @@ function bodywork(v, L, q, M, G, ox, nested = false) {
     if (L.clad || L.flareBox) { if (L.clad) plain('#26282a', .75); else paint(two === 'lower' ? c2 : c1); M.sheet((a, t) => { const p = rim(a, S.RA + t * .055); p[2] += s * (t > .5 ? .008 : .022); return p; }, A, [0, 1], [0, 0, s], { flat: 1 }); }
   }
   // bonnet, scuttle, boot
-  const hoodCol = L.odd === 'bonnet' ? L.oddColor : two === 'band' || two === 'lower' ? c1 : c1;
+  const hoodCol = L.odd === 'bonnet' ? L.oddColor : c1;
   if (hasHood) {
     const e = .84, sa = near ? [-e, -.7, -.62, -.5, -.3, 0, .3, .5, .62, .7, e] : far ? [-1, 0, 1] : [-e, -.45, 0, .45, e], aa = near ? steps(.04, .97, 9) : far ? [0, .5, 1] : steps(.04, .97, 4);
     paint(hoodCol); bone('hood'); M.sheet(S.hood, sa, aa, UP, { buckle: (i, j) => Math.sin(Math.PI * clamp((j - .05) / .95)) ** .8 * (1 - .35 * Math.abs(i * 2 - 1)) });
-    if (!far) { paint(c1); for (const s of [1, -1]) { bone('wing' + (s > 0 ? 'R' : 'L')); M.sheet(S.hood, s > 0 ? [e + hair, .93, 1] : [-1, -.93, -e - hair], [0, ...aa, 1], UP, {}); } M.bone = base; M.sheet(S.hood, near ? steps(-e, e, 6) : [-e, 0, e], [0, .04 - hair], UP, {}); plain(DARK, .8); M.sheet(S.hood, [-e, 0, e], [.97 + hair, 1], UP, {}); }
+    if (!far) { paint(c1); for (const s of [1, -1]) { bone('wing' + (s > 0 ? 'R' : 'L')); M.sheet(S.hood, s > 0 ? [e + hair, .93, 1] : [-1, -.93, -e - hair], [0, ...aa, 1], UP, {}); } M.bone = base; M.sheet(S.hood, sa, [0, .04 - hair], UP, {}); plain(DARK, .8); M.sheet(S.hood, sa, [.97 + hair, 1], UP, {}); }
     if (L.stripe === 'twin' || L.stripe === 'single') { paint(L.stripeColor); bone('hood'); const W = L.stripe === 'single' ? [[-.2, .2]] : [[-.3, -.06], [.06, .3]]; for (const [a, b] of W) if (!far) M.sheet(S.hood, [a, (a + b) / 2, b], aa, UP, { off: .004, buckle: (i, j) => Math.sin(Math.PI * clamp((j - .05) / .95)) ** .8 * (1 - .35 * Math.abs(i * (b - a) + a)) }); }
     if (near && d.power) { plain(DARK, .8); bone('hood'); const p = S.hood(0, .2); M.box([p[0], p[1] + .012, 0], [.02, .012, d.W * .1], .004); }
   } else { paint(c1); M.bone = base; M.sheet(S.hood, near ? steps(-1, 1, 8) : [-1, 0, 1], [0, 1], UP, {}); }
   if (!L.hasCab) {
     if (L.rear === 'bed') bed(M, L, S, near, far, paint, plain, bone, base);
-    else { const deck = L.rear === 'deck', e = deck ? .86 : 1, sa = near ? steps(-e, e, 8) : far ? [-1, 0, 1] : steps(-e, e, 2), aa = deck ? near ? steps(.03, 1, 6) : far ? [0, 1] : steps(.03, 1, 2) : [0, 1]; paint(L.odd === 'boot' ? L.oddColor : c1); bone(L.rear === 'cargo' ? '' : 'lid'); if (far && !deck) void 0; M.sheet(S.deck, sa, aa, UP, { buckle: (i, j) => (deck ? Math.sin(Math.PI * j) * .7 : 0) }); if (deck && !far) { paint(c1); M.bone = base; for (const s of [1, -1]) M.sheet(S.deck, s > 0 ? [e + hair, 1] : [-1, -e - hair], [0, ...aa], UP, {}); M.sheet(S.deck, [-e, 0, e], [0, .025], UP, {}); if (L.stripe === 'twin' || L.stripe === 'single') { paint(L.stripeColor); bone('lid'); for (const [a, b] of L.stripe === 'single' ? [[-.2, .2]] : [[-.3, -.06], [.06, .3]]) M.sheet(S.deck, [a, b], aa, UP, { off: .004 }); } } }
+    else { const deck = L.rear === 'deck', e = deck ? .86 : 1, sa = near ? steps(-e, e, 8) : far ? [-1, 0, 1] : steps(-e, e, 2), aa = deck ? near ? steps(.03, 1, 6) : far ? [0, 1] : steps(.03, 1, 2) : [0, 1]; paint(L.odd === 'boot' ? L.oddColor : c1); bone(L.rear === 'cargo' ? '' : 'lid'); M.sheet(S.deck, sa, aa, UP, { buckle: (i, j) => (deck ? Math.sin(Math.PI * j) * .7 : 0) }); if (deck && !far) { paint(c1); M.bone = base; for (const s of [1, -1]) M.sheet(S.deck, s > 0 ? [e + hair, 1] : [-1, -e - hair], [0, ...aa], UP, {}); M.sheet(S.deck, [-e, 0, e], [0, .025], UP, {}); if (L.stripe === 'twin' || L.stripe === 'single') { paint(L.stripeColor); bone('lid'); for (const [a, b] of L.stripe === 'single' ? [[-.2, .2]] : [[-.3, -.06], [.06, .3]]) M.sheet(S.deck, [a, b], aa, UP, { off: .004 }); } } }
   } else { paint(c1); M.bone = base; M.quad([-hl, d.sill, -d.W / 2 + .02], [-hl, d.sill, d.W / 2 - .02], [-hl, S.H(-hl), d.W / 2 - .02], [-hl, S.H(-hl), -d.W / 2 + .02], [-1, 0, 0]); }
   cabin(v, L, S, q, M, G, { paint, plain, bone, base, B: nested ? () => 0 : B, two, c1, c2, hasHood, nested });
   if (!far) { fittings(v, L, S, near, M, { paint, plain, bone, base, hasHood, nested, top }); if (!nested) inside(v, L, S, near, M, { plain, base, hasHood }); else { plain('#17181a', .9, 0, .5); M.box([(d.xA + d.xC) / 2, S.H(0) - .12, 0], [(d.xA - d.xC) / 2 - .1, .05, d.W * .38]); } }
@@ -153,7 +151,7 @@ function cabin(v, L, S, q, M, G, X) {
       for (const [x0, x1, key] of list) {
         const bk = key === 'doorF' || key === 'doorB' ? key + n : '', real = bk && !busL; bone('');
         if (x0 - a > .002) { skin(ti || a === 0 ? pillC === '#121315' && a === 0 ? '#121315' : pillC : black || L.kind === 'bus' ? '#121315' : pillC); M.sheet(f, [a, x0], [lo2, ...(near ? [t0, (t0 + t1) / 2, t1] : []), hi], O); }
-        bone(real ? bk : ''); skin(multi || L.kind === 'bus' ? c1 : c1); M.sheet(f, [x0, x1], [lo2, t0], O); skin(roofC); M.sheet(f, near ? steps(x0, x1, 2) : [x0, x1], [t1, hi], O); pane(key + n, f, x0, x1, t0, t1, O, real ? bk : '', 3, rows);
+        bone(real ? bk : ''); skin(c1); M.sheet(f, [x0, x1], [lo2, t0], O); skin(roofC); M.sheet(f, near ? steps(x0, x1, 2) : [x0, x1], [t1, hi], O); pane(key + n, f, x0, x1, t0, t1, O, real ? bk : '', 3, rows);
         if (near && !nest) { const k = L.chrome && L.kind !== 'bus' ? 1 : 0; if (k) M.set({ k: MAT.CHROME, col: CHROME, r: .15, dent: 0, wear: 0 }); else plain('#0f1011', .5); bone(real ? bk : ''); M.sheet(f, [x0, x1], [t0 - .025, t0], O, { off: .006 }); }
         a = x1;
       }
@@ -230,7 +228,7 @@ function fittings(v, L, S, near, M, X) {
     for (const s of [1, -1]) for (const [xa, xb, key] of L.doorsAt) { if (L.kind === 'bus') continue; const x = xb + .15, y = lerp(d.sill, S.H(x), big ? .5 : .82), p = S.shell(s * S.uAt(x), y); bone(key + (s > 0 ? 'R' : 'L')); L.chrome ? M.set(chrome) : plain(L.era === 's10' ? L.paint : '#1b1c1e', .3); M.box([p[0], p[1], p[2] + s * .012], [.075, .012, .014], .005); }
     bone(''); plain('#0e0f10', .8); const x = d.xR - S.RA - .13, fy = lerp(d.sill, S.H(x), .74); if (x > -hl + d.tailLen * .7) { patch(M, (a, b) => S.shell(S.uAt(a), b), x, fy, .075, .075, { n: 14, pow: 5, out: [0, 0, 1], off: .001 }); M.set({ k: MAT.PAINT, col: L.paint, r: .25 }); patch(M, (a, b) => S.shell(S.uAt(a), b), x, fy, .069, .069, { n: 14, pow: 5, out: [0, 0, 1], off: .003 }); }
   }
-  if (L.kind === 'bus') { bone(''); M.set({ k: MAT.SIGN, col: '#ffffff', r: .3 }); if (L.livery !== 'coach') M.sheet((a, t) => S.front(a, .84 + t * .12), steps(-.6, .6, 2), [0, 1], [1, 0, 0], { off: .02, uv: [uvOf('dest')[2], uvOf('dest')[1], uvOf('dest')[0], uvOf('dest')[3]] }); for (let i = 0; i < 2; i++) if (near) { M.set(dark); const x = L.xB + .02; void x; } plain('#0e0f10', .6); if (near) { const xa = L.door0, xb = L.xB; bone('doorFR'); for (const t of [.33, .66]) { const x = lerp(xa, xb, t); void x; } const m = (xa + xb) / 2, p = S.shell(S.uAt(m), .8); M.box([p[0], (d.sill + S.H(m)) / 2, p[2] + .004], [.018, (S.H(m) - d.sill) / 2 - .02, .006]); } }
+  if (L.kind === 'bus') { bone(''); M.set({ k: MAT.SIGN, col: '#ffffff', r: .3 }); if (L.livery !== 'coach') M.sheet((a, t) => S.front(a, .84 + t * .12), steps(-.6, .6, 2), [0, 1], [1, 0, 0], { off: .02, uv: [uvOf('dest')[2], uvOf('dest')[1], uvOf('dest')[0], uvOf('dest')[3]] }); plain('#0e0f10', .6); if (near) { const xa = L.door0, xb = L.xB; bone('doorFR'); const m = (xa + xb) / 2, p = S.shell(S.uAt(m), .8); M.box([p[0], (d.sill + S.H(m)) / 2, p[2] + .004], [.018, (S.H(m) - d.sill) / 2 - .02, .006]); } }
   bone('');
 }
 const chromeB = L => L.bumper === 'chrome' || L.bumper === 'plastic';
@@ -271,7 +269,6 @@ function inside(v, L, S, near, M, X) {
   const bus = L.kind === 'bus', sc = L.seatStyle, soft = near ? .05 : 0; let prev = null;
   for (const s of v.seats) {
     const x = s.x - ox, y = s.y, z = s.z, sw = bus ? .2 : L.bench && prev !== s.x ? w * .92 : big ? .25 : Math.min(.25, d.W * .135); if (L.bench && prev === s.x) { continue; } prev = s.x; const zz = L.bench ? 0 : z, col = bus ? ['#2f4f7a', '#7a2f3a', '#2f6b5a'][sc] : c, hb = big || bus ? .36 : .31;
-    if (!near && bus && !s.who && (Math.round(x * 3) & 1)) { /* every second empty seat is enough from here */ }
     plain(col, .85, lit, .85); M.box([x + .08, y - .09, zz], [.24, .075, sw], soft); M.box([x - .19, y + hb - .1, zz], [.065, hb, sw * .96], soft, { pitch: .16 }); if (near) { if (!bus && !L.open && y + .78 < (d.yRF + .02)) M.box([x - .3, y + hb * 2 - .05, zz], [.045, .09, sw * .5], .035); if (sc === 1 && !bus) { plain('#e8e4d8', .85, lit); M.box([x - .115, y + hb - .08, zz], [.01, hb * .8, sw * .35], .008, { pitch: .16 }); } plain('#151617', .9, lit); M.box([x + .04, (y - .16 + fl) / 2, zz], [.18, Math.max(.02, (y - .16 - fl) / 2), sw * .6]); }
   }
   if (L.floor2) { plain('#8f979b', .7, lit, .7); const y = L.floor2 - .47; M.box([(x1 + d.xA) / 2 - .1, y, 0], [(d.xA - x1) / 2 - .15, .05, w], 0); }

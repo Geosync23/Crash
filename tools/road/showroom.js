@@ -1,8 +1,9 @@
 /* Showroom for the Highway vehicles. ?shot=queue|line|close|crash|trailers|night|loose|bench and
-   &seed= &from= &n= &sub=type,type &trailer= &truck= &bike= &towed= &cam=x,y,z,tx,ty,tz,fov choose what is shown.
+   &seed= &from= &n= &sub=type,type &trailer= &truck= &bike= &towed= &cam=x,y,z,tx,ty,tz,fov
+   &quality=low &haze &noworker choose what is shown.
    window.ready resolves when the picture is complete; window.stats holds numbers. Drag to look around. */
 import * as THREE from 'three';
-import { makeFleet, bind, carry } from '../../src/road/fleet.js';
+import { makeFleet } from '../../src/road/fleet.js';
 import { figure } from '../../src/road/figures.js';
 const q = new URLSearchParams(location.search), shot = q.get('shot') || 'queue', num = (k, d) => (q.has(k) ? +q.get(k) : d), night = shot === 'night' || q.has('night');
 const R = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); R.setPixelRatio(num('dpr', 1)); R.setSize(innerWidth, innerHeight, false); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = night ? 1.1 : 1.0; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.info.autoReset = false;
@@ -12,7 +13,7 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 20), new THREE.Sha
 { const s = new THREE.Scene(); s.add(dome); const p = new THREE.PMREMGenerator(R); scene.environment = p.fromScene(s, 0, .1, 1000).texture; scene.add(dome); scene.environmentIntensity = night ? 1.4 : .85; }
 const sun = new THREE.DirectionalLight(night ? '#9db8ff' : '#fff0d8', night ? .25 : 3.4); sun.position.set(20, 30, 24); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
 { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#4b4d4f'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 26000; i++) { const v = 55 + Math.random() * 55 | 0; g.fillStyle = `rgba(${v},${v},${v + 2},.35)`; g.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(200, 200); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: .92 })); m.receiveShadow = true; scene.add(m); }
-const F = makeFleet(num('seed', 5), {}), V = F.view(scene, null, { max: num('max', 320), tune: q.has('tune') ? JSON.parse(q.get('tune')) : {} }); V.night = night ? 1 : 0;
+const haze = q.has('haze') ? await import('../../src/jet/sky.js') : null, F = makeFleet(num('seed', 5), { quality: q.get('quality') || 'high' }), V = F.view(scene, haze, { ...(q.has('noworker') ? { workers: 0 } : {}), max: num('max', 320), tune: q.has('tune') ? JSON.parse(q.get('tune')) : {} }); V.night = night ? 1 : 0;
 const cars = []; let slot = 0;
 const place = (P, x, z, yaw = 0, out = new Float32Array(P.length)) => { const c = Math.cos(yaw), s = Math.sin(yaw); for (let i = 0; i < P.length; i += 3) { out[i] = P[i] * c + P[i + 2] * s + x; out[i + 1] = P[i + 1]; out[i + 2] = -P[i] * s + P[i + 2] * c + z; } return out; };
 export function add(v, x, z, yaw = 0, o = {}) {
@@ -31,12 +32,11 @@ const list = () => { const n = num('n', 60), from = num('from', 0), L = []; for 
 const row = (L, per, gx, gz, o) => { const rows = []; let r = [], w = 0; for (const v of L) { const l = v.L + (v.tows ? v.tows.L + .5 : 0); if (w + l > per && r.length) { rows.push(r); r = []; w = 0; } r.push([v, w, l]); w += l + gx; } if (r.length) rows.push(r); rows.forEach((r, j) => r.forEach(([v, at, l], i) => add(v, per / 2 - at - v.L / 2, j * -gz, 0, o ? o(i + j * 13, v) : {}))); return rows.length; };
 const camQ = q.get('cam'); if (camQ) { const c = camQ.split(',').map(Number); look(...c); }
 if (shot === 'queue' || shot === 'night') { row(list(), num('per', 58), 1.1, num('gap', 3.3)); if (!camQ) night ? look(33, 3.4, 9, 6, .2, -9, 42) : look(26, 13, 26, 1, 0, -12, 40); }
-if (shot === 'line') { const L = list(); let z = 0; const per = num('cols', 6), g = num('gap', 2.9); L.forEach((v, i) => add(v, (i / per | 0) * -num('rowgap', 7.5), (i % per - (per - 1) / 2) * g, num('yaw', 0))); if (!camQ) look(9.5, 3.4, 8.5, -.6, .5, 0, 38); void z; }
+if (shot === 'line') { const L = list(); const per = num('cols', 6), g = num('gap', 2.9); L.forEach((v, i) => add(v, (i / per | 0) * -num('rowgap', 7.5), (i % per - (per - 1) / 2) * g, num('yaw', 0))); if (!camQ) look(9.5, 3.4, 8.5, -.6, .5, 0, 38); }
 if (shot === 'close') { add(list()[0], 0, 0, 0, { lights: num('lights', 0) }); if (!camQ) look(5.2, 1.7, 4.4, 0, .65, 0, 34); }
 if (shot === 'crash') { const L = list(), C = [{ front: .8 }, { rear: .7, front: .3 }, { side: .55 }, { roof: .55, roll: Math.PI }, { front: 1.2 }, { roof: .4, front: .5 }, { side: .4, roll: 1.5 }, { front: .4, rear: .4 }]; if (q.has('w')) { const c = JSON.parse(q.get('w')); C.length = 0; C.push(c); } const per = num('cols', 4); L.forEach((v, i) => add(v, (i / per | 0) * -7.2, (i % per - (per - 1) / 2) * num('gap', 3.6), num('yaw', .0) + (q.has('w') ? 0 : ((i * 37) % 10 - 5) * .04), { crash: { k: i, ...C[i % C.length] }, soot: i % 7 === 4 ? .55 : 0, lights: num('lights', 0) })); if (!camQ) look(9, 4.2, 9.5, -2.5, .4, 0, 40); }
 if (shot === 'bench') { const n = num('n', 300); for (let i = 0; slot < n; i++) { const lane = i % 6; add(F.spec(i), -(i / 6 | 0) * 9 - 4, (lane - 2.5) * 3.6); } look(14, 6, 10, -60, 0, 0, 50); }
 if (shot === 'loose') { const v = list()[0], e = add(v, 0, 0, 0); v.parts.forEach((p, i) => { e.on[i] = 0; }); V.pose(e.slot, e.P, e.on, e.pn); const m = new THREE.Matrix4(); v.parts.forEach((p, i) => { const k = num('spread', .7), d = [p.c[0] * (1 + k), Math.max(p.h[1], p.c[1] * (1 + k * .9)), p.c[2] * (1 + k * 1.9)]; m.makeRotationFromEuler(new THREE.Euler(i % 3 * .1, 0, i % 2 * .1)).setPosition(...d); V.free(e.slot, i, m); }); v.seats.forEach((s, k) => { if (!s.who) return; V.person(e.slot, k, figure(s).parts.map((p, i) => new THREE.Matrix4().makeTranslation(p.c[0] + (s.x > 0 ? 0 : 0), p.c[1] + 1.4 + i * .0, p.c[2]))); }); if (!camQ) look(6.5, 3, 6.5, 0, .8, 0, 40); }
-void bind; void carry;
 const draw = t => { V.sync(cam, t); R.info.reset(); R.render(scene, cam); };
 window.V = V; window.THREE = THREE; window.cars = cars;
 window.ready = (async () => { for (let i = 0; i < 6; i++) { V.sync(cam, .9); await V.ready(); } draw(.9); draw(.9); window.stats = { ...V.info, calls: R.info.render.calls, trianglesAll: R.info.render.triangles, errors: R.info.programs?.some(p => p.diagnostics) }; document.getElementById('t').textContent = JSON.stringify(window.stats); return window.stats; })();

@@ -124,7 +124,7 @@ export function body(t, R) {
     const a = rows[i], b = rows[i + 1], t = clamp((a[0] - x) / (a[0] - b[0])), lack = need - lerp(a[1], b[1], t); if (lack <= .002) break; a[1] += lack * (1.05 - t * .5); b[1] += lack * (.55 + t * .5);
   }
   // openings in the cabin side, as fractions from windscreen to rear glass
-  const cab = xA - xC, S = x => clamp((xA - x) / cab), front = xF - d.archR - .06, door0 = Math.min(xA + .02, front), n2 = t.doors;
+  const cab = xA - xC, S = x => clamp((xA - x) / cab), front = xF - d.archR - .06, door0 = heavy && t.sub !== 'school' ? xA - .03 : Math.min(xA + .02, front), n2 = t.doors;
   let xB = heavy ? xA - 1.2 : t.sub === 'limo' ? xA - 1.25 : n2 === 4 ? lerp(Math.max(xRF, xRR), Math.min(xRF, xRR), t.rows > 2 ? .24 : .34) : Math.max(xA - 1.35, xC + .12);
   if (n2 === 4) xB = Math.min(xB, door0 - .85);
   let xD2 = n2 === 4 ? Math.max(xB - (t.limo ? 1 : 1.02), xC + .08, xR + (t.rows > 2 ? .1 : -.06)) : null;
