@@ -15,7 +15,7 @@ export class Care {
   constructor(R, E) { this.R = R; this.E = E; this.w = R.w; this.teams = []; this.list = null; }
   join(q) { q.st = 'idle'; q.rest = 0; q.i = this.teams.length; this.teams.push(q); }
   get left() { return this.list ? this.list.filter(p => p.st === 'down').length : 0; }
-  gather() { const own = new Set(this.E.people.map(p => p.P)), L = this.E.people.filter(p => p.how !== 'ok'); for (const u of this.R.hurt || []) if (u.person && !own.has(u.person) && !u.seen) L.push({ c: u.person.body, P: u.person, how: 'lost', st: 'down', x: u.x, z: u.z, sec: -1 }); return L; }
+  gather() { const own = new Set(this.E.people.map(p => p.P)), L = this.E.people.filter(p => p.how !== 'ok'); for (const u of this.R.hurt || []) if (u.person && !own.has(u.person) && !u.seen) L.push({ c: u.person.body, P: u.person, how: 'lost', st: 'down', x: u.x, z: u.z, sec: -1 }); /* whoever went through a wall is a matter for the owner of the building */ for (const p of L) if (p.sec < 0 && this.R.wall(p.x, this.w.height(p.x, p.z) + .6, p.z)) p.skip = 1e9; return L; }
   step(dt, s) {
     if (!this.E.up || !(dt > 0)) return; this.list ||= this.gather(); this.E.hard = this.hard ||= []; this.hard.length = 0; for (const q of this.teams) { if (s < q.t) continue; for (let u = min(dt, .4); u > 1e-6; u -= .1) this.team(q, min(u, .1), s); this.draw(q); if (q.st !== 'idle') for (const m of q.men) this.hard.push(m.live); }
   }
