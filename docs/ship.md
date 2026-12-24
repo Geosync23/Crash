@@ -8,7 +8,7 @@ Code: `src/ship/`. The simulation files (`ship.js`, `ship-sim.js`, `flood.js`, `
 
 - **Set-up**: speed 3 to 24 knots, angle 0 to 90 degrees (0 is bows on, 90 a graze), waves from flat to absurd, three kinds of iceberg (Pinnacle, Slab, Dome), watertight doors and pumps on or off.
 - **Run**: a side view of the hull filling up, dials for trim, list and water aboard, a claim that climbs. Auto speed slows down for impacts and fast-forwards while nothing much happens; by hand from 1/400 to 60x.
-- **Cameras**: Director, Free, Flooding, Cutaway, Saloons, Cabins, Machinery, Bridge, Odd angles, Underwater, Drone. Tapping the active one shows its next view.
+- **Cameras**: Director, Free, Flooding, Cutaway, Saloons, Cabins, Machinery, Bridge, Odd angles, Underwater, Drone, and Rescue once the service is out. Tapping the active one shows its next view.
 - **Replay** of the whole sinking, frame by frame if wanted.
 
 ## The failures
@@ -25,6 +25,36 @@ Code: `src/ship/`. The simulation files (`ship.js`, `ship-sim.js`, `flood.js`, `
 | Boats | Snap a boat rope: listed, but disabled in this version because the lifeboats it needs are not merged yet |
 
 The wave slider also works during the run.
+
+## The sea rescue
+
+*Send rescue* in the bottom bar calls the Port of Claims Coast Rescue; *Send more* adds two boats. If nobody calls, they come five seconds after she has gone, or when the claim form would be due for a ship that stays afloat. The form then waits until everybody within reach has been fetched, for at most 100 seconds.
+
+| Who | What they do |
+|---|---|
+| Two, later four, fast boats | Swimmers first, then people on lifeboats and rafts. While she floats and is steady they lie alongside, a hand goes up a net and wakes people, who climb down one by one. Full boats unload at the cutter. |
+| The cutter *Due Diligence* | Fires first (two monitors), then leans on a hull that lists, then takes in swimmers. Carries everybody. |
+| The helicopter | People on high decks or on the hull, then swimmers far from a boat. A basket for four, lowered onto the cutter. |
+| The press | In the way. It has no righting bag. |
+
+When she is about to go (little freeboard, steep trim, a wave, the back broken) everybody backs off. A boat that is turned over loses its people into the water; the bag on its arch rights it. The others take the passengers off a boat that is damaged.
+
+| File | Role |
+|---|---|
+| `coastguard-hull.js` | `Hull`: a boat as a rigid body on a dozen floats; engine, rudder, station keeping, contact. `KIND` holds the figures |
+| `coastguard.js` | `Coastguard`: the call, who needs help, decisions, routes, helicopter and cable, fires, the track |
+| `coastguard-people.js` | Seats, and the poses of people on the way and aboard, as a function of time |
+| `coastguard-look.js` | Models, crews, water jets, lights, wash. The only file that draws |
+| `coastguard-cams.js` | The five views, and what the director uses |
+
+Things to know:
+
+- It has its own random numbers. As long as nobody calls, a crash is bit for bit what it was without it.
+- Somebody in its care has `P.guard` set (the index of the vessel) and their body parts at rest, so that `ship-cargo.js` and `swim.js` skip them.
+- `cargo.boats` is optional. Anything floating of type `lboat`, `raft` or `rib` is recognised, and people in it are fetched. If `cargo.boats.leave(person)` exists, it is called when somebody is taken.
+- For boarding, doors from the deckhouse to the open decks are added to `LINKS` of `ways.js`, and taken out again by `reset()`.
+- `f.cool` on a fire is its history of being put out; `failures.js` reads it, so that the replay burns again.
+- The replay has a track of its own (`tr`, ten samples a second) and a list per person of who was taken where and when (`chain`).
 
 ## How it works
 
@@ -82,5 +112,7 @@ Add the names of its views to `VIEWS` in `cams.js`, its button to `CAMS` in `shi
 
 - Lifeboats, davits and an evacuation are being built on another branch.
 - Replays of the ship cannot be saved to a file.
-- The ship has no rescue scene, touch damage or physics settings.
+- The ship has no touch damage or physics settings.
+- Far below the surface a sunken hull can be thrown about at absurd speeds by the simulation. Nobody sees it; the rescue service ignores a wreck below 26 m or faster than 22 m/s.
+- People who go down inside the ship are out of the rescuers' reach.
 - `canGlide` relies on the time of last contact, which ice does not refresh; see the gap noted in [physics.md](physics.md).

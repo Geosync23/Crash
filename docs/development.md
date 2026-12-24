@@ -25,6 +25,7 @@ npm install --no-save three@0.180.0 @fontsource-variable/archivo@5.3.1
 | `docs/tools/check.mjs` | does every module parse? |
 | `docs/tools/headless.mjs` | fly and crash an aircraft without graphics, print a report and a checksum |
 | `docs/tools/shot.mjs` | drive the real game in Chromium without a graphics card, take pictures, profile |
+| `docs/tools/ship-rescue.mjs` | sink the ship without graphics and count whom the rescue service fetches |
 | `docs/tools/solver.mjs` | compare or rebuild the WebAssembly solvers |
 
 ### Syntax
@@ -66,7 +67,7 @@ With `?manual` in the address, the page draws nothing by itself. A test decides 
 | Object | Mode | Useful members |
 |---|---|---|
 | `__jet` | aircraft | `G`, `S`, `F`, `J`, `tick(rt)`, `fail(key)`, `reset()`, `pick(craft)`, `setCam(id, view)`, `setTs('auto' or '1' ...)`, `watch()`, `leave()`, `tape`, `world`, `cargo`, `midair(how)`, `callRescue()`, `rescue`, `sam`, `saveReplay()`, `openReplay(blob)`, `Tune`, `R3` |
-| `__ship` | ship | `G`, `M`, `S`, `J`, `tick`, `go()`, `again()`, `toSetup()`, `mis.fire(key)`, `setCam`, `setTs`, `watch()`, `leave()`, `tape`, `cams`, `O`, `W`, `I` |
+| `__ship` | ship | `G`, `M`, `S`, `J`, `tick`, `go()`, `again()`, `toSetup()`, `mis.fire(key)`, `guard`, `setCam`, `setTs`, `watch()`, `leave()`, `tape`, `cams`, `O`, `W`, `I` |
 | `__tl` | cars; exists without `manual` too | `G`, `W`, `tick`, `loadTest(n)`, `start()`, `back()`, `detonate()`, `goPlace('town')`, `setCam`, `setTs`, `watch()`, `leave()`, `rep`, `stage` |
 
 ```js

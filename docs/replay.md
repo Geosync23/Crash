@@ -65,6 +65,8 @@ Rules:
 - Everything visible must come back correctly when scrubbing backwards.
 - Anything that changes the ground must go through `world.mark()` or the soil's log.
 
+The ship's rescue service keeps its own track, `guard.tr` in `src/ship/coastguard.js`; see [ship.md](ship.md).
+
 ## The file format
 
 `src/jet/tape-file.js`. Layout: the text `TLREPLAY`, major and minor version, two zero bytes, the length of the index, the index as JSON, then sections. Each section is squeezed with the browser's own deflate if that helps. Positions are stored as differences in steps of 1/512 m.

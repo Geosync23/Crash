@@ -1,6 +1,6 @@
 # Architecture
 
-Total Loss is about 97 ES modules served as they are. There is no bundler, no transpiler, no framework and no package file. The only library is three.js 0.180.0, found through an import map in `index.html`.
+Total Loss is about 103 ES modules served as they are. There is no bundler, no transpiler, no framework and no package file. The only library is three.js 0.180.0, found through an import map in `index.html`.
 
 ## The parts
 
@@ -32,6 +32,7 @@ flowchart TD
   sim --> shell
   sim --> flood[flood.js]
   ship --> ocean[ship/ocean.js]
+  ship --> guard[ship/coastguard*.js<br/>sea rescue]
   ship --> ice[ice.js]
   ship --> loose
 ```

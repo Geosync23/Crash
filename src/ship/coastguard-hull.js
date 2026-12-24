@@ -73,7 +73,7 @@ export class Hull {
     w[0] = m[0] * w0 + m[1] * w1 + m[2] * w2; w[1] = m[3] * w0 + m[4] * w1 + m[5] * w2; w[2] = m[6] * w0 + m[7] * w1 + m[8] * w2; this.move(dt); this.knock *= 1 - min(1, dt * 1.5);
   }
   move(dt) { const { q, w, c, v, p } = this, [x, y, z, s] = q, h = dt / 2; q[0] += h * (w[0] * s + w[1] * z - w[2] * y); q[1] += h * (w[1] * s + w[2] * x - w[0] * z); q[2] += h * (w[2] * s + w[0] * y - w[1] * x); q[3] -= h * (w[0] * x + w[1] * y + w[2] * z); const l = 1 / hypot(q[0], q[1], q[2], q[3]); for (let k = 0; k < 4; k++) q[k] *= l; const cx = c[0] + v[0] * dt, cy = c[1] + v[1] * dt, cz = c[2] + v[2] * dt, g = this.K.cg; this.mat(); const m = this.m; p[0] = cx - m[1] * g; p[1] = cy - m[4] * g; p[2] = cz - m[7] * g; c[0] = cx; c[1] = cy; c[2] = cz; }
-  shift(x, y, z) { const { p, c } = this; p[0] += x; p[1] += y; p[2] += z; c[0] += x; c[1] += y; c[2] += z; }
+  shift(x, y, z) { const { p, c } = this; if (!isFinite(x + y + z)) return; p[0] += x; p[1] += y; p[2] += z; c[0] += x; c[1] += y; c[2] += z; }
 
   hit(r, n, depth, u, mu = .2, inv = 0) {
     const { v, w, m, J } = this, M = this.K.m + this.load * 80, [rx, ry, rz] = r, [nx, ny, nz] = n, ux = v[0] + w[1] * rz - w[2] * ry - u[0], uy = v[1] + w[2] * rx - w[0] * rz - u[1], uz = v[2] + w[0] * ry - w[1] * rx - u[2], un = ux * nx + uy * ny + uz * nz, want = min(depth * 4, 2.2); if (un >= want) return 0;

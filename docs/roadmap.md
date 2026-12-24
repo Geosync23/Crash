@@ -15,7 +15,6 @@ None of this is in the version described here.
 
 ## Wished for next
 
-- **Coast Guard** for the ship: arrives after she has sunk, or earlier when called. Pulls people from the water, fights fires, tries to come alongside, and can get caught in it.
 - **Trains in the city map**, once the train mode stands by itself.
 - **More modes** after the trains. Not decided yet.
 
