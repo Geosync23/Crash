@@ -15,7 +15,7 @@ export const LINKS = [
   ...[['engine', 'gen'], ['gen', 'pantry'], ['pantry', 'hold'], ['hold', 'fstore']].map(([a, b], i) => ({ a, b, ax: 'x', c: [BHX[i + 2], 2.25, LOWDOOR(i + 2)], h: [0, .98, .46], door: ['doors', i + 1] })),
   ...[['suites', 'bar', -8], ['bar', 'hall', -1.5], ['hall', 'saloon', 2.25]].map(([a, b, x]) => ({ a, b, ax: 'x', c: [x, 9.6, 0], h: [0, 1.2, 1.9] }))];
 const PANES = { low: [-20.3, 15.3, 17, 9.12, 10.46, 6], up: [-13.1, 12.2, 14, 11.95, 13.02, 4.2], top: [7.85, 13.2, 5, 14.52, 15.72, 4.2] }, OF = { suites: 'low', bar: 'low', hall: 'low', saloon: 'low', upper: 'up', bridge: 'top' };
-export function window_(r, x) { const k = OF[r.id]; if (!k) return null; const [lo, hi, n, y0, y1, z] = PANES[k], p = (hi - lo) / n; let i = floor((min(r.x1 - .8, max(r.x0 + .8, x)) - lo) / p); i = min(n - 1, max(0, i)); let c = lo + (i + .5) * p; if (c < r.x0 + .3) c += p; if (c > r.x1 - .3) c -= p; return { x: c, y0, y1, z: k === 'low' ? min(z, half(c, 9) - .06) : z }; }
+export function window_(r, x) { const k = OF[r.id]; if (!k) return null; const [lo, hi, n, y0, y1, z] = PANES[k], p = (hi - lo) / n; let i = floor((min(r.x1 - .8, max(r.x0 + .8, x)) - lo) / p); i = min(n - 1, max(0, i)); let c = lo + (i + .5) * p; if (c < r.x0 + .3) c += p; if (c > r.x1 - .3) c -= p; i = Math.round((c - lo) / p - .5); return { x: c, y0, y1, z: k === 'low' ? min(z, half(c, 9) - .06) : z, w: { low: .81, up: .56, top: .475 }[k], tier: k, i }; }
 const OPEN = new Set(['aft', 'fore', 'boatd', 'sun', 'roof']);
 export class Ways {
   constructor(sim, rooms) { this.T = sim; this.R = rooms; this.next = {}; this.far = {}; for (const r of rooms) { r.ways = LINKS.filter(l => l.a === r.id || l.b === r.id); r.out_ = OPEN.has(r.id); } }

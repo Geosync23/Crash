@@ -24,7 +24,7 @@ import { Waves, N, NC, makeFFT } from './waves.js';
 import { Patch } from './patch.js';
 import { SeaSky, Baker, GLHASH, PANO, hazeChunk, hazeUniforms, SUN, SUNCOL, SUNPOW } from './sky-sea.js';
 
-const QUAL = { low: { q: .4, G: 16, R: 128, det: .5, nx: 192, nz: 120, cell: 1.05, foam: 384, ssr: 10 }, phone: { q: .65, G: 16, R: 128, det: 1, nx: 192, nz: 120, cell: 1.05, foam: 512, ssr: 12 }, high: { q: 1, G: 32, R: 256, det: 1, nx: 320, nz: 192, cell: .8, foam: 1024, ssr: 28 } };
+const QUAL = { low: { q: .4, G: 16, R: 128, det: .5, nx: 192, nz: 120, cell: 1.05, foam: 384, ssr: 10 }, phone: { q: .65, G: 16, R: 128, det: 1, nx: 192, nz: 120, cell: 1.05, foam: 512, ssr: 9 }, high: { q: 1, G: 32, R: 256, det: 1, nx: 320, nz: 192, cell: .8, foam: 1024, ssr: 28 } };
 const FS = 'out vec2 u; void main(){ u=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }';
 const LIN = /* glsl */`uniform vec2 uNF; float lin(float d){ return uNF.x*uNF.y/(uNF.y-d*(uNF.y-uNF.x)); }`;
 // spline grid -> filterable maps
@@ -154,7 +154,7 @@ export class Ocean {
   }
   attach(comp) { for (const t of [comp.renderTarget1, comp.renderTarget2]) if (!t.depthTexture) { t.dispose(); t.depthTexture = new THREE.DepthTexture(t.width, t.height, THREE.UnsignedIntType); } }
   addWet(o) { this.wet.add(o); }
-  place(x, z, heading = 0) { this.patch.place(x, z, heading); this.clearFoam = true; this.lastI = null; }
+  place(x, z, heading = 0) { this.old = false; this.patch.place(x, z, heading); this.clearFoam = true; this.lastI = null; }
   setHull(fn) { this.patch.setHull(fn); } solid(fn) { this.patch.solid(fn); }
   disturb(x, z, r, vol, vx, vz) { this.patch.disturb(x, z, r, vol, vx, vz); } foam(x, z, r, a) { this.patch.foam(x, z, r, a); } swirl(x, z, r, s) { this.patch.swirl(x, z, r, s); }
   setVoid(m) { this.voidS.clear(); for (const x of [].concat(m || [])) { const P = x.geometry.attributes.position.array, I = x.geometry.index?.array, n = I ? I.length : P.length / 3; let V = 0; for (let i = 0; i < n; i += 3) { const [a, b, c] = [0, 1, 2].map(k => (I ? I[i + k] : i + k) * 3); V += P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) + P[a + 1] * (P[b + 2] * P[c] - P[b] * P[c + 2]) + P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]); } x.material = x.userData.own || (V < 0 ? this.voidF : this.voidM); /* own: a material that writes 1/near and far by itself */ x.frustumCulled = false; this.voidS.add(x); } }
@@ -165,12 +165,13 @@ export class Ocean {
   height(x, z, t) { return this.calm(x, z, t) + this.patch.height(x, z); }
   sample(x, z, t, out, y) { if (t !== undefined) this.waves.set(t); out = this.waves.sample(x, z, out, y); const p = this.patch, h = p.height(x, z), d = .5, a = p.height(x + d, z) - p.height(x - d, z), b = p.height(x, z + d) - p.height(x, z - d), sx = -out.nx / out.ny + a, sz = -out.nz / out.ny + b, l = 1 / Math.hypot(sx, sz, 1); out.h += h; out.nx = -sx * l; out.ny = l; out.nz = -sz * l; const f = p.flow(x, z, this.fl ||= {}); out.vx += f.vx; out.vz += f.vz; return out; }
   // Advance the live water. update() calls this; call it yourself (with draw: false) when stepping physics without drawing.
-  advance(dt, focus) { if (dt > 0) { const W = this.waves; this.patch.step(Math.min(dt, .1), focus?.x, focus?.z, (x, z) => W.height(x, z)); } this.fdt = (this.fdt || 0) + dt; }
+  /* on small devices the wake is moved on every second picture, by twice as much */
+  advance(dt, focus) { this.fdt = (this.fdt || 0) + dt; if (this.q < 1 && dt > 0 && dt < .04) { this.owed = (this.owed || 0) + dt; this.odd = !this.odd; if (this.odd) return; dt = this.owed; this.owed = 0; } if (dt > 0) { const W = this.waves; this.patch.step(Math.min(dt, .1), focus?.x, focus?.z, (x, z) => W.height(x, z)); this.old = false; } }
   update(cam, t, dt = 0, focus) {
-    const P = this.patch, U = this.U, b = this.b, W = this.waves; this.cam = cam; this.time = t; W.set(t); { const r = W.roll; if (r) { this.U.uRw.value.set(r.nx, r.nz, r.c, r.w); this.U.uRa.value.set(r.a, r.x, r.z, 0); } else this.U.uRa.value.x = 0; } if (!this.replaying) this.advance(dt, focus); cam.updateMatrixWorld(); U.uT.value = t; const fd = Math.min(this.replaying ? dt : this.fdt, .1); this.fdt = 0;
+    const P = this.patch, U = this.U, b = this.b, W = this.waves; this.cam = cam; this.time = t; if (this.half2) { const h = this.sun.shadow; h.autoUpdate = false; this.sk = !this.sk; if (this.sk) h.needsUpdate = true; } W.set(t); { const r = W.roll; if (r) { this.U.uRw.value.set(r.nx, r.nz, r.c, r.w); this.U.uRa.value.set(r.a, r.x, r.z, 0); } else this.U.uRa.value.x = 0; } if (!this.replaying) this.advance(dt, focus); cam.updateMatrixWorld(); U.uT.value = t; const fd = Math.min(this.replaying ? dt : this.fdt, .1); this.fdt = 0;
     for (let c = 0; c < NC; c++) this.spl.set(W.tex[c], c * N * N * 4); this.tC.needsUpdate = true; const B0 = this.B[0], B1 = this.B[1]; this.B.reverse(); for (let c = 0; c < NC; c++) { this.mA.uniforms.uL.value = c; b.pass(this.A, this.mA, c); }
     for (let c = 0; c < NC; c++) { const u = this.mB.uniforms; u.uL.value = c; u.uS.value = 1 / W.L[c]; u.tP.value = B0.texture; u.uDt.value = this.clearFoam ? 1e3 : fd; u.uTh.value.set(...this.fold[c]); B1.texture.generateMipmaps = c === NC - 1; b.pass(B1, this.mB, c); } U.tB.value = B1.texture;
-    const D = P.data, H = this.half, toH = THREE.DataUtils.toHalfFloat, T = this.h16 ||= (() => { const a = new Uint16Array(65536); for (let i = 0; i < 65536; i++) a[i] = toH((i - 32768) / 3276.8); return a; })(); for (let i = 0; i < H.length; i++) { const v = D[i] * 3276.8 + 32768.5; H[i] = T[v < 0 ? 0 : v > 65535 ? 65535 : v | 0]; } this.tW.needsUpdate = true;
+    if (!this.old || this.replaying) { this.old = true; const D = P.data, H = this.half, toH = THREE.DataUtils.toHalfFloat, T = this.h16 ||= (() => { const a = new Uint16Array(65536); for (let i = 0; i < 65536; i++) a[i] = toH((i - 32768) / 3276.8); return a; })(); for (let i = 0; i < H.length; i++) { const v = D[i] * 3276.8 + 32768.5; H[i] = T[v < 0 ? 0 : v > 65535 ? 65535 : v | 0]; } this.tW.needsUpdate = true; }
     const cx = P.wx((P.nx - 1) / 2, (P.nz - 1) / 2), cz = P.wz((P.nx - 1) / 2, (P.nz - 1) / 2); U.uPc.value.set(cx, cz, 0, 0); U.uPa.value.x = P.ax; U.uPa.value.y = P.az; const u = this.mF.uniforms, L = this.lastI; u.uShift.value.set(L ? (P.ix - L[0]) / P.nx : 9, L ? (P.iz - L[1]) / P.nz : 9); this.lastI = [P.ix, P.iz]; u.uDt.value = fd; u.uT.value = t; if (fd > 0 || this.clearFoam) { this.F.reverse(); u.tP.value = this.F[1].texture; b.pass(this.F[0], this.mF); } U.tF.value = this.F[0].texture; this.clearFoam = false;
     const c = cam.position, s = this.height(c.x, c.z); this.lens = this.dry ? 9 : c.y - s; this.under = this.lens < .9; this.sky.update(cam, t, focus, this.o.shadow || 48); this.tiles(cam);
   }
@@ -181,6 +182,8 @@ export class Ocean {
     for (const [a, k] of [[this.inst, 3], [this.cen, 2]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; } this.mesh.geometry.instanceCount = this.nTiles = n;
   }
   snapshot() { return this.patch.snapshot(); } restore(a, b, f) { this.patch.restore(a, b, f); }
+  // for a device that is struggling: shorter reflections, no glitter, shadows on every second picture
+  light() { if (this.lit) return; this.lit = true; const m = this.mesh.material; m.defines.SSR = 6; m.defines.SSRG = '1.7'; m.defines.SPARK = 0; m.needsUpdate = true; this.half2 = true; }
   dispose() { this.sky.dispose(); for (const t of [this.A, ...this.B, ...this.F, this.voidRT, this.tC, this.tW, this.rip]) t.dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
 // Closed mesh of a hull's inside from its cross-sections: rings[i] = [[x,y,z], ...] running port gunwale -> keel -> starboard gunwale.

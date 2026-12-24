@@ -10,8 +10,12 @@ import { rnd } from '../jet/shell.js';
 const { abs, min, max, hypot, floor, round, sqrt } = Math;
 export const BORE = { w: 2.7, spring: 2.5, top: 5.35 };          /* half width, height of the springing and of the crown above the rail */
 export const DECK = { w: 2.75, rail: 1.15, y: -.3 };
+/* masts, fences, lattice: solid, but no reason for a camera to move or for a road planner to ask; kept in S.posts, not in S.list */
+const thin = b => b.part !== undefined && !b.big;
 export class RailSolids extends Solids {
-  constructor(list, line, o = {}) { super(list); this.L = line; Object.assign(this, { deck: null, wall: null, on: {} }, o); this.F = { x: 0, z: 0, c: 1, e: 0, k: 0, i: 0 }; this.q = { i: 0, side: 0, up: 0 }; this.probe = {}; }
+  constructor(list, line, o = {}) { super(list.filter(b => !thin(b))); this.posts = []; for (const b of list) if (thin(b)) this.put(b); this.L = line; Object.assign(this, { deck: null, wall: null, on: {} }, o); this.F = { x: 0, z: 0, c: 1, e: 0, k: 0, i: 0 }; this.q = { i: 0, side: 0, up: 0 }; this.probe = {}; }
+  put(b) { if (!thin(b)) return super.put(b); if (this.posts.includes(b)) return; this.posts.push(b); const r = hypot(b.hl, b.hw); for (let j = floor((b.z - r) / 64); j <= floor((b.z + r) / 64); j++) for (let i = floor((b.x - r) / 64); i <= floor((b.x + r) / 64); i++) { const k = (j & 63) * 64 + (i & 63); if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(b); } }
+  drop(b) { if (!thin(b)) return super.drop(b); const i = this.posts.indexOf(b); if (i < 0) return; this.posts.splice(i, 1); for (const L of this.grid.values()) { const j = L.indexOf(b); if (j >= 0) L.splice(j, 1); } }
   /* line frame round a place; false when the line is further off than m */
   frame(x, y, z, m, hint) { const L = this.L, n = L.near(x, y, z, hint, this.probe); if (abs(n.side) > m || abs(n.up) > 90 && L.Q[round(n.s / L.h)] < 3) return false; const F = this.F, i = F.i = min(L.n, round(n.s / L.h)); F.x = L.X[i]; F.z = L.Z[i]; F.c = Math.cos(L.A[i]); F.e = Math.sin(L.A[i]); F.k = L.K[i]; return true; }
   /* a place in line terms, from the frame: i nearest sample, side, up. Two short steps instead of a search */
@@ -41,8 +45,8 @@ export class RailSolids extends Solids {
   contact(S) {
     const { p, v, w, nn } = S, W = S.line ||= { hit: [], F: { ...this.F }, near: false, s: undefined };
     this.boxes(S);
-    if (S.tick % 48 === 0) { let m = 0, x = 0, y = 0, z = 0; for (let i = 0; i < nn; i += 7) { x += p[i * 3]; y += p[i * 3 + 1]; z += p[i * 3 + 2]; m++; } x /= m; y /= m; z /= m; let r = 0; for (let i = 0; i < nn; i += 7) r = max(r, abs(p[i * 3] - x) + abs(p[i * 3 + 2] - z)); W.near = this.frame(x, y, z, min(r, 60) + 9, W.s); if (W.near) { W.s = this.probe.s; Object.assign(W.F, this.F); /* on open track only what is lower than the rails can touch anything */ const L = this.L, m = Math.ceil(r / L.h) + 4; let top = -1e9, sp = !!this.heaps?.length; const H = L.halt; for (let j = -m; j <= m; j += 2) { let i = W.F.i + j; if (L.loop) i = (i % L.n + L.n) % L.n; else if (i < 0 || i > L.n) continue; if (L.Y[i] > top) top = L.Y[i]; if (L.Q[i] > 2 || H && i * L.h > H.s0 - 2 && i * L.h < H.s1 + 2) sp = true; } W.top = sp ? top + (L.id === 'mountain' ? 60 : 8) : top + .1; } else { W.s = undefined; W.hit.length = 0; } }
-    if (!W.near) return; if ((S.tick & 3) === 0) { W.hit.length = 0; for (let i = 0; i < nn; i++) { const o = i * 3; if (p[o + 1] < W.top && this.shape(W.F, p[o], p[o + 1], p[o + 2])) W.hit.push(i); } }
+    if (S.tick % 48 === 0) { let m = 0, x = 0, y = 0, z = 0; for (let i = 0; i < nn; i += 7) { x += p[i * 3]; y += p[i * 3 + 1]; z += p[i * 3 + 2]; m++; } x /= m; y /= m; z /= m; let r = 0; for (let i = 0; i < nn; i += 7) r = max(r, abs(p[i * 3] - x) + abs(p[i * 3 + 2] - z)); W.near = this.frame(x, y, z, min(r, 60) + 9, W.s); if (W.near) { W.s = this.probe.s; Object.assign(W.F, this.F); /* on open track only what is lower than the rails can touch anything */ const L = this.L, m = Math.ceil(r / L.h) + 4; let top = -1e9, sp = !!this.heaps?.length; const H = L.halt; for (let j = -m; j <= m; j += 2) { let i = W.F.i + j; if (L.loop) i = (i % L.n + L.n) % L.n; else if (i < 0 || i > L.n) continue; if (L.Y[i] > top) top = L.Y[i]; if (L.Q[i] > 2 || H && i * L.h > H.s0 - 2 && i * L.h < H.s1 + 2) sp = true; } W.low = !sp; W.top = sp ? top + (L.id === 'mountain' ? 60 : 8) : top + .1; } else { W.s = undefined; W.hit.length = 0; } }
+    if (!W.near) return; if ((S.tick & 3) === 0) { W.hit.length = 0; const gh = W.low ? S.gh : null; /* on open track the bed is never more than a metre above the land */ for (let i = 0; i < nn; i++) { const o = i * 3; if (p[o + 1] < W.top && !(gh && gh[i] > -1e8 && p[o + 1] - gh[i] > 1.3) && this.shape(W.F, p[o], p[o + 1], p[o + 2])) W.hit.push(i); } }
     for (let q = 0; q < W.hit.length; q++) { const i = W.hit[q], k = i * 3; if (!this.shape(W.F, p[k], p[k + 1], p[k + 2])) continue; this.push(S, i, k); }
   }
   push(S, i, k) {
@@ -57,7 +61,7 @@ export class RailSolids extends Solids {
     if (!W.near.length) return; if ((S.tick & 3) === 0) { W.hit.length = 0; for (let i = 0; i < nn; i++) { const o = i * 3; for (const b of W.near) if (this.test(b, p[o], p[o + 1], p[o + 2])) { W.hit.push(i, b); break; } } } for (let q = 0; q < W.hit.length; q += 2) { const i = W.hit[q], k = i * 3; if (this.test(W.hit[q + 1], p[k], p[k + 1], p[k + 2])) this.push(S, i, k); }
   }
   bit(p, v, a, r) {
-    if (super.bit(p, v, a, r)) return true; const x = p[a], y = p[a + 1], z = p[a + 2], L = this.L, g = L.G[floor((z + 2560) / 32) * 160 + floor((x + 2560) / 32)]; if (!g) return false; const sp = abs(v[a]) + abs(v[a + 1]) + abs(v[a + 2]); if (sp < .05) return false;
+    if (this.list.length ? super.bit(p, v, a, r) : false) return true; const x = p[a], y = p[a + 1], z = p[a + 2], L = this.L, g = L.G[floor((z + 2560) / 32) * 160 + floor((x + 2560) / 32)]; if (!g) return false; const sp = abs(v[a]) + abs(v[a + 1]) + abs(v[a + 2]); if (sp < .05) return false;
     if (!this.frame(x, y, z, 7) || !this.shape(this.F, x, y - r * .5, z)) return false; const { nx, ny, nz, d } = this.o, vn = v[a] * nx + v[a + 1] * ny + v[a + 2] * nz, q = min(d, .5); p[a] += nx * q; p[a + 1] += ny * q; p[a + 2] += nz * q; if (vn < 0) { const j = -1.28 * vn, k = ny > .5 ? .93 : .85; v[a] = (v[a] + nx * j) * k; v[a + 1] = (v[a + 1] + ny * j) * k; v[a + 2] = (v[a + 2] + nz * j) * k; } return true;
   }
   materials() { this.stone = { kind: 'stone', mu: .5, big: true }; this.plate = { kind: 'steel', mu: .45, big: true }; this.stones = { kind: 'ballast', mu: .62, soft: .6 }; this.earth = { kind: 'ballast', mu: .7, soft: .8 }; this.parapet = { kind: 'steel', mu: .3, hp: 4.5e4, W: 0 }; return this; }
