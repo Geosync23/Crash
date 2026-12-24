@@ -14,7 +14,7 @@
 //
 //   node docs/tools/shot.mjs jet /tmp/a "__jet.fail('wing')" "__jet.setTs('1')" "hit 40" "run 1" shot
 //
-// Environment: SIZE=960x540  Q=low|phone|high  PHONE=1 (touch screen)  QUERY='map=alps' (more address parameters)
+// Environment: SIZE=960x540  Q=low|phone|high  PHONE=1 (touch screen)  QUERY='map=alps' (more address parameters)  SEED=3 (the same accident every time)
 // Needs Playwright with Chromium, either in node_modules or installed globally, and node_modules/three (docs/development.md).
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module'; import { execSync } from 'child_process';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), [, , mode = 'jet', name = 'shot', ...steps] = process.argv, env = process.env;
@@ -26,7 +26,9 @@ const page = await browser.newPage({ viewport: { width, height }, hasTouch: !!en
 page.on('pageerror', e => { console.log('PAGE ERROR', e.stack.slice(0, 900)); process.exitCode = 1; });
 page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|ERR_FAILED/.test(m.text())) console.log(m.type(), m.text().slice(0, 900)); });
 // the library comes from node_modules instead of the network, and the web font is left out
-await page.route('https://cdn.jsdelivr.net/npm/three@*/**', r => r.fulfill({ path: path.join(root, 'node_modules/three', r.request().url().replace(/.*three@[^/]*\//, '')), contentType: 'text/javascript' })); await page.route('https://fonts.g*/**', r => r.abort());
+await page.route('https://cdn.jsdelivr.net/npm/three@*/**', r => r.fulfill({ path: path.join(root, 'node_modules/three', r.request().url().replace(/.*three@[^/]*\//, '')), contentType: 'text/javascript' })); /* SEED: the same accident every time. The library's own random numbers (names of its objects) are kept apart, or drawing differently would change the accident */
+if (env.SEED) { await page.addInitScript(n => { const old = Math.random; let q = n; window.__own = old; window.__seed = k => { q = k; }; Math.random = () => { q = q + 0x6D2B79F5 | 0; let t = Math.imul(q ^ q >>> 15, 1 | q); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }, +env.SEED); await page.route('https://cdn.jsdelivr.net/npm/three@*/build/**', r => r.fulfill({ body: fs.readFileSync(path.join(root, 'node_modules/three', r.request().url().replace(/.*three@[^/]*\//, '')), 'utf8').replace(/Math\.random\(\)/g, '__own()'), contentType: 'text/javascript' })); }
+await page.route('https://fonts.g*/**', r => r.abort());
 const t0 = Date.now(), hook = mode === 'ship' ? '__ship' : mode === 'cars' ? '__tl' : mode === 'train' ? '__train' : mode === 'road' ? '__road' : '__jet';
 await page.goto(`http://localhost:${server.address().port}/?manual&app=${mode}&q=${env.Q || 'low'}${env.QUERY ? '&' + env.QUERY : ''}`);
 /* a mode that cannot start says so at once instead of running into the timeout */

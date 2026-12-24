@@ -12,7 +12,7 @@ const R = Math.random, rr = (a, b) => a + (b - a) * R(), nrm = new Float64Array(
 // kinds: 0 rivet, 1 metal scrap, 2 glass, 3 claim form, 4 insulation, 5 earth clod
 const KINDS = [{ n: 10000, drag: .12, e: .42 }, { n: 2600, drag: 1.1, e: .25 }, { n: 900, drag: .5, e: .3 }, { n: 260, drag: 3.4, e: .05, flutter: 1 }, { n: 700, drag: 2.8, e: .1 }, { n: 2200, drag: .25, e: .12 }];
 export const RIVET = 0, SCRAP = 1, GLASS = 2, PAPER = 3, FOAM = 4, CLOD = 5;
-const shape = (k, lite) => {
+export const shape = (k, lite) => {
   if (lite && (k === 0 || k === 5)) { const g = new THREE.OctahedronGeometry(1, 0); if (k) g.scale(1, .75, .8); else g.scale(.7, .7, 1.05); return g; } /* a third to a fifth of the triangles, for small devices */
   if (k === 0) { const g = mergeGeometries([new THREE.CylinderGeometry(.42, .42, 1.7, 5, 1).translate(0, .3, 0), new THREE.CylinderGeometry(.62, 1, .5, 6, 1).translate(0, -.8, 0)]); g.rotateX(Math.PI / 2); return g; }
   if (k === 5) { const g = new THREE.IcosahedronGeometry(1, 0); g.scale(1, .8, .7); return g; }

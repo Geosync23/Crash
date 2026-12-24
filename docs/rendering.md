@@ -29,7 +29,7 @@ Cars work differently: each vertex is bound to a cell of eight nodes, looked up 
 | What | How |
 |---|---|
 | Seats, bags, people | one mesh; each vertex looks up the place of its item in a texture |
-| Rivets, scraps, glass, clods | one instanced mesh per kind |
+| Rivets, scraps, glass, clods | one instanced mesh per kind; on a phone a plain shape, plus one small mesh each for the few rivets, scraps and clods near the camera |
 | Rescue vehicles and crews | one mesh with "bones" in a texture, for each of the three parties; coarser people below high quality |
 | Evacuation | one such mesh for doors, stairs and the light walking figures (30,000 triangles in the A320), one for all slides; everybody else walks in the cargo mesh |
 | A building | one mesh; every part it can lose is an element with its own place |
@@ -115,6 +115,26 @@ __jet.R3.info.render.calls; __jet.R3.info.render.triangles
 ```
 
 after a picture has been drawn (see [development.md](development.md)). The counter is reset just before the composer runs, so it covers all passes of one picture, shadows included. For comparison, a crash of the jet in the farm valley at `q=low` showed 44 calls and about 600,000 triangles.
+
+### Aircraft on a phone
+
+`src/jet/lean.js` works below `q=high` only and chooses which triangles are sent; it never touches the simulation. Its top comment explains how. Measured at `q=phone`, 390 x 844, shadows included, one picture each:
+
+| Triangles | before | now | of that, rescue |
+|---|---|---|---|
+| Jet, cruise | 185,000 | 81,000 | |
+| Jet, 22 s after the crash | 649,000 | 299,000 | 98,000 |
+| A320, cruise | 494,000 | 130,000 | |
+| A320, in the cabin | 492,000 | 241,000 | |
+| A320, 12 s after the crash | 1,285,000 | 606,000 | 270,000 |
+| Dolphin, cruise | 186,000 | 82,000 | |
+| Dolphin, 8 s after the crash | 579,000 | 339,000 | 151,000 |
+
+Crashes differ a little from run to run, so the crash rows are not the same accident to the last piece. Up to three draw calls are added while rivets, scraps or clods lie near the camera. Choosing takes about 0.1 ms a picture, 2 ms in the worst one after a cut.
+
+A new kind of thing aboard needs no work: its coarser versions are made from it. Keep its parts separate in `TYPES`, because corners are merged within a part only. Grass (`_inView` in `world.js`) is sent only for the part of the lawn the picture covers, in every mode and quality.
+
+List the dearest meshes of a picture with `docs/tools/triangles.js`.
 
 ## Known gaps
 

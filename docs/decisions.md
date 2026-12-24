@@ -21,6 +21,7 @@ The order in which the causes were found, each by measuring, not by guessing:
 2. **Work in one frame.** Rescue planning took 380 ms at once. Long work is now a generator with a time budget per frame.
 3. **Soft bodies where nothing bends.** The ship computed every node of its steel 600 times a second while sailing. As long as nothing bends or touches, a hull moves as one rigid body; soft again just before it matters. Train cars follow the same idea; highway vehicles are on rails until something happens.
 4. **Drawing what nobody sees.** Furniture and people were 218,000 triangles, twice with shadows, also from outside. Merged meshes are sorted (outside, people, large, small) and drawn up to a limit that depends on distance; only outside parts cast shadows; people have a light version.
+   The aircraft had the same fault in another place: every popped rivet was drawn with 44 triangles, up to 300,000 in one picture, each of them two pixels wide. Nobody had suspected rivets; a list of all meshes by triangles (`docs/tools/triangles.js`) showed it at once.
 5. **Transforms every frame.** The sea is computed 15 times a second per wave patch, staggered, and blended; the difference is at most 2 mm.
 6. **Jerks.** When a device cannot keep up, time runs evenly slower (`pace`) instead of stopping and jumping.
 7. **Resolution** is lowered only when the graphics chip is the limit.
