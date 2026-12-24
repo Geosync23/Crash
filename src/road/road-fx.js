@@ -20,6 +20,7 @@ export class RoadSmoke extends Smoke {
   step(dt, cam) { super.step(dt, cam); const P = this.P, n = P.length; for (let i = 0; i < n; i++) { this.gy[i] = P[i].y < 12 ? height(P[i].x, P[i].z) : -99; const k = sqrt(P[i].d); if (k < P[i].s * 1.6 + 1) this.c[i * 4 + 3] *= max(0, (k - P[i].s * .5) / (P[i].s * 1.1 + 1)); } this.ag.clearUpdateRanges(); this.ag.addUpdateRange(0, n); this.ag.needsUpdate = true; }
 }
 export class RoadSparks extends Sparks {
+  constructor(scene, n) { super(scene, n); const m = this.m.material; m.vertexShader = m.vertexShader.replace('*(1.+max(0.,-a.z)*.05)', '*clamp(-a.z*.35,.06,1.)*(1.+max(0.,-a.z)*.05)'); }
   step(dt) { const { p, v, l, n } = this, dr = Math.exp(-dt * 1.1); let live = 0; for (let i = 0; i < n; i++) { const b = i * 4; if (l[b] <= 0) continue; live++; l[b] -= dt; const a = i * 3; v[a] *= dr; v[a + 2] *= dr; v[a + 1] = v[a + 1] * dr - 9.8 * dt; p[a] += v[a] * dt; p[a + 1] += v[a + 1] * dt; p[a + 2] += v[a + 2] * dt; if (p[a + 1] < .3) { const h = height(p[a], p[a + 2]) + .01; if (p[a + 1] < h) { p[a + 1] = h; v[a + 1] *= -rr(.2, .5); } } } this.live = live; this.ap.needsUpdate = this.av.needsUpdate = this.al.needsUpdate = true; this.m.visible = live > 0; }
 }
 /* kinds of crumb: 0 glass, 1 hard plastic and metal, 2 earth, 3 paper */
