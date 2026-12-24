@@ -43,6 +43,7 @@ Then read [docs/decisions.md](docs/decisions.md), [docs/overview.md](docs/overvi
 | Aircraft loop, cameras, menu | `src/jet/main.js` |
 | Failure for aircraft | `src/jet/failures.js` |
 | Loose things and walls, pieces hitting each other, cargo charges | `src/jet/walls.js`, `rub.js`, `charge.js`; check with `docs/tools/charge.mjs` |
+| Triangles on a phone | `src/jet/lean.js`; count with `docs/tools/triangles.js` |
 | New aircraft | `src/jet/craft/light.js` as the pattern |
 | Pilots, landing | `src/jet/pilot.js`, `heli.js`, `site.js` |
 | After the crash: crews, tape, evacuation | `src/jet/rescue.js`, `rescue-late.js`, `rescue-tape.js`, `evac.js`, `ways-out.js`, `rescue-care.js`, `triage.js`; test with `docs/tools/evac.mjs` |

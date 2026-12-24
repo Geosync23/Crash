@@ -4,6 +4,8 @@
 //   node docs/tools/trains.mjs bullet 1 7                          one crash, with what happened in it
 //   node docs/tools/trains.mjs bullet weigh                        nodes, sheets, beams, items, triangles and build time of every car
 //
+//   node docs/tools/trains.mjs all cross [object]                  every train against everything that can stand on the crossing, each in a process
+//                                                                 of its own, because things loaded for one train can hide what is missing for another
 // FAIL=brakes,head,rear,wagon,pier,bomb in the environment plays only these failures; PLACE=field or mountain, NOTCH=1..4 likewise.
 // LAW='{"zip":2}' in the environment changes the tearing rules of every car for a trial (src/jet/shell.js).
 //
@@ -13,7 +15,11 @@
 import { spawn } from 'child_process'; import { fileURLToPath } from 'url'; import os from 'os';
 const FLEET = { commuter: ['fleet-commuter.js', 'commuter-look.js'], bullet: ['fleet-bullet.js', 'bullet-look.js'], lrv: ['fleet-lrv.js', 'lrv-look.js'], freight: ['fleet-freight.js', 'freight-look.js'] };
 const [, me, id = 'bullet', many = '50', from = '1', cars = '', part] = process.argv, src = new URL('../../src/', import.meta.url), load = f => import(new URL(f, src));
-if (many !== 'weigh' && !part && +many > 1) {
+if (many === 'cross' && !cars) {
+  const THINGS = Object.keys((await load('train/things.js')).KINDS).filter(k => from === '1' || k === from), jobs = Object.keys(FLEET).filter(k => id === 'all' || k === id).flatMap(t => THINGS.map(k => [t, k])), all = jobs.length; let bad = 0;
+  await Promise.all(Array.from({ length: Math.min(4, os.cpus().length) }, async () => { while (jobs.length) { const [t, k] = jobs.shift(); await new Promise(done => { const p = spawn(process.execPath, [fileURLToPath(import.meta.url), t, 'cross', k, 'one']); let b = ''; p.stdout.on('data', d => { b += d; }); p.stderr.on('data', d => { b += d; }); p.on('close', c => { if (c) bad++; console.log(c ? ` ${t} ${k}  BAD: ${b.split('\n').find(l => /Error/.test(l)) || b.trim()}` : b.trimEnd()); done(); }); }); } })); console.log(`crossing: ${all} pairs, ${bad} bad`); process.exit(bad ? 1 : 0);
+}
+if (many !== 'weigh' && many !== 'cross' && !part && +many > 1) {
   const n = Math.min(4, os.cpus().length), t0 = Date.now(); let out = [];
   await Promise.all(Array.from({ length: n }, (_, i) => new Promise(done => { const p = spawn(process.execPath, [fileURLToPath(import.meta.url), id, many, from, cars, `${i}/${n}`]); let b = ''; p.stdout.on('data', d => { b += d; const L = b.split('\n'); b = L.pop(); for (const l of L) { console.log(l); if (l.startsWith(' ')) out.push(l); } }); p.stderr.on('data', d => process.stderr.write(d)); p.on('close', done); })));
   const bad = out.filter(l => l.includes('BAD')).length; console.log(`${id}: ${out.length} of ${many} crashes finished, ${bad} bad, ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(bad || out.length < +many ? 1 : 0);
@@ -29,6 +35,13 @@ if (many === 'weigh') {
   const F = await load('train/' + FLEET[id][0]), K = await load('train/' + FLEET[id][1]); seed(1); build(F, K, +from > 1 ? +from : F.TRAIN.cars); /* once to get warm */ const set = build(F, K, +from > 1 ? +from : F.TRAIN.cars), T = new Train({ cars: set, track: land('field').L, ground: land('field').G }); const sum = [0, 0, 0, 0, 0, 0];
   T.cars.forEach((c, i) => { const { S } = c.J, t0 = performance.now(), l = new (K.LOOK.Load || Load)(c, new THREE.Group(), land('field').G, haze, K.LOOK), ms = performance.now() - t0, v = [S.nn, S.nt, S.nb, l.items.length, l.tris, c.J.ms + ms]; v.forEach((x, k) => sum[k] += x); console.log(`${String(c.J.kind).padEnd(12)} ${(c.J.m / 1000).toFixed(0).padStart(4)} t  nodes ${v[0]}  sheets ${v[1]}  beams ${v[2]}  items ${v[3]}  triangles ${v[4]}${l.outer ? ' (closed ' + l.outer + ')' : ''}  built in ${v[5].toFixed(0)} ms`); });
   console.log(`all ${T.cars.length}: nodes ${sum[0]}  sheets ${sum[1]}  beams ${sum[2]}  items ${sum[3]}  triangles ${sum[4]}  ${sum[5].toFixed(0)} ms, ${T.len.toFixed(0)} m`); process.exit();
+}
+if (many === 'cross') {
+  const F = await load('train/' + FLEET[id][0]), K = await load('train/' + FLEET[id][1]), { makeThing, Cow } = await load('train/things.js'), { allowed } = await load('train/sim.js'), D = F.TRAIN; seed(3); srand(3); const { L, G } = land('field'), X = L.crossing, o = L.at(X.s, {}), dir = X.dir || [o.r[0], o.r[2]], a = Math.atan2(dir[1], dir[0]), top = Math.max(9, D.top), v = Math.min(top, allowed(L, X.s - 12 - top * 4, 150, D.brake)) /* as fast as the bends after it let the driver go */, T = new Train({ cars: build(F, K, D.few), track: L, ground: G, s: X.s - 12 - v * 4, v, top: D.top, power: D.power, brake: D.brake }), loads = T.cars.map(c => new (K.LOOK.Load || Load)(c, new THREE.Group(), G, haze, K.LOOK)); T.want = top; T.mind = true; /* the driver slows for the bends behind the crossing, as in the game */ let c = null, cow = null, met = 0, near = 1e9;
+  if (from === 'cow') { cow = new Cow(new THREE.Group(), haze); cow.stand([o.p[0], o.p[1] + .02, o.p[2]], a + 1.2, a); } else { const t = makeThing(from); c = T.add(t.J, { p: o.p.slice(), heading: a }); loads.push(new Load(c, new THREE.Group(), G, haze, t.look)); }
+  while (T.time < 13) { for (let k = 0; k < 10; k++) T.step(); for (const e of T.ev.splice(0)) if (e.k === 'wake') { if (e.car === c) met ||= T.time; loads[e.car === c ? loads.length - 1 : T.cars.indexOf(e.car)]?.rattle(); } for (const l of loads) { if (!l.car.still) l.check(10 * T.h, () => { }); if (l.begin()) for (let k = 0; k < 2; k++) l.step(5 * T.h, k, 2); l.S.ev.length = 0; } if (cow) { let m = 1e9; for (const q of T.cars) { const x = cow.p[0] - q.c[0], z = cow.p[2] - q.c[2], d = Math.hypot(x, z) - 14, w = (x * q.V[0] + z * q.V[2]) / (Math.hypot(x, z) + 1); if (w > .5) m = Math.min(m, Math.max(0, d) / w); const along = Math.abs(x * q.m[0] + z * q.m[6]), side = Math.abs(x * q.m[2] + z * q.m[8]); if (along < q.J.spec.len / 2 + 1) near = Math.min(near, side - (q.J.spec.half || 1.45)); } cow.step(10 * T.h, m, (x, z) => G.height(x, z)); } }
+  const ok = [...T.cars, ...(c ? [c] : [])].every(q => [...q.c, ...q.V, ...q.q].every(Number.isFinite) && q.S.p.subarray(0, q.S.nn * 3).every(Number.isFinite)), why = !ok ? 'broken number' : c && !met ? 'never touched' : cow && near < .5 ? `the cow is only ${near.toFixed(1)} m from the train` : ''; if (why) { console.log(why); process.exit(1); }
+  console.log(` ${id.padEnd(9)} ${from.padEnd(8)} ${(v * 3.6).toFixed(0).padStart(3)} km/h  ${c ? `hit at ${met.toFixed(1)} s, tears ${c.S.tears}` : `passes the cow at ${near.toFixed(1)} m`}  train soft ${T.cars.filter(q => q.soft || q.shape).length}, off the rails ${T.cars.filter(q => q.bog.some(b => !b.on)).length} of ${T.cars.length}`); process.exit(0);
 }
 const F = await load('train/' + FLEET[id][0]), K = await load('train/' + FLEET[id][1]), [pi, pn] = (part || '0/1').split('/').map(Number), one = +many === 1;
 for (let s = +from; s < +from + +many; s++) {

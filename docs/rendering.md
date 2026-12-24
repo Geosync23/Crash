@@ -29,9 +29,9 @@ Cars work differently: each vertex is bound to a cell of eight nodes, looked up 
 | What | How |
 |---|---|
 | Seats, bags, people | one mesh; each vertex looks up the place of its item in a texture |
-| Rivets, scraps, glass, clods | one instanced mesh per kind |
-| Rescue vehicles and crews | one mesh with "bones" in a texture, for each of the three parties |
-| Evacuation | one such mesh for doors, stairs and the light walking figures of the A320, one for all slides; everybody else walks in the cargo mesh |
+| Rivets, scraps, glass, clods | one instanced mesh per kind; on a phone a plain shape, plus one small mesh each for the few rivets, scraps and clods near the camera |
+| Rescue vehicles and crews | one mesh with "bones" in a texture, for each of the three parties; coarser people below high quality |
+| Evacuation | one such mesh for doors, stairs and the light walking figures (30,000 triangles in the A320), one for all slides; everybody else walks in the cargo mesh |
 | A building | one mesh; every part it can lose is an element with its own place |
 | The sleeping town | one mesh for all buildings; damaged and nearby ones get their own |
 | Trees | instanced models nearby, pictures from an atlas further away |
@@ -116,27 +116,39 @@ __jet.R3.info.render.calls; __jet.R3.info.render.triangles
 
 after a picture has been drawn (see [development.md](development.md)). The counter is reset just before the composer runs, so it covers all passes of one picture, shadows included. For comparison, a crash of the jet in the farm valley at `q=low` showed 44 calls and about 600,000 triangles.
 
+### Aircraft on a phone
+
+`src/jet/lean.js` works below `q=high` only and chooses which triangles are sent; it never touches the simulation. Its top comment explains how. Measured at `q=phone`, 390 x 844, shadows included, one picture each:
+
+| Triangles | before | now | of that, rescue |
+|---|---|---|---|
+| Jet, cruise | 185,000 | 81,000 | |
+| Jet, 22 s after the crash | 649,000 | 299,000 | 98,000 |
+| A320, cruise | 494,000 | 130,000 | |
+| A320, in the cabin | 492,000 | 241,000 | |
+| A320, 12 s after the crash | 1,285,000 | 606,000 | 270,000 |
+| Dolphin, cruise | 186,000 | 82,000 | |
+| Dolphin, 8 s after the crash | 579,000 | 339,000 | 151,000 |
+
+Crashes differ a little from run to run, so the crash rows are not the same accident to the last piece. Up to three draw calls are added while rivets, scraps or clods lie near the camera. Choosing takes about 0.1 ms a picture, 2 ms in the worst one after a cut.
+
+A new kind of thing aboard needs no work: its coarser versions are made from it. Keep its parts separate in `TYPES`, because corners are merged within a part only. Grass (`_inView` in `world.js`) is sent only for the part of the lawn the picture covers, in every mode and quality.
+
+List the dearest meshes of a picture with `docs/tools/triangles.js`.
+
 ## Known gaps
 
 - The test hall of the cars ignores `q`; only their Downtown uses it.
 - Loss of the graphics context is handled by reloading the page. A replay that has not been saved is lost.
 
-## Only what can be seen: `lod.js`
+## The crews: `lod.js`
 
-The cargo and the rescue are meshes whose parts hang on bones. `Lod` rebuilds their index before every picture, when something has changed:
+The rescue is three meshes (first crews, later ones, press) and one for the evacuation, whose parts hang on bones. `Lod` rebuilds their index before a picture, when something has changed:
 
 - **full** near the camera (9 m plus three times the size of the part; 2.4 times as far above phone quality), **light** beyond, **far** (main parts only) after some 34 m more, nothing outside the picture or below a pixel or two
 - light versions are made by themselves: a box, a prism or a ball for each part, pieces under 11 cm left out
 - shadows have a list of their own: main parts near the place where the shadow map lies
-- what is bolted down in a hull without a tear is drawn only if the camera is in there too
 
-It works wherever the world has a `lens` (the camera); without one everything is drawn in full, as before. Still one draw call, and one for the shadow. Sorting all five meshes of a rescue scene takes about 0.3 ms on a desktop machine.
+It works wherever the world has a `lens` (the camera); without one everything is drawn in full. The cargo has its own way of doing this, `lean.js`, see above; do not put both on one mesh.
 
-Triangles at 390x844, `q=phone`, farm valley, dead-stick landing, shadows included (one crash each, so take them as an order of size):
-
-| A320 | Cargo before | after | Crews and evacuation before | after |
-|---|---|---|---|---|
-| Cruise | 375,800 | 1,700 | | |
-| Just after the crash | 375,800 | 68,500 | | |
-| Evacuation | 375,800 | 28,200 | 217,200 | 14,900 |
-| With the press | 375,800 | 36,200 | 306,100 | 44,200 |
+Crews and evacuation, A320, farm valley, 390x844, `q=phone`, shadows included: 217,000 to 306,000 triangles before, 15,000 to 44,000 now (64,000 in the worst picture seen).

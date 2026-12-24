@@ -1,4 +1,4 @@
-// Draws only what can be seen of a mesh whose parts hang on "bones" (cargo.js items, rescue Kit): every part has a light version made from
+// Draws only what can be seen of a mesh whose parts hang on "bones" (the rescue Kit; the cargo has lean.js): every part has a light version made from
 // it by itself, and each picture a list says which bones are drawn in full (near), light (farther off), with their main parts only (far) or not at all (outside the picture,
 // too small to notice, inside a closed hull). Shadows get a list of their own: light parts near the place where the shadow map lies.
 // Still one draw call, and one for the shadow.

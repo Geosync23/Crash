@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { type, box, cyl, pad, pill, glow, col, COL as C } from './look-kit.js';
 
-const R = Math.random, rr = (a, b) => a + (b - a) * R(), PI = Math.PI;
+const R = () => Math.random() /* looked up each time, so that a build can be repeated from a number */, rr = (a, b) => a + (b - a) * R(), PI = Math.PI;
 let q = 7; const rnd = () => (q = q * 16807 % 2147483647) / 2147483647;   /* shapes are the same every time */
 const flat = (P, c, r = .6, m = 0) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return col(g, c, r, m); };
 const quad = (P, a, b, c, d) => P.push(...a, ...b, ...c, ...a, ...c, ...d);
