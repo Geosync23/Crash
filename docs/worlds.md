@@ -97,7 +97,9 @@ Rule for later additions to this scene: add new arrivals after the existing ones
 
 ## The six countries
 
-Six more places share one set of files: `lands.js` (shape, light, settlements), `lands-shade.js` (ground colours), `flora.js` (plants and stone walls), `homes.js` (houses as `barn.js` recipes, so they break the same way), `grow.js` (levelling, roads, planting, open stretches to land on) and `lake.js` (calm water with the interface of `sea.js`).
+Six more places share one set of files: `lands.js` (shape, light, settlements), `lands-shade.js` (ground colours), `flora.js` (plants and stone walls), `homes.js` (houses as `barn.js` recipes, so they break the same way), `grow.js` (levelling, roads, planting, open stretches to land on) and `lake.js` (calmer water; it answers the same questions as `sea.js`).
+
+Four of them have water: `jungle`, `isles`, `terraces` and `moor`. How high it runs is one line per place in `SWELL` in `swell.js`: gentle swell on the cold coast and round the islands, small ripples on the rivers. Waves fade with the depth of the water, so none climbs a beach. A new place with `water` needs a line there; without one it gets the ripples of `terraces`.
 
 | id | Name | Character |
 |---|---|---|

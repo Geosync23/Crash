@@ -45,6 +45,7 @@ Then read [docs/decisions.md](docs/decisions.md), [docs/overview.md](docs/overvi
 | New aircraft | `src/jet/craft/light.js` as the pattern |
 | Pilots, landing | `src/jet/pilot.js`, `heli.js`, `site.js` |
 | Maps, ground | `src/jet/maps.js`, `world.js`, `soil.js` |
+| Water, waves, floating debris | `src/jet/basin.js`, `sea.js`, `lake.js`, `swell.js`, `ripples.js`, `flotsam.js`, `water.js` |
 | Buildings, farms | `src/jet/building.js`, `barn.js` |
 | Replay files | `src/jet/tape.js`, `tape-file.js` |
 | Cars | `src/main.js`, `car.js`, `garage.js`, `physics.js` |

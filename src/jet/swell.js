@@ -7,7 +7,6 @@ const T = 4096, { sin, cos, sqrt, PI, round, max } = Math;
 // a: height of the largest waves in deep water, long: longest wave, deep: the depth at which half of it is left, dir: where it runs, wide: how much the directions differ
 export const SWELL = {
   jungle: { a: .045, long: 7, deep: .8, dir: .35, wide: .9 },
-  vines: { a: .045, long: 7, deep: .8, dir: 1.9, wide: .9 },
   terraces: { a: .030, long: 5, deep: .5, dir: 1.1, wide: 1.2 },
   isles: { a: .42, long: 34, deep: 5, dir: 2.5, wide: .55 },
   moor: { a: .66, long: 52, deep: 4.5, dir: -1.2, wide: .5 },

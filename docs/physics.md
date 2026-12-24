@@ -93,7 +93,7 @@ To compare the two versions: `new Shell(n, b, t, { js: true })` keeps the JavaSc
 
 **Soil** (`soil.js`) is a strip of 640 by 160 m in cells of 25 cm, laid along the crash when the aircraft is about to hit. Only one strip exists per crash, because the replay stores its changes. Wreckage that overloads the ground pushes cells down, the earth is heaped ahead and aside, and slopes that are too steep slump. Beyond the strip the ground is hard.
 
-**Water** (`water.js`) pushes back on every sheet that moves into it. At speed it is a wall, at a shallow angle a ski. Hulls float on the air inside; torn edges let the sea in, and it spreads from node to node.
+**Water** (`water.js`) pushes back on every sheet that moves into it. At speed it is a wall, at a shallow angle a ski. Hulls float on the air inside; torn edges let the sea in, and it spreads from node to node. Height of the water: `sea.height()`, waves and ripples together, looked up on a 2.5 m grid 60 times a second. `plough()` gives the water back what it gets: fast wet sheets are gathered in squares of 3.5 m, and each presses, drags and foams the live patch. Pieces slower than 3 m/s do not, or a wreck rocking on its own waves would keep them going for ever.
 
 ## Solid things
 
@@ -114,6 +114,15 @@ A limit keeps this affordable: when more than 1500 pieces are moving at once (65
 - `Bits` in `debris.js`: rivets, scraps, glass, claim forms, insulation, clods. Fixed numbers per kind, for example 10,000 rivets and 2,600 scraps. When a kind is used up no new one is made; none is ever removed.
 - `Cargo` in `debris.js`: seats, bags, galleys, engine cores, people. Each is a box with real corners, tied to three nodes until the structure around it opens. All of it is one draw call.
 - `people.js`: torso, head, arms and legs as separate boxes held by joints. In the seat only the limbs swing. Once loose the whole body tumbles, and sleeps when it lies still.
+
+### Afloat
+
+`flotsam.js` looks after loose things in the water. For a second or two a piece is a body: it splashes, bobs up, is braked and turns flat side up. Then it becomes a **raft**: its place is a slow path across the water, its height and tilt follow from the waves by formula. The bodies sleep meanwhile, so hundreds of pieces cost a few tenths of a millisecond. Eight times a second rafts drift, push each other off and keep clear of the hull.
+
+- Afloat: seats, luggage, cushions, tables, trim, people, paper, insulation, every third scrap. Seats and cases soak and settle a little over a minute.
+- Sinking: engines, wheels and gear, batteries, galleys, instruments; the list is `SINKS`.
+- Hull and wing sections float on the air in them and flood, as before.
+- `c.p` of a raft is the place where it settled; only the picture moves on from there.
 
 ## Geese, crews and presence
 

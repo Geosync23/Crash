@@ -32,7 +32,7 @@ void main(){ lay(vW.xz); vec2 p=vW.xz-uOrg; vec3 V=vW-cameraPosition; float dist
   #include <colorspace_fragment>
 }`;
 export class Lake extends Basin {
-  constructor(w, common) { super(w); this.common = common; const s = this.swell = new Swell(SWELL[w.map] || SWELL.vines); this.O = { waves: s, addWet: m => { if (m) w.scene.add(m); } }; const a = s.o.dir, k = .05 + s.o.a * .1; this.wind = [Math.cos(a) * k, Math.sin(a) * k]; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.bx = new THREE.Box3(); }
+  constructor(w, common) { super(w); this.common = common; const s = this.swell = new Swell(SWELL[w.map] || SWELL.terraces); this.O = { waves: s, addWet: m => { if (m) w.scene.add(m); } }; const a = s.o.dir, k = .05 + s.o.a * .1; this.wind = [Math.cos(a) * k, Math.sin(a) * k]; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.bx = new THREE.Box3(); }
   async build() {
     const D = this.D = this.w.def.water, w = this.w, G = this.G = w.q >= .9 ? 12 : 8, P = [], I = []; for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) P.push(i / G, j / G, 0); for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const a = j * (G + 1) + i, d = a + G + 1; (i + j) % 2 ? I.push(a, d, a + 1, a + 1, d, d + 1) : I.push(a, d, d + 1, a, d + 1, a + 1); }
     const g = new THREE.InstancedBufferGeometry(), at = (n, k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(CAP * k), k).setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; }; g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); this.inst = at('inst', 3); this.cen = at('cen', 2); g.instanceCount = 0; this.damp();
