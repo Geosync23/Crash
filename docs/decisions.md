@@ -1,0 +1,59 @@
+# Decisions and lessons
+
+Why things are the way they are. Newest insights are worked into the topic they belong to. For what exists see the other pages; this one is for whoever wonders "why not simply ...?".
+
+## Foundations
+
+| Decision | Reason | Consequence |
+|---|---|---|
+| Plain ES modules, no bundler | Runs from any static server, in the web version and inside the Android app from the same files | Import map for three.js; `android/offline.mjs` rewrites the addresses for the app |
+| One riveted `Shell` for aircraft, ship and trains | Tearing along the load instead of along prepared cuts was the owner's first wish ("not like Legos") | Beams along sheet edges carry rivets; nodes split; everything else hangs on nodes |
+| Solvers in WebAssembly with the JavaScript kept beside them | Two to three times faster; the script version stays as fallback and as reference | Same arithmetic in the same order: results are identical, which the checksums prove |
+| Own random numbers in the physics | Repeatable crashes for comparison | `rnd()` in physics, `Math.random` only for looks |
+| Cars, aircraft, ship, highway and trains have separate main loops | They grew one after another and need different things | What is shared lives in small modules (`frames.js`, debris, people, rescue, cameras); some duplication is accepted |
+| Page reload between modes that need different land | The land modules keep one world per page | `?app=` says where to open |
+
+## Making it run on a phone
+
+The order in which the causes were found, each by measuring, not by guessing:
+
+1. **First appearance.** Shaders are compiled and buffers uploaded when something is first drawn, usually at the impact. Everything is drawn once behind the loading screen (`warm()`), and a hidden crash is played there (`rehearse()`), which also lets the engine optimise the script.
+2. **Work in one frame.** Rescue planning took 380 ms at once. Long work is now a generator with a time budget per frame.
+3. **Soft bodies where nothing bends.** The ship computed every node of its steel 600 times a second while sailing. As long as nothing bends or touches, a hull moves as one rigid body; soft again just before it matters. Train cars follow the same idea; highway vehicles are on rails until something happens.
+4. **Drawing what nobody sees.** Furniture and people were 218,000 triangles, twice with shadows, also from outside. Merged meshes are sorted (outside, people, large, small) and drawn up to a limit that depends on distance; only outside parts cast shadows; people have a light version.
+5. **Transforms every frame.** The sea is computed 15 times a second per wave patch, staggered, and blended; the difference is at most 2 mm.
+6. **Jerks.** When a device cannot keep up, time runs evenly slower (`pace`) instead of stopping and jumping.
+7. **Resolution** is lowered only when the graphics chip is the limit.
+
+Changes 3 to 5 took the ship from "running pretty poorly" to "pretty smooth" on the owner's phone; that is the only real measurement we have, all others come from software rendering.
+
+## Physics choices
+
+- **Failures act on the simulation, never on the result.** Snapping a ship pushes the middle up, the ends down and weakens one frame; the break is computed.
+- **Geese dent, they do not pierce.** Glass may break; a hull tears only after more than four hits on one spot.
+- **Nobody at the controls, nobody flying.** Steering depends on the crew being present and conscious.
+- **The ship always meets the ice** (`aim()`, course correction, a gentle pull at the very end), because that is the point of the mode; everything after it is free. She steams on afterwards unless stopped dead, badly flooded or being abandoned.
+- **Highway accidents stay on their side** unless something reaches the other one. Half pipe stretches exist to make that happen.
+- **Loose things ride along cheaply** until the thing they stand on tilts, stops or tears; from then on they are bodies.
+- **Craters and marks are part of the ground**, not decals, so that later wreckage feels them.
+
+## Cameras and interface
+
+- The camera follows the largest surviving piece, not the average of the wreck: the average is a point in empty air.
+- A director's place is chosen by score (distance, angle, clear sight, nothing in front of the lens) and then left alone; few cuts, slow drift.
+- At a hit the order is: contact from outside, the room behind the tear, along the damage, then the consequences.
+- One slim bar with trays in every mode. Whole rows of buttons covered a third of an upright phone before.
+- Choosing a speed while paused only chooses. Marks: *Back to mark* returns and plays, because that is what marks are for.
+
+## Humour and tone
+
+The frame is an insurance claim: running total, feed of dry entries, a form with a stamp. The joke is always on paperwork and equipment, never on people being hurt. Animals get away. Survivors are "collected"; the texts keep to property and paperwork.
+
+## Testing without a graphics card
+
+Everything was built and judged with software rendering: pictures, stepping by hand, per-function profiles, headless runs. Frame rates on real devices are therefore unknown until the owner has played a version. Lessons:
+
+- Compare before and after in the same run; a busy machine makes absolute times useless.
+- A test's own limits can look like failures of the game (time-outs reported as misses, heights measured from the valley floor).
+- Look at the picture. Numbers were fine while a camera stared at a wall, a panel covered a button, or an old frame was photographed.
+- Many crashes, not one: soak tests of 50 random crashes per vehicle found what single runs never showed.

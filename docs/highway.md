@@ -7,7 +7,9 @@ Code: `src/road/`. `sim.js`, `lay.js`, `drivers.js`, `failures.js`, `loose.js`, 
 ## What the player gets
 
 - **Traffic**: density from Sunday to bank holiday, speed limit from 36 to 94 mph, both adjustable while it runs.
-- **Failures**: 27 of them, from a flipped car to a meteor. Every one warns the drivers who can see it, and if nothing has come of it after some seconds a nearby driver makes sure that it does (`start()` in `failures.js`, `S.fate`).
+- **Conditions**: dry, wet after rain, snow plowed (banks along the shoulders) and unplowed. Each has its own grip on road and land, rolling drag, pace and distance (`CONDS` in `lay.js`); drivers adapt a little, not enough. Changing it starts a new rush hour.
+- **Stretches**: six places along the road (`ZONES`), with and without sound barriers, and with a shallow ditch or a concrete half pipe that throws cars into the oncoming lanes. Choosing one moves the camera, and the next failure happens there.
+- **Failures**: 28 of them, from a flipped car to a meteor. Every one warns the drivers who can see it, and if nothing has come of it after some seconds a nearby driver makes sure that it does (`start()` in `failures.js`, `S.fate`).
 - **Touch**: flip, shove, burst a tyre, stop dead, detonate. Without the tool, a tap picks the vehicle to follow.
 - **Cameras**: Director (Classic, Action, Wide), Free with tracking on or off, Drone along the queue, Chase, In the car, Dashcam, Overhead, Trackside, Rescue.
 - **Replay** with marks and frame stepping, a claim form, and the emergency services of the flying maps.
@@ -23,8 +25,10 @@ Code: `src/road/`. `sim.js`, `lay.js`, `drivers.js`, `failures.js`, `loose.js`, 
 | `loose.js`, `folk.js` | Torn-off parts and small cargo; people without seat belts |
 | `fleet.js` and the files it names | The car pack: generator, bodies, trailers, loads, drawing. See the comment at its top |
 | `vehicles.js` | Connects the car pack to the mode |
-| `highway.js` | Sky, road, city edge, trees, signs and lamps |
+| `highway.js` | Sky, road, city edge, trees; snow and wetness; chooses which trees and grass are worth drawing |
+| `fixtures.js` | Lamps, signs, gantries, overpass, advertising and sound barriers: one material, one sheet of lettering, five meshes |
 | `road-fx.js` | Smoke, sparks, tyre marks; crumbs of glass, whose whole flight is worked out at birth and played by the graphics chip from the clock |
+| `road-file.js` | Replays as files, checked on opening like everything a stranger sends |
 | `road-tape.js` | Recorder; writes old states back into the simulation's own arrays |
 | `cams.js`, `road-ui.js`, `main.js` | Cameras; markup and styles; the mode itself |
 
@@ -34,12 +38,21 @@ A vehicle is in one of these states: `LANE` (follows the road and the car in fro
 
 **Before the accident** (`S.hot` is false) nobody is caught out by ordinary traffic. Afterwards drivers only sample the road now and then, and follow the last picture they have.
 
+**Which side.** An accident makes only its own carriageway nervous (`S.heat(side)`). The other one drives on until a vehicle or a load reaches it, or, rarely and late, until somebody stares too long (`gape()`).
+
+**Barriers** are 4 m panels. They bend and crack while they stand (`give`, `crack`) and fall when a blow passes `hold`. Standing ones are looked up by place (`walls()`), so they cost nothing until something comes near.
+
+**For cameras**: `S.forecast(seconds)` lists the likeliest collisions of the next 0.3 to 3 s, best first, as `{ a, b, t, x, y, z, speed, mass }`; `b` is -1 for a barrier. It draws straight lines, and its first guess comes true about half the time. `S.impacts` holds the last few hundred hits as `{ t, x, y, z, e, dv, a, b }`. `S.wallStands(x, side)` tells whether a barrier would block the view.
+
+**Counting.** At quality `phone` in an upright picture, during a pileup: about 49 draw calls and 0.25 to 0.33 million triangles. Trees have two shapes, only the nearest 26 are full and cast shadows; noise in the shaders comes from one small picture; vehicles that lie still are neither posed nor uploaded; resolution drops only when the graphics chip is what holds things up, and the setting is remembered.
+
 ## Checks
 
 ```sh
 ./test/road.sh                      # all of these side by side
 node test/road.mjs quiet 3 4        # a minute of traffic without an accident, for each seed
 node test/road.mjs brake            # same seed, same accident; stopping distances; head-on crashes
+node test/road.mjs sides            # trouble stays on its side, except at the half pipe; forecast against what happened
 node test/road.mjs pile 1 4         # random pileups: no invalid numbers, nothing clamped
 ```
 
@@ -54,6 +67,8 @@ In a page opened with `?manual&app=road`, `window.__road` offers `tick(dt)`, `fa
 - The deer and the balls are seen by the drivers, but do not push large vehicles.
 - Contacts are felt with 30 outline points for each body. Two thin edges can pass through each other a little.
 - Fire spreads by distance alone, and does not melt or weaken anything.
-- Replays of the highway cannot be saved to a file.
+- A saved replay needs the same version of the car pack: vehicles are stored as numbers and rolled again.
+- Snow does not pile up in front of wheels, and tracks off the road show only where something slid.
+- The camera on the bank can end up behind a sound barrier.
 - Without module workers the vehicle meshes are built on the main thread, one a frame: 1 to 4 ms each, 10 to 18 ms for the finest level. The Android app has not been tried.
-- Not measured on a phone or on a real graphics card yet.
+- The figures above were counted with software rendering; frame rates on a phone have not been measured.

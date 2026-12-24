@@ -6,7 +6,7 @@ Code: `src/ship/`. The simulation files (`ship.js`, `ship-sim.js`, `flood.js`, `
 
 ## What the player gets
 
-- **Set-up**: speed 3 to 24 knots, angle 0 to 90 degrees (0 is bows on, 90 a graze), waves from flat to absurd, three kinds of iceberg (Pinnacle, Slab, Dome), watertight doors and pumps on or off.
+- **Set-up**: speed 3 to 24 knots, angle 0 to 90 degrees (0 is bows on, 90 a graze), waves from flat to absurd, three kinds of iceberg (Pinnacle, Slab, Dome) with dials for size (about 16 to 250 m), distance, how much stands above the water, jaggedness and hardness, watertight doors and pumps on or off. She steers for the ice and meets it at any setting.
 - **Run**: a side view of the hull filling up, dials for trim, list and water aboard, a claim that climbs. Auto speed slows down for impacts and fast-forwards while nothing much happens; by hand from 1/400 to 60x.
 - **Cameras**: Director, Free, Flooding, Cutaway, Saloons, Cabins, Machinery, Bridge, Odd angles, Underwater, Drone, and Rescue once the service is out. Tapping the active one shows its next view.
 - **Replay** of the whole sinking, frame by frame if wanted.
@@ -22,9 +22,28 @@ Code: `src/ship/`. The simulation files (`ship.js`, `ship-sim.js`, `flood.js`, `
 | From the sea | Rogue wave, Torpedo, Whale (it swims off unharmed) |
 | From inside | Boiler explosion, Engine room fire, Cargo shifts, Open the sea valves, Lights out |
 | Handling | Lift and drop, Tip her over, Stuck full ahead, Jam the rudder |
-| Boats | Snap a boat rope: listed, but disabled in this version because the lifeboats it needs are not merged yet |
+| Boats | Snap a boat rope |
 
 The wave slider also works during the run.
+
+## After the ice
+
+`drive()` in `ship-sim.js`: she steams on, a little slower the further she is down by the bow, and steers away from the ice. She stops when the blow took most of her speed, when trim, list or water aboard get serious, when power fails, or when `M.abandon` is set (the alarm, or help being called).
+
+## Abandoning ship
+
+92 people are aboard, 57 on phones. On the alarm, which the crew sounds by themselves or the player from the Ship tray, they get up, find their way and fill four lifeboats and the rafts.
+
+- `lifeboats.js` (`Evac`, reached as `cargo.boats`): boats hang from davits by two ropes that pull only when taut and part when overloaded. A boat may be lowered well, tip on one rope and lose its people, smash, swamp or capsize. `launch()`, `fault()`, `state()`.
+- `crowd.js`: a person on their feet is a walking figure, cheap to compute. Losing their footing makes them a loose jointed body of `ship-cargo.js`; once at rest they get up again.
+- `crowd-look.js`: light figures of about 350 triangles for everybody, the full figure only for those close to the camera.
+- `swim.js`, `nav.js`, `ways.js`: strokes, solid things and the way round them, and the ways out of each room.
+
+## The director at a hit
+
+`looks.js` picks a place once per shot by distance, angle to the plating and clear sight: the contact from outside, the room behind the tear, outside along the gash, then the flooding camera. Shots last at least 2.6 s. Several failures use the inside view too.
+
+**X-ray** is a switch of the Free camera (key X): hull and decks turn see-through on the side facing the lens, without extra render passes.
 
 ## The sea rescue
 
@@ -86,7 +105,7 @@ Past a certain trim, chosen at random per run, the deck begins to part at the we
 
 ### Two speeds of simulation
 
-`M.step()` moves every plate at 600 steps a second. `M.glide(dt)` moves the ship as one rigid body, dents included, while water goes on flowing. The main loop uses `glide` above 1x when `M.canGlide` says that nothing bends or touches, and always once she is out of sight below.
+`M.step()` moves every plate at 600 steps a second. `M.glide(dt)` moves the ship as one rigid body, dents included, while water goes on flowing. The main loop uses `glide` at every speed of time whenever `M.canGlide` says that nothing bends or touches: on the way to the ice until about a second before it, and again while she only floods. That is what makes the mode run on a phone; whatever bends steel must make `canGlide` false (`M.busyFx`).
 
 ## Adding a failure
 
@@ -110,9 +129,9 @@ Add the names of its views to `VIEWS` in `cams.js`, its button to `CAMS` in `shi
 
 ## Known gaps
 
-- Lifeboats, davits and an evacuation are being built on another branch.
+- Rafts often leave nearly empty, and boats can stay pressed against the hull once she has stopped.
+- Swimmers after a break in two have not been examined closely.
 - Replays of the ship cannot be saved to a file.
 - The ship has no touch damage or physics settings.
 - Far below the surface a sunken hull can be thrown about at absurd speeds by the simulation. Nobody sees it; the rescue service ignores a wreck below 26 m or faster than 22 m/s.
 - People who go down inside the ship are out of the rescuers' reach.
-- `canGlide` relies on the time of last contact, which ice does not refresh; see the gap noted in [physics.md](physics.md).

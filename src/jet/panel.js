@@ -2,6 +2,7 @@
    { id, title, items: [ item... ] | () => [ item... ] }
    item: { kind: 'buttons', label?, hint?, list: () => [{ id, text, hot?, off?, on?, hint? }], pick(id) }
          { kind: 'choice',  label, hint?, list: () => [[value, text]...], get(), set(value) }
+         { kind: 'cards',   label, list: () => [[value, title, line]...], get(), set(value) }   one of many, each with a line about it
          { kind: 'switch',  label, hint?, get(), set(bool) }
          { kind: 'range',   label, hint?, min, max, step, get(), set(n), show?(n) }
          { kind: 'text',    text() }
@@ -37,6 +38,7 @@ export class Panel {
     const head = el(i.kind === 'range' || i.kind === 'switch' ? 'label' : 'h3', 'opt-h', i.label || ''); if (i.label) box.append(head);
     if (i.kind === 'range') { const out = el('output'), r = el('input'); r.type = 'range'; r.id = id; head.htmlFor = id; Object.assign(r, { min: i.min, max: i.max, step: i.step ?? 'any' }); head.append(out); const say = () => { out.textContent = i.show ? i.show(+r.value) : (+r.value).toFixed(2); }; r.addEventListener('input', () => { i.set(+r.value); say(); }); this.live.push(() => { r.value = i.get(); say(); }); box.append(r); }
     else if (i.kind === 'switch') { const b = el('button', 'tog'); b.id = id; b.setAttribute('role', 'switch'); head.htmlFor = id; b.setAttribute('aria-label', i.label); b.addEventListener('click', () => { i.set(!i.get()); this.refresh(); }); this.live.push(() => { const on = !!i.get(); b.setAttribute('aria-checked', on); b.textContent = on ? 'On' : 'Off'; }); head.append(b); }
+    else if (i.kind === 'cards') { const row = el('div', 'cards'), B = i.list().map(([v, t, sub]) => { const b = el('button'); b.append(el('b', '', t), el('small', '', sub)); b.addEventListener('click', () => { i.set(v); this.refresh(); }); row.append(b); return [v, b]; }); this.live.push(() => { const on = i.get(); for (const [v, b] of B) b.setAttribute('aria-pressed', v === on); }); box.append(row); }
     else if (i.kind === 'rows') {
       const box2 = el('div', 'items'); let was = ''; this.live.push(() => { const L = i.list(), now = JSON.stringify(L); if (now === was || box2.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; was = now;
         box2.replaceChildren(...(L.length ? L.map(q => { const r = el('div', 'entry'), a = el('div', 'row'); if (i.rename) { const t = el('input'); t.type = 'text'; t.value = q.title; t.maxLength = 60; t.setAttribute('aria-label', 'Name'); t.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') t.blur(); }); t.addEventListener('blur', () => { if (t.value.trim() && t.value !== q.title) i.rename(q.id, t.value.trim()); else t.value = q.title; }); r.append(t); } else r.append(el('b', '', q.title)); if (q.sub) r.append(el('p', 'sub', q.sub)); for (const [act, text] of q.acts) { const b = el('button', act === 'watch' ? 'hot' : '', text); b.addEventListener('click', () => i.pick(q.id, act, b)); a.append(b); } r.append(a); return r; }) : [el('p', 'hint', i.empty)])); }); box.append(box2);

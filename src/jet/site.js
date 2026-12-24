@@ -26,6 +26,8 @@ export function rate(G, s, q, quick, best = 1e9) {
   const sl = s.slope; for (let d = quick ? 90 : 24; d < min(1500, q.out || 1500); d += quick ? 90 : 30) { const x = s.x - c * d, z = s.z - k * d; let top = G.base(x, z) + tall(x, z); if (!quick && d < 700) for (const w of [-half, half]) top = max(top, G.base(x - k * w, z + c * w) + tall(x - k * w, z + c * w)); const over = top + min(12, 2 + d * .02) - (y0 + 1 + d * sl); if (over > 0) cost += min(40, over * (d < 150 ? 2 : 3)); if (cost > best) return 1e9; }
   return s.cost = cost;
 }
+/* mostly wood, whatever they call it */
+const overgrown = (G, s) => { const tall = clutter(G); let n = 0; for (let d = 0; d < 300; d += 25) if (tall(s.x + cos(s.heading) * d, s.z + sin(s.heading) * d) > 6) n++; return n > 5; };
 export function find(F, q) {
   const G = F.g, p = F.pos, trk = atan2(F.vel[2], F.vel[0]); if (!G || !G.height || !G.base) return null; const top = [], h0 = max(8, F.agl), R = q.R || 400, tries = q.straight ? [0] : [0, .22, -.22, .45, -.45];
   const reach = (d, turn, y) => { const L = d + R * abs(turn) * .7, h = p[1] - y; if (q.glide) { if (h < 4) return null; const s = h / L; return s < 1 / q.ratio || s > (q.steep || .24) ? null : s; } return h / L > (q.steep || .13) ? null : clamp(h / L, .0524, .1); };
@@ -37,7 +39,7 @@ export function find(F, q) {
   let best = null, bs = 1e9; const look = (s0, extra, dx, dw, da) => { const c = cos(s0.heading), k = sin(s0.heading), s = { ...s0, x: s0.x + c * dx - k * dw, z: s0.z + k * dx + c * dw, heading: s0.heading + da }, e = extra + abs(da) * 20, v = rate(G, s, q, false, bs - e); if (v < 1e8 && v + e < bs) { bs = v + e; best = s; s.total = bs; } };
   if (q.keep) { const s = { ...q.keep }, d = hypot(s.x - p[0], s.z - p[2]); if (reach(d, wrapA(atan2(s.z - p[2], s.x - p[0]) - trk), G.height(s.x, s.z)) !== null || h0 < 60) look(s, -25, 0, 0, 0); }
   for (const [c, s, e] of top) for (const dx of [0, -70, 70]) for (const dw of [0, -24, 24, -48, 48]) look(s, e, dx, dw, 0); if (best) { const b = best, e = best.total - best.cost; if (!q.keep || b.x !== q.keep.x) for (const da of q.straight ? [] : [-.12, -.06, .06, .12]) for (const dw of [0, -12, 12]) look(b, e, 0, dw, da); }
-  return best ? { ...best, width: 40, aim: 0, rough: true, what: best.belly ? 'water' : ['field', 'tarmac', 'rock', 'snow', 'water'][G.kind ? G.kind(best.x + cos(best.heading) * 60, best.z + sin(best.heading) * 60) : 0] } : null;
+  return best ? { ...best, width: 40, aim: 0, rough: true, what: best.belly ? 'water' : overgrown(G, best) ? 'trees' : ['field', 'tarmac', 'rock', 'snow', 'water'][G.kind ? G.kind(best.x + cos(best.heading) * 60, best.z + sin(best.heading) * 60) : 0] } : null;
 }
 /* o: { floor: metres to keep below them, can: climb rate they can manage, bank, last: the side chosen before, rate: how fast they are turning now, rad/s, far: seconds to look ahead } */
 export function ahead(F, o) {
