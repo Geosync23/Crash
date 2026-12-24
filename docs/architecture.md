@@ -61,7 +61,8 @@ Two classes are called `World`. The one in `src/physics.js` is the cars' soft-bo
 | `src/jet/airport.js`, `city.js`, `city-plan.js`, `town-shade.js` | The airfield and the town |
 | `src/jet/building.js`, `building-look.js`, `barn.js`, `rubble.js` | Things that collapse |
 | `src/jet/debris.js`, `people.js` | Loose pieces, cargo, passengers |
-| `src/jet/rescue*.js` | Emergency services |
+| `src/jet/rescue*.js` | Emergency services: `rescue.js` first crews, `rescue-late.js` police, press, investigators, `rescue-tape.js`, `rescue-care.js` medics, `rescue-view.js` camera |
+| `src/jet/evac.js`, `ways-out.js`, `triage.js` | The people aboard after a crash: who is well, where the exits are, how they leave |
 | `src/jet/tape.js`, `tape-file.js` | Recorder, replay files, library |
 | `src/jet/cams.js`, `sight.js`, `follow.js` | Camera styles, line of sight, which piece to follow |
 | `src/jet/deck.js`, `panel.js`, `stick.js`, `touch.js`, `tune.js` | Bottom bar, menu, flying controls, touch damage, physics settings |

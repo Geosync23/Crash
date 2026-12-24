@@ -38,7 +38,8 @@ Views first, then styles, in two rows. The active button shows the name of its c
 | Chase | Standard; Close, low; High, far; Looking back |
 | Wing, Belly, Cabin, Window, Cockpit, Cargo hold | defined by each aircraft |
 | Ground | Passer-by, Flight path, Hill or roof |
-| Drone, Rescue | one each |
+| Drone | one |
+| Rescue | Crews (goes by itself to whatever is happening), Press line, Investigators |
 
 Styles: Long lens, Bystander, News chopper, Action film, Security, Wreck cam, Passengers, Investigator, One take.
 
