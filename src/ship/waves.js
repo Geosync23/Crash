@@ -22,6 +22,7 @@ export function makeFFT(n) {
   const flip = A => { for (let j = 0; j < n; j++) for (let i = j + 1; i < n; i++) { const a = j * n + i, b = i * n + j, t = A[a]; A[a] = A[b]; A[b] = t; } };
   return (re, im, top = n) => { rows(re, im, top, n - top); flip(re); flip(im); rows(re, im, n, 0); flip(re); flip(im); }; // rows top+1 .. n-top-1 are known to be zero
 }
+const abs1 = Math.abs;
 export class Waves {
   constructor(o = {}) {
     Object.assign(this, { wind: 8, dir: .5, chop: 1, swell: .7, seed: 3, scale: 1, ...o }); this.L = [640, 97, 17.3]; this.rot = [.35, 1.31, 2.4].map(a => [Math.cos(a), Math.sin(a)]);
@@ -40,14 +41,18 @@ export class Waves {
       this.h0.push(H); }
     this.Hs = 4 * Math.sqrt(m0); this.t = null;
   }
+  // how much of everything: 1 is the sea as designed. Sideways motion grows more slowly, or the crests would fold over
+  setGain(g) { if (abs1(g - (this.gain ?? 1)) < .002) return; this.gain = g; const t = this.t; this.t = null; if (t !== null) this.set(t); }
+  // one long ridge crossing the sea: { nx, nz direction, c where its crest is, w its width, a its height }
+  ridge(x, z) { const r = this.roll, d = (x * r.nx + z * r.nz - r.c) / r.w, l = ((x - r.x) * r.nz - (z - r.z) * r.nx) / 190, e = 1 / Math.cosh(d < -40 ? -40 : d > 40 ? 40 : d); return r.a * (e * e - .35 * Math.exp(-((d - 1.9) ** 2) * .9)) * Math.exp(-l * l); }
   set(t) { if (t === this.t) return; this.t = t; for (let c = 0; c < NC; c++) this.grid(c, t); }
   grid(c, t) {
-    const H = this.h0[c], { re, im } = this, T = this.tex[c], NN = N * N; // h(k,t) = h0 e^{-iwt} + conj(h0(-k)) e^{iwt}
+    const gy = this.gain ?? 1, gx = gy < 1 ? gy : 1 + (gy - 1) * .28, H = this.h0[c], { re, im } = this, T = this.tex[c], NN = N * N; // h(k,t) = h0 e^{-iwt} + conj(h0(-k)) e^{iwt}
     const R = this.hr ||= new Float32Array(NN), I = this.hi ||= new Float32Array(NN), M = N - 1, { ex, ez, w: Hw, b: Hb, re: Hr, im: Hi } = H, V = this.wr ||= new Float32Array(NN), W = this.wi ||= new Float32Array(NN);
     for (let j = 0; j <= N / 2; j++) for (let i = 0; i < N; i++) { const o = j * N + i, w = Hw[o], q = (N - j & M) * N + (N - i & M); if (j === N / 2 || !w) { R[o] = I[o] = V[o] = W[o] = R[q] = I[q] = V[q] = W[q] = 0; continue; } const a = w * t % TAU, C = Math.cos(a), S = Math.sin(a), b = Hb[o], x = (Hr[o] * C + Hi[o] * S) * b, y = (Hi[o] * C - Hr[o] * S) * b, X = (Hr[q] * C + Hi[q] * S) * b, Y = -(Hi[q] * C - Hr[q] * S) * b; R[o] = R[q] = x + X; I[o] = y + Y; I[q] = -I[o]; V[o] = V[q] = w * (y - Y); W[o] = -w * (x - X); W[q] = -W[o]; }
     // two real fields per transform, A + iB. Displacement i k/|k| h pushes water toward the crests; the fourth field is dh/dt
-    for (let o = 0; o < NN; o++) { const e = ex[o]; re[o] = I[o] * e - I[o]; im[o] = R[o] - R[o] * e; } this.fft(re, im, 21); for (let o = 0; o < NN; o++) { T[o * 4] = re[o]; T[o * 4 + 1] = im[o]; }
-    for (let o = 0; o < NN; o++) { const e = ez[o]; re[o] = I[o] * e - W[o]; im[o] = V[o] - R[o] * e; } this.fft(re, im, 21); for (let o = 0; o < NN; o++) { T[o * 4 + 2] = re[o]; T[o * 4 + 3] = im[o]; }
+    for (let o = 0; o < NN; o++) { const e = ex[o]; re[o] = I[o] * e - I[o]; im[o] = R[o] - R[o] * e; } this.fft(re, im, 21); for (let o = 0; o < NN; o++) { T[o * 4] = re[o] * gx; T[o * 4 + 1] = im[o] * gy; }
+    for (let o = 0; o < NN; o++) { const e = ez[o]; re[o] = I[o] * e - W[o]; im[o] = V[o] - R[o] * e; } this.fft(re, im, 21); for (let o = 0; o < NN; o++) { T[o * 4 + 2] = re[o] * gx; T[o * 4 + 3] = im[o] * gy; }
   }
   // sum of B-spline values (and slopes) of all patches at one undisplaced point -> S[]
   eval(x, z, grad) {
@@ -60,10 +65,25 @@ export class Waves {
       S[0] += X * rc - Z * rs; S[1] += H; S[2] += X * rs + Z * rc; if (grad) { S[5] += Y; S[3] += (Hu * rc - Hv * rs) * s; S[4] += (Hu * rs + Hv * rc) * s; } }
     return S;
   }
-  find(x, z) { let a = this.eval(x, z, false), px = x - a[0], pz = z - a[2]; for (let i = 0; i < 2; i++) { a = this.eval(px, pz, false); px = x - a[0]; pz = z - a[2]; } this.px = px; this.pz = pz; }
-  height(x, z) { this.find(x, z); return this.eval(this.px, this.pz, false)[1]; }
+  // the two halves of eval() that a height needs, apart: sideways displacement while searching, height at the end
+  shove(x, z) {
+    const S = this.D ||= new Float64Array(2); let U = 0, V = 0; for (let c = 0; c < NC; c++) {
+      const R = this.rot[c], rc = R[0], rs = R[1], s = N / this.L[c], u = (x * rc + z * rs) * s, v = (-x * rs + z * rc) * s, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, T = this.tex[c], M = N - 1, f2 = f * f, f3 = f2 * f, g2 = g * g, g3 = g2 * g;
+      const a0 = (1 - 3 * f + 3 * f2 - f3) / 6, a1 = (4 - 6 * f2 + 3 * f3) / 6, a2 = (1 + 3 * f + 3 * f2 - 3 * f3) / 6, a3 = f3 / 6, b0 = (1 - 3 * g + 3 * g2 - g3) / 6, b1 = (4 - 6 * g2 + 3 * g3) / 6, b2 = (1 + 3 * g + 3 * g2 - 3 * g3) / 6, b3 = g3 / 6, p0 = (i - 1 & M) * 4, p1 = (i & M) * 4, p2 = (i + 1 & M) * 4, p3 = (i + 2 & M) * 4; let X = 0, Z = 0;
+      for (let n = 0; n < 4; n++) { const r = (j + n - 1 & M) * N * 4, w = n === 0 ? b0 : n === 1 ? b1 : n === 2 ? b2 : b3; X += w * (a0 * T[r + p0] + a1 * T[r + p1] + a2 * T[r + p2] + a3 * T[r + p3]); Z += w * (a0 * T[r + p0 + 2] + a1 * T[r + p1 + 2] + a2 * T[r + p2 + 2] + a3 * T[r + p3 + 2]); }
+      U += X * rc - Z * rs; V += X * rs + Z * rc; } S[0] = U; S[1] = V; return S;
+  }
+  lift(x, z) {
+    let U = 0; for (let c = 0; c < NC; c++) {
+      const R = this.rot[c], rc = R[0], rs = R[1], s = N / this.L[c], u = (x * rc + z * rs) * s, v = (-x * rs + z * rc) * s, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, T = this.tex[c], M = N - 1, f2 = f * f, f3 = f2 * f, g2 = g * g, g3 = g2 * g;
+      const a0 = (1 - 3 * f + 3 * f2 - f3) / 6, a1 = (4 - 6 * f2 + 3 * f3) / 6, a2 = (1 + 3 * f + 3 * f2 - 3 * f3) / 6, a3 = f3 / 6, b0 = (1 - 3 * g + 3 * g2 - g3) / 6, b1 = (4 - 6 * g2 + 3 * g3) / 6, b2 = (1 + 3 * g + 3 * g2 - 3 * g3) / 6, b3 = g3 / 6, p0 = (i - 1 & M) * 4 + 1, p1 = (i & M) * 4 + 1, p2 = (i + 1 & M) * 4 + 1, p3 = (i + 2 & M) * 4 + 1; let H = 0;
+      for (let n = 0; n < 4; n++) { const r = (j + n - 1 & M) * N * 4, w = n === 0 ? b0 : n === 1 ? b1 : n === 2 ? b2 : b3; H += w * (a0 * T[r + p0] + a1 * T[r + p1] + a2 * T[r + p2] + a3 * T[r + p3]); }
+      U += H; } return U;
+  }
+  find(x, z) { let a = this.shove(x, z), px = x - a[0], pz = z - a[1]; for (let i = 0; i < 2; i++) { a = this.shove(px, pz); px = x - a[0]; pz = z - a[1]; } this.px = px; this.pz = pz; }
+  height(x, z) { this.find(x, z); return this.roll ? this.lift(this.px, this.pz) + this.ridge(x, z) : this.lift(this.px, this.pz); }
   sample(x, z, out = this.s, y) {
-    this.find(x, z); const S = this.eval(this.px, this.pz, true), h = S[1]; out.h = h; const sx = S[3], sz = S[4], l = 1 / Math.hypot(sx, sz, 1); out.nx = -sx * l; out.ny = l; out.nz = -sz * l;
+    this.find(x, z); const S = this.eval(this.px, this.pz, true); let h = S[1], sx = S[3], sz = S[4]; if (this.roll) { const q = this.ridge(x, z); h += q; sx += (this.ridge(x + .5, z) - q) * 2; sz += (this.ridge(x, z + .5) - q) * 2; } out.h = h; const l = 1 / Math.hypot(sx, sz, 1); out.nx = -sx * l; out.ny = l; out.nz = -sz * l;
     // orbital velocity: the horizontal part follows the displacement's own frequency; one representative rate is close enough for drift and drag; the vertical part is exact
     const w = .95, dep = y === undefined ? 0 : Math.max(0, h - y), k = Math.exp(-dep * .09), cd = Math.cos(this.dir), sd = Math.sin(this.dir); out.vx = (h * w * cd + .015 * this.wind * cd) * k; out.vz = (h * w * sd + .015 * this.wind * sd) * k; out.vy = S[5] * k; return out;
   }

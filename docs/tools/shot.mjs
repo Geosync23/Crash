@@ -1,0 +1,46 @@
+// Runs the real game in Chromium without a graphics card and takes pictures of it. Time only moves when a step says so,
+// so a picture shows the same moment on a slow machine as on a fast one.
+//
+//   node docs/tools/shot.mjs <mode> <name for the pictures> <step> [<step> ...]
+//     mode   jet | a320 | dolphin | ship | cars
+//     step   shot                 save <name>0.png, <name>1.png, ...
+//            run 3                let three simulated-screen seconds pass without drawing (time scale applies)
+//            hit 60               go on until something has crashed, for at most 60 screen seconds
+//            profile 1            how long the next screen second takes without drawing, and which functions take it
+//            anything else        JavaScript, run in the page; its result is printed
+//
+//   node docs/tools/shot.mjs jet /tmp/a "__jet.fail('wing')" "__jet.setTs('1')" "hit 40" "run 1" shot
+//
+// Environment: SIZE=960x540  Q=low|phone|high  PHONE=1 (touch screen)  QUERY='map=alps' (more address parameters)
+// Needs Playwright with Chromium, either in node_modules or installed globally, and node_modules/three (docs/development.md).
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module'; import { execSync } from 'child_process';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), [, , mode = 'jet', name = 'shot', ...steps] = process.argv, env = process.env;
+let play; try { play = createRequire(root + '/')('playwright'); } catch { play = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright'); }
+const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
+const server = http.createServer((q, r) => { const u = q.url.split('?')[0], f = path.join(root, u === '/' ? 'index.html' : path.normalize(u)); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f)); }).listen(0);
+const [width, height] = (env.SIZE || '960x540').split('x').map(Number), browser = await play.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width, height }, hasTouch: !!env.PHONE, isMobile: !!env.PHONE });
+page.on('pageerror', e => { console.log('PAGE ERROR', e.stack.slice(0, 900)); process.exitCode = 1; });
+page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|ERR_FAILED/.test(m.text())) console.log(m.type(), m.text().slice(0, 900)); });
+// the library comes from node_modules instead of the network, and the web font is left out
+await page.route('https://cdn.jsdelivr.net/npm/three@*/**', r => r.fulfill({ path: path.join(root, 'node_modules/three', r.request().url().replace(/.*three@[^/]*\//, '')), contentType: 'text/javascript' })); await page.route('https://fonts.g*/**', r => r.abort());
+const t0 = Date.now(), hook = mode === 'ship' ? '__ship' : mode === 'cars' ? '__tl' : '__jet';
+await page.goto(`http://localhost:${server.address().port}/?manual&app=${mode}&q=${env.Q || 'low'}${env.QUERY ? '&' + env.QUERY : ''}`);
+await page.waitForFunction(k => window[k], hook, { timeout: 240000 }); console.log(`${mode} ready after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+await page.evaluate(k => { const X = window[k], G = X.G; G.locked = true; /* never drop steps because the machine is slow */ const hit = () => k === '__ship' ? X.M.hit >= 0 : G.first >= 0;
+  window.advance = (sec, until) => { const dt = 1 / 30; G.noDraw = true; const draw = X.stage?.render; if (draw) X.stage.render = () => { }; let n = 0; while (n < sec / dt && !(until && hit())) { X.tick(dt); n++; } G.noDraw = false; if (draw) X.stage.render = draw; return until ? hit() : undefined; };
+  window.picture = () => { if (X.vol) X.vol.wait = 0; X.tick(1e-5); }; }, hook);
+let n = 0; for (const s of steps) {
+  const [word, arg] = s.split(' ');
+  if (s === 'shot') { await page.evaluate(() => picture()); await page.screenshot({ path: `${name}${n}.png` }); console.log(`${name}${n++}.png`); }
+  else if (word === 'run' && +arg) await page.evaluate(t => advance(t), +arg);
+  else if (word === 'hit') console.log('crashed:', await page.evaluate(t => advance(t, true), +arg || 60));
+  else if (word === 'profile') {
+    const cdp = await page.context().newCDPSession(page), sec = +arg || 1, own = {}; await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start');
+    const ms = await page.evaluate(t => { const t0 = performance.now(); advance(t); return performance.now() - t0; }, sec), { profile } = await cdp.send('Profiler.stop'), node = new Map(profile.nodes.map(q => [q.id, q.callFrame])), frames = sec * 30;
+    profile.samples.forEach((id, i) => { const f = node.get(id), k = `${f.functionName || 'anonymous'} ${f.url.split('/').pop()}:${f.lineNumber + 1}`; own[k] = (own[k] || 0) + profile.timeDeltas[i] / 1000; });
+    console.log(`${(ms / frames).toFixed(1)} ms a picture of 1/30 s, drawing not included`); for (const [k, t] of Object.entries(own).sort((a, b) => b[1] - a[1]).slice(0, 14)) console.log('  ', (t / frames).toFixed(2), k);
+  }
+  else { const r = await page.evaluate(s); if (r !== undefined) console.log(s.slice(0, 60), '=>', JSON.stringify(r)); }
+}
+console.log(`done after ${((Date.now() - t0) / 1000).toFixed(0)} s`); await browser.close(); server.close();

@@ -1,0 +1,96 @@
+# Worlds
+
+The land for all aircraft is built by `World` in `src/jet/world.js`. `maps.js` says how each place is shaped, what grows on it and how its light looks. The ship has its own sea and sky in `src/ship/`; the cars use a test hall or Downtown.
+
+## The places
+
+| Id | Name | What is there |
+|---|---|---|
+| `valley` | Farm valley | Soft soil, fields, hedges, farms, open strips; hills and mountains at the edges. No runway. |
+| `airport` | Total Loss International | The valley with an airfield |
+| `alps` | High Alps | Snow, rock, fir forest, an airfield in the valley |
+| `ocean` | Open ocean | The ship's sea under a clear sky, islands, an airfield on the largest |
+| `city` | Downtown | Twenty breakable buildings, streets, traffic, houses at the edge, an airfield nearby |
+| `street` | not in the menu | The same town for the cars, crossing at the origin, road at height zero |
+
+Airfields have two parallel runways (2000 and 1800 m) and one that crosses both (1300 m), taxiways, terminal, tower, hangars and a fire station. Hangars and the fire station break; terminal and tower do not yet.
+
+## How the land works
+
+- **It repeats every 4096 m** in x and z. An aircraft can fly for ever; `wrap()` in `main.js` moves everything back one tile, as long as nothing has gone wrong yet.
+- **Things that exist once** (airfield, town, island) stand only in the home tile round the origin. Maps with such things keep two copies of the land: with and without them. `world.home(x, z)` tells which applies. Use `world.base()` and `world.height()`; do not read the arrays.
+- **Height grid**: 1024 by 1024 cells of 4 m. `heightN()` returns height and slope exactly as drawn.
+- **`world.over(x, y, z)`** is a cheap test for "certainly clear of the ground". Use it before asking for the height.
+- **`world.kind(x, z)`** returns the surface number, `world.surface(x, z)` its description. See the table in [physics.md](physics.md).
+- **Drawing**: the terrain is a quadtree with levels of detail. Trees are models nearby and pictures farther away. Shadows of trees and buildings are baked once and redrawn where something falls.
+- **Dug ground** has its own finer mesh over the 640 by 160 m strip in `soil.js`.
+
+`world.setMap(id, progress)` frees the old place and builds the new one. Afterwards `world.onMap` lets the mode adapt light and smoke.
+
+## Adding a place
+
+1. **Entry** in `MAPS` (`maps.js`): id, name, a dry one-line blurb. It appears in the menu by itself.
+2. **Light** in `LOOK`: sun direction and colour, sky palette, haze, clouds, smoke light. Copy the nearest existing one. `LOOK.airport = LOOK.valley` shows how to share.
+3. **Land** in `DEF`:
+
+   | Field | Meaning |
+   |---|---|
+   | `n` | shader family: 0 farmland, 1 alpine, 2 coral sea, 3 town. The ground shader in `world.js` branches on this number |
+   | `height(u, v, x, z, pn, air)` | height in metres for families 1 and 2. `u`, `v` run 0 to 1 over the tile; `pn(x, y, period, seed)` is noise that repeats |
+   | `forest(...)`, `tree(...)` | how dense trees stand and of which kind |
+   | `erode` | drops of water that carve gullies |
+   | `air: () => layout({ id, x, z, elev, keep })` | an airfield |
+   | `town: () => plan({ x, z, elev })` | the town |
+   | `sea` | true for water at height zero |
+
+4. **Heights must repeat**: use only functions of `u` and `v` that are periodic, or the seam between tiles shows.
+5. **Keep the flight path clear.** Without a runway start, aircraft appear within 130 m of z = 0, flying towards +x, at the heights given in [aircraft.md](aircraft.md). High ground belongs away from that line.
+6. **A new family number** means new branches in `world.js`: in the ground shader (`land()`), in `kind()`, and in planting. This is most of the work. Reusing a family is far cheaper.
+7. **Old replay files** name their map. Never reuse or rename an id. If an existing place changes shape, raise the `land` number written by `saveReplay()` in `main.js` and handle older values.
+
+Test from low and high, at `q=low` and `q=high`, with at least one crash, one try-crew landing without power, and the rescue.
+
+Breakable things for a place:
+
+- **Farm-like buildings** go through `world.barns.add()`; the recipe is the same one the mesh builder draws from, so an undamaged building looks as before.
+- **Town buildings** are specs in `city-plan.js`: size, floors, bays, style (`brick`, `glass`, `stone`, `concrete`, `shop`, `carpark`), roof, sign. The file header lists every field.
+- **Things that never break** are boxes in `world.solids`.
+- Trees and hedges from the planting step are solid by themselves (`wood.js`).
+
+## How pilots choose where to land
+
+This applies to crews that try, in `pilot.js` and `heli.js`.
+
+1. The crew notice a failure after some seconds, depending on what it is.
+2. Serious trouble makes them look for a **runway** within reach. Reach is the glide distance without engines, otherwise some kilometres. Both ends of every runway are weighed, and approaches with hills in the way are rejected.
+3. With no runway in reach, `find()` in `site.js` looks for **the best open ground**. It tries directions and distances ahead, plus the open strips the farmland was given when it was planted.
+4. Each candidate is rated for slope, bumps, trees, hedges, walls, rock, shoreline and anything standing in the approach. Water is allowed and gets a belly landing.
+5. Without engines the choice is looked at again on the way down. With engines the crew stick to it.
+6. `ahead()` watches for high ground in front and asks for a climb or a turn.
+
+Classic crews do none of this. They hold their line and lose in the end.
+
+## Rescue
+
+`rescue.js` runs after the wreck has settled, if "Emergency services" is on.
+
+- `Rescue.survey()` collects what the crews need to know: wreckage, fires, survivors.
+- `later()` and `work(ms)` plan over many pictures, a few milliseconds each: where to start (fire station within 950 m, else a road, else open ground), where to park, routes by A* over a cost grid (`rescue-route.js`), who walks where.
+- Two or three fire engines, one or two ambulances, a van with cones and tape, and last the assessor. At sea, lifeboats and a helicopter; the helicopter also comes on land when nothing on wheels gets through.
+- `pose(t)` places everybody as a pure function of the time since the call. A replay can therefore be scrubbed in any direction.
+- `step()` runs live only: foam really takes fuel out of the fires.
+- The claim form waits until the crews have been at work for a while, 110 seconds after the call at the latest.
+
+`rescue-late.js` adds two later parties, each with its own mesh and its own slow planning: more ambulances and two police cars, then news vans, reporters held back by officers, and investigators with markers. The first party's vehicles, times and random numbers are never touched by it.
+
+All vehicles and people are one mesh; `rescue-models.js` stores the place of every moving part in a small texture.
+
+Planning is done live. A replay in the same session shows the crews again from that plan. The plan is not written to replay files, so a replay opened from a file or the library has no crews.
+
+Rule for later additions to this scene: add new arrivals after the existing ones and leave the existing times alone.
+
+## Known gaps
+
+- Six more flying maps are being built on another branch; the table of families will grow with them.
+- Terminal and tower of the airport are solid boxes.
+- Rescue works in the aircraft mode only, and is missing from replays opened from a file.

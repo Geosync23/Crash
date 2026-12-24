@@ -122,12 +122,18 @@ const paintMats = {}; const rigidPaint = c => paintMats[c] || (paintMats[c] = ((
 const texCache = new WeakMap();
 const M4 = new THREE.Matrix4(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ZZ = new THREE.Vector3(0, 0, 1);
 
+// every detachable part gets its own triangles up front, in one pass per model: doing it at the moment of impact showed
+function attGeos(T) {
+  if (T.attsReady) return; T.attsReady = true; const S = T.solid, by = new Map(T.atts.filter(Boolean).map(a => [a.id, { a, map: new Map(), P: [], N: [], C: [], M: [], I: [], idx: [] }]));
+  for (let i = 0; i < S.idx.length; i++) { const v = S.idx[i], q = by.get(S.I[v * 3]); if (!q) continue; let n = q.map.get(v); if (n === undefined) { n = q.map.size; q.map.set(v, n); for (let k = 0; k < 3; k++) { q.P.push(S.P[v * 3 + k] - q.a.c[k]); q.N.push(S.N[v * 3 + k]); q.C.push(S.C[v * 3 + k]); } for (let k = 0; k < 4; k++) q.M.push(S.M[v * 4 + k]); q.I.push(0, 0, S.I[v * 3 + 2]); } q.idx.push(n); }
+  for (const { a, P, N, C, M, I, idx } of by.values()) a.geo = bufferFrom({ P: new Float32Array(P), N: new Float32Array(N), C: new Float32Array(C), M: new Float32Array(M), I: new Float32Array(I), idx: new Uint32Array(idx) });
+}
 export class CarView {
   constructor(stage, car) {
     this.car = car; this.stage = stage; const T = car.T, g = this.group = new THREE.Group(); stage.scene.add(g);
     if (!T.gSolid) { T.gSolid = bufferFrom(T.solid); T.gGlass = bufferFrom(T.glass); T.tCells = new THREE.DataTexture(T.cellTex, 2, T.cells.length, THREE.RGBAFormat, THREE.FloatType); T.tCells.needsUpdate = true; }
     const rows = Math.ceil((car.n1 - car.n0) / 32); this.data = new Float32Array(32 * rows * 4); this.tNodes = new THREE.DataTexture(this.data, 32, rows, THREE.RGBAFormat, THREE.FloatType);
-    const uni = this.uni = { tCells: { value: T.tCells }, tNodes: { value: this.tNodes }, uAtt: { value: car.attOn }, uPane: { value: car.paneState }, uPaint: { value: new THREE.Color(car.color) }, uLamp: { value: new THREE.Vector3(1, .3, .3) }, uSoot: { value: 0 } };
+    attGeos(T); const uni = this.uni = { tCells: { value: T.tCells }, tNodes: { value: this.tNodes }, uAtt: { value: car.attOn }, uPane: { value: car.paneState }, uPaint: { value: new THREE.Color(car.color) }, uLamp: { value: new THREE.Vector3(1, .3, .3) }, uSoot: { value: 0 } };
     const add = (geo, mat, sh) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.castShadow = sh; m.receiveShadow = sh; g.add(m); return m; };
     this.solid = add(T.gSolid, carMaterial({ skin: true }, uni), true); this.solid.customDepthMaterial = depthMaterial(uni);
     this.glass = add(T.gGlass, carMaterial({ skin: true, glass: true }, uni), false); this.glass.renderOrder = 5;
@@ -164,7 +170,7 @@ export class CarView {
   wheelBasis(w) { const P = this.car.world.p, a = w.in * 3, b = w.out * 3, t = w.top * 3, m = w.bot * 3; const z = new THREE.Vector3(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]).normalize(), y = new THREE.Vector3(P[t] - P[m], P[t + 1] - P[m + 1], P[t + 2] - P[m + 2]).normalize(), x = y.clone().cross(z).normalize(); y.crossVectors(z, x); M4.makeBasis(x, y, z).setPosition((P[a] + P[b]) / 2, (P[a + 1] + P[b + 1]) / 2, (P[a + 2] + P[b + 2]) / 2); return M4; }
   looseWheel(w) { const a = new THREE.Mesh(wheelGeo(this.car.d, this.car.T.wd)[0], rigid()); a.castShadow = a.receiveShadow = true; const s = w.r / w.r0; a.scale.set(s, s, 1); this.wheelBasis(w); a.quaternion.setFromRotationMatrix(M4).multiply(q1.setFromAxisAngle(ZZ, -w.ang * w.side)); a.position.set(w.cx, w.cy, w.cz); this.group.add(a); return a; }
   looseAtt(a) { // lift one attachment's triangles out of the shared mesh
-    const S = this.car.T.solid; if (!a.geo) { const map = new Map(), P = [], N = [], C = [], M = [], I = [], idx = []; for (let i = 0; i < S.idx.length; i++) { const v = S.idx[i]; if (S.I[v * 3] !== a.id) continue; let n = map.get(v); if (n === undefined) { n = map.size; map.set(v, n); for (let k = 0; k < 3; k++) { P.push(S.P[v * 3 + k] - a.c[k]); N.push(S.N[v * 3 + k]); C.push(S.C[v * 3 + k]); } for (let k = 0; k < 4; k++) M.push(S.M[v * 4 + k]); I.push(0, 0, S.I[v * 3 + 2]); } idx.push(n); } a.geo = bufferFrom({ P: new Float32Array(P), N: new Float32Array(N), C: new Float32Array(C), M: new Float32Array(M), I: new Float32Array(I), idx: new Uint32Array(idx) }); }
+attGeos(this.car.T);
     const m = new THREE.Mesh(a.geo, rigidPaint(this.car.color)); m.castShadow = true; this.group.add(m); return m;
   }
   dispose() { this.stage.scene.remove(this.group); this.tNodes.dispose(); this.solid.material.dispose(); this.glass.material.dispose(); this.solid.customDepthMaterial.dispose(); }

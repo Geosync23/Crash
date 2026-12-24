@@ -1,0 +1,61 @@
+# Trains: design
+
+A new mode next to Cars, aircraft and Ship. Choose a train, a speed notch and a place, set it going, then make something go wrong. Everything
+is simulated: sheared bodies, flying cargo, passengers as ragdolls, long debris fields, then the rescue scene and the claim form.
+
+## What the player gets
+- **Trains** (inspired by real types, invented names and liveries): *bullet train* (long nose, welded aluminium, fast), *commuter train*
+  (steel, 4 to 6 cars, many doors), *light rail* (2 to 3 short articulated sections, low floor), *freight* (locomotive plus mixed wagons: box,
+  tank, flat with containers, open hopper with coal or gravel, car carrier, logs). Clear windows; detailed interiors and people inside.
+- **Speed**: notches (Stop, quarter, half, full, too fast), changed while running. Brakes, horn, doors.
+- **Places**: *Field* (nearly flat farmland, a line with real curves and a level crossing: most of the chaos happens there) and *Mountain*
+  (steep grades, sharp curves, tunnels, a steel bridge, tall curved trestles). Later: the city map.
+- **Failures**: too fast for the curve, brakes fail (run away downhill), broken rail, buckled rail, points thrown under the train, coupling
+  parts, coupling will not part, wheel or axle breaks, hot axle box, bomb on board, tank wagon leaks and burns, load shifts, driver asleep,
+  rockfall, landslide, washed-out track, bridge pier gives way, crosswind, head-on with another train, rear-end collision, wagon left on the line.
+- **The crossing**: choose what stands on it: car, bus (empty), fuel tanker, cow (walks off unharmed when it can), lorry with something silly,
+  piano, caravan; gates that work or do not. Press again for more.
+- **Cameras**: Director (Classic, Action, Wide), free with tracking on or off, cab, inside each car, window, on the bogie, crossing, trackside,
+  drone, helicopter. Tapping an active camera shows its next view.
+- Same as elsewhere: Auto speed with slow motion at impacts, speed buttons that do not start a paused replay, replay with marks, frame stepping,
+  save and load, touch mode, physics settings where they make sense, rescue scene that grows, dry insurance humour.
+
+## Structure (src/train/)
+| File | Owner | Content |
+|---|---|---|
+| `track.js` | rails | the line as a curve: position, direction, cant, curvature, grade, kind; crossings, points, signals; headless |
+| `line-look.js` | rails | rails, sleepers, ballast, bridges, trestles, tunnels, overhead line, crossing, stations: drawing and solid shapes |
+| `places.js` | rails | the two places: terrain, vegetation, buildings, light, camera spots |
+| `body.js` | cars | car bodies as `Shell` (src/jet/shell.js): riveted or welded sheet that dents, shears and tears |
+| `fleet.js`, `fleet-*.js` | cars | the trains: shapes, paint, interiors, cargo, prices |
+| `sim.js` | cars | a train on a track: bogies, wheels, couplers, buffers, brakes, derailment, contact, sleeping and waking cars; headless |
+| `failures.js` | cars | the list above |
+| `main.js`, `train-ui.js` | cars | the mode: scene, loop, cameras, effects, replay, claim form |
+
+### Track interface (both sides rely on this; keep it exactly)
+```js
+const L = new Track(place)            // no rendering, no three.js
+L.length                              // metres; L.loop: true when the end meets the start
+L.at(s, o)                            // o = { p:[x,y,z] centre between the rail heads, t:[..] forward, u:[..] up incl. cant, r:[..] right, k: curvature 1/m
+                                      //  (+ = to the right), g: grade, v: line speed m/s, kind: 'ground'|'cut'|'bank'|'bridge'|'trestle'|'tunnel' }
+L.near(x, y, z, hint)                 // -> { s, side, up }: nearest point of the line, distance to the right and above the rail
+L.crossing                            // { s, p, dir:[x,z] road direction, width }
+L.points                              // [{ s, len, to: Track, open }]  branches
+L.breaks                              // [{ s, kind:'gap'|'buckle'|'washout', len }]  filled in by failures; the sim reads it
+L.start                               // s where a run begins, so that the first event is 15 to 25 seconds away at full speed
+GAUGE = 1.435
+```
+The ground object handed to the sim is the same as for aircraft: `height(x,z)`, `heightN`, `kind`, `over`, `soil`, plus `solids.contact(shell)` for
+bridge decks and parapets, tunnel walls, embankment walls and buildings.
+
+### Physics
+- A car body is a `Shell` of 500 to 900 nodes. Undisturbed cars run as rigid bodies on two bogies (cheap); a car wakes to full soft-body when the
+  load on it passes a limit, and sleeps again when it lies still. Aim: ten cars awake at once on a desktop, five or six on a phone.
+- Wheels stand on the rails through springs. Flange force and wheel unloading decide derailment (a Nadal-like limit), so too much speed in a curve
+  tips or climbs by itself. After that the bogie ploughs ballast and soil and may be torn off.
+- Couplers and buffers have slack, strength and climb: cars telescope, jack-knife and ride up over each other.
+- Nothing disappears. Debris is `Bits`; seats, cargo and people are `Cargo` items (src/jet/debris.js, people.js).
+
+### Reuse
+Shell, solver, soil, debris, people, tape, replay files, smoke and fire, rescue, wood (trees), barn and building (breakable houses), sight, frames
+stepper, vol. If something there needs an option, add it so that aircraft results stay bit for bit the same.

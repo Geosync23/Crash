@@ -27,7 +27,8 @@ export class Wood {
   }
   down(i, T, vx, vz, p) { if (!T.down) this.fell(i, T, vx, vz, p); }
   bit(p, v, a, r) { // a loose piece: bounces off a trunk, is caught by a hedge
-    const sp = hypot(v[a], v[a + 2]); if (sp < .4) return false; const y = p[a + 1]; let hit = false;
+    { const S = this.w.gs; if (!S) return false; const x = p[a], z = p[a + 2], i0 = floor((x - 2.6) / 16) & 255, i1 = floor((x + 2.6) / 16) & 255, j0 = (floor((z - 2.6) / 16) & 255) << 8, j1 = (floor((z + 2.6) / 16) & 255) << 8; if (S[j0 + i0] === S[j0 + i0 + 1] && S[j0 + i1] === S[j0 + i1 + 1] && S[j1 + i0] === S[j1 + i0 + 1] && S[j1 + i1] === S[j1 + i1 + 1]) return false; }
+    const sp = Math.sqrt(v[a] * v[a] + v[a + 2] * v[a + 2]); if (sp < .4) return false; const y = p[a + 1]; let hit = false;
     /* most pieces are nowhere near a tree: look in the one or two squares first */
     this.around(p[a], p[a + 2], 2.6, (i, T, dx, dz) => { if (dx > 3 || dx < -3 || dz > 3 || dz < -3) return; const h = y - T.y, d = hypot(dx, dz); if (h > T.h || h < -1) return; if (T.bush) { if (d < T.h * .8) { const q = 1 - min(.12, .02 + sp * .004); v[a] *= q; v[a + 1] *= q; v[a + 2] *= q; } return; } const R = T.r + min(r, 1) * .7; if (d >= R) return; const nx = d > .01 ? dx / d : 1, nz = d > .01 ? dz / d : 0, vn = v[a] * nx + v[a + 2] * nz, q = min(R - d, .4); p[a] += nx * q; p[a + 2] += nz * q; if (vn < 0) { v[a] = (v[a] - nx * 1.3 * vn) * .8; v[a + 2] = (v[a + 2] - nz * 1.3 * vn) * .8; hit = true; } }); return hit;
   }

@@ -1,0 +1,100 @@
+# Interface
+
+Markup for cars and aircraft is in `index.html`, styles in `style.css`. The ship adds its own from `src/ship/ship-ui.js`. Element ids start with `j-` for aircraft and `s-` for the ship; the cars use plain ids.
+
+The look: pink carbon-copy paper, red for things that break something, dark see-through strips over the picture, the typeface Archivo.
+
+## Aircraft screen
+
+| Place | Content |
+|---|---|
+| Top left | Mode switch, claim so far, speed, height, rivets, pieces, peak load, the crew's line, the last few claims |
+| Top right | Pause, restart, hide the controls |
+| Bottom | One bar: Fail, Camera, speed, Touch, Physics, Fly, Replay, More |
+| Above the bar | Trays, opened by the first three buttons |
+| Right side, or bottom on an upright phone | The menu, from More; Physics opens just its own section |
+
+**Trays** (`deck.js`): a tray stays open until closed, and the choice is remembered. Failures and speed share a place, so opening one closes the other. The failure tray steps aside once something has been chosen. Touch mode and flying replace some trays; pressing such a tray's button leaves the mode.
+
+**Menu** (`panel.js`): sections that fold, described as plain data. The file header lists the kinds of item: `buttons`, `choice`, `switch`, `range`, `text`, `rows`, `fold`. To add a setting:
+
+```js
+panel.add({ id: 'extra', title: 'Extra', note: () => G.extra ? 'On' : '', items: [
+  { kind: 'switch', label: 'Extra bolts', hint: 'They were left over.', get: () => !!G.extra, set: on => { G.extra = on; store.set('extra', on); } }] });
+```
+
+Sections today: Flight, All failures, Place, Mid-air collision, Touch tools, Replays, Physics, Display.
+
+**After a crash**: "Fly again" and "Watch replay" appear above the bar. The claim form comes when the wreck is still and the crews have been at work.
+
+### Cameras
+
+Views first, then styles, in two rows. The active button shows the name of its current view and a dot for each one it has. Tapping it again goes to the next view. The choice is stored.
+
+| Button | Views |
+|---|---|
+| Director | A Classic, B Action, C Wide |
+| Free | one; with tracking on it follows the aircraft, off lets you wander |
+| Chase | Standard; Close, low; High, far; Looking back |
+| Wing, Belly, Cabin, Window, Cockpit, Cargo hold | defined by each aircraft |
+| Ground | Passer-by, Flight path, Hill or roof |
+| Drone, Rescue | one each |
+
+Styles: Long lens, Bystander, News chopper, Action film, Security, Wreck cam, Passengers, Investigator, One take.
+
+In Free, a double tap glides to a spot on the ground. In inside views, dragging turns the head.
+
+### Touch mode
+
+The tools Poke, Pull, Cut, Hole, Hammer, Rivets and Burn take the place of the failures. The first finger on the hull works; fingers elsewhere, or a second one, move the camera. Size and force are in the menu under Touch tools.
+
+### Flying
+
+Stick with horizon, rudder, throttle, and switches for gear, flaps and brakes. Taking over switches to the chase camera at 1x; the menu option "When you take over" keeps camera and speed instead.
+
+## Keys
+
+| Key | Aircraft | Cars | Ship |
+|---|---|---|---|
+| Space | pause, play | start, pause, play | pause, play |
+| R | restart | run again | sail again |
+| V | replay on, off | replay on, off | replay on, off |
+| C | next camera | | next camera |
+| 1 to 9 | pinned failures | 1 to 5: camera | |
+| X | | detonate | |
+| Delete | | remove the selected item while planning | |
+| Arrow left, right | frame steps in the replay, with Shift ten | same | same |
+| W A S D, Q E, Shift | wander in Free | | same |
+| T | tracking on, off | | same |
+| Escape | leave the replay | leave the replay, or go back to planning | leave the replay |
+| Arrows, Z X, + -, G, F, B | stick, rudder, throttle, gear, flaps, brakes while flying | | |
+
+## Cars and ship
+
+They keep the older layout. Cars have a dock while planning (tests, vehicles, start) and strips while running. The ship has a set-up sheet, then strips for failures, cameras, time and actions. Moving both to the bar and trays would be welcome; it has not been planned in detail.
+
+## Conventions
+
+- **Pause is pause.** Choosing a speed while paused only chooses it. Play starts.
+- **Tapping an active camera** shows its next view, in every mode that has views.
+- **Nothing covers the crash.** New controls go into a tray or the menu, not onto the screen. If a button belongs to a moment, show it only then.
+- **Touch targets** are at least 40 px high. Test at 390 x 844, 844 x 390 and on a wide screen.
+- **Pressed state** is `aria-pressed`, open state `aria-expanded`; styles hang on those, so assistive technology sees the same. Icon buttons have an `aria-label`.
+- **`prefers-reduced-motion`** turns interface animation off.
+- **Text from files or keyboards** passes `label()` or `esc()` before it reaches the page.
+- **Events are delegated** from the root element by `data-` attributes: `data-fail`, `data-jcam`, `data-jts`, `data-menu`.
+
+## Texts
+
+English, short, dry. The voice is a claims department that has seen worse.
+
+- Buttons name the thing: "Rip a wing off", "Burst tyre".
+- Notes state facts with a straight face: "Gear lever down. Gear not."
+- Claim lines read like a form: "Uncontained engine failure".
+- No exclamation marks, no gore, no jokes about victims. The joke is the paperwork.
+- Names are invented and suit the trade: Total Loss Air, Overdue Jets, Small Print Insurance, The Old Clause.
+
+## Known gaps
+
+- The menu is built for the aircraft only; the other modes have no settings page.
+- There is one language, and texts are spread through the code.

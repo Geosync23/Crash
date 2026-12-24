@@ -219,32 +219,36 @@ export class World {
     const out = this.plist; let n = 0; const cand = this._cand || (this._cand = new Int32Array(4000));
     const tb = this._tb || (this._tb = new Float64Array(6 * 4000));
     for (const Q of parts) {
-      if (Q.t1 === Q.t0) continue;
+      if (Q.t1 === Q.t0) continue; let boxed = false; const bb = this._bb ||= new Float64Array(this.lim.length * 6); /* box of every panel, worked out once per search instead of once per pair of parts */
       for (const P of parts) {
         if (P === Q) continue;
         if (P.car === Q.car && ((P.loose < 0 && Q.loose < 0) || this.time - Math.max(P.loose, Q.loose) < .35 || P.noself || Q.noself)) continue;
         const b = P.box, B = Q.box, x0 = Math.max(b[0], B[0]), y0 = Math.max(b[1], B[1]), z0 = Math.max(b[2], B[2]), x1 = Math.min(b[3], B[3]), y1 = Math.min(b[4], B[4]), z1 = Math.min(b[5], B[5]);
         if (x0 > x1 || y0 > y1 || z0 > z1) continue;
         const rs = Math.abs(P.vel[0] - Q.vel[0]) + Math.abs(P.vel[1] - Q.vel[1]) + Math.abs(P.vel[2] - Q.vel[2]), g = .05 + rs * S; if (rs > fast) fast = rs;
+        if (!boxed) { boxed = true; for (let t = Q.t0, o = t * 6; t < Q.t1; t++, o += 6) { const a = tri[t * 3] * 3, c = tri[t * 3 + 1] * 3, d = tri[t * 3 + 2] * 3; for (let k = 0; k < 3; k++) { const x = p[a + k], y = p[c + k], z = p[d + k]; bb[o + k] = x < y ? x < z ? x : z : y < z ? y : z; bb[o + 3 + k] = x > y ? x > z ? x : z : y > z ? y : z; } } }
         let nc = 0;
         for (let t = Q.t0; t < Q.t1 && nc < 4000; t++) {
-          const a = tri[t * 3] * 3, c = tri[t * 3 + 1] * 3, d = tri[t * 3 + 2] * 3, m = g + Math.min(lim[t], .45);
-          const X0 = Math.min(p[a], p[c], p[d]) - m, X1 = Math.max(p[a], p[c], p[d]) + m; if (X0 > x1 || X1 < x0) continue;
-          const Y0 = Math.min(p[a + 1], p[c + 1], p[d + 1]) - m, Y1 = Math.max(p[a + 1], p[c + 1], p[d + 1]) + m; if (Y0 > y1 || Y1 < y0) continue;
-          const Z0 = Math.min(p[a + 2], p[c + 2], p[d + 2]) - m, Z1 = Math.max(p[a + 2], p[c + 2], p[d + 2]) + m; if (Z0 > z1 || Z1 < z0) continue;
+          const u = t * 6, m = g + Math.min(lim[t], .45);
+          const X0 = bb[u] - m, X1 = bb[u + 3] + m; if (X0 > x1 || X1 < x0) continue;
+          const Y0 = bb[u + 1] - m, Y1 = bb[u + 4] + m; if (Y0 > y1 || Y1 < y0) continue;
+          const Z0 = bb[u + 2] - m, Z1 = bb[u + 5] + m; if (Z0 > z1 || Z1 < z0) continue;
           const o = nc * 6; tb[o] = X0; tb[o + 1] = Y0; tb[o + 2] = Z0; tb[o + 3] = X1; tb[o + 4] = Y1; tb[o + 5] = Z1; cand[nc++] = t;
         }
         if (!nc) continue;
+        // file the panels by where they are in the overlap (8 x 8 columns), in order, so each point meets only those around it
+        const cx = 8 / Math.max(1e-6, x1 - x0), cz = 8 / Math.max(1e-6, z1 - z0), bin = this._bin ||= new Int32Array(64); let nx_ = this._nx ||= new Int32Array(40000), id = this._id ||= new Int32Array(40000), nn = 0; bin.fill(-1);
+        for (let c = nc - 1; c >= 0; c--) { const o = c * 6, i0 = Math.max(0, Math.floor((tb[o] - x0) * cx)), i1 = Math.min(7, Math.floor((tb[o + 3] - x0) * cx)), j0 = Math.max(0, Math.floor((tb[o + 2] - z0) * cz)), j1 = Math.min(7, Math.floor((tb[o + 5] - z0) * cz)); if (nn > nx_.length - 70) { const a = new Int32Array(nn * 2 + 100), b = new Int32Array(nn * 2 + 100); a.set(nx_); b.set(id); nx_ = this._nx = a; id = this._id = b; } for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * 8 + i; id[nn] = c; nx_[nn] = bin[k]; bin[k] = nn++; } }
         for (let i = P.n0; i < P.n1; i++) {
           const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
           if (x < x0 || x > x1 || y < y0 || y > y1 || z < z0 || z > z1) continue;
           const head = n; n += 2;
-          for (let c = 0, o = 0; c < nc; c++, o += 6) if (x >= tb[o] && x <= tb[o + 3] && y >= tb[o + 1] && y <= tb[o + 4] && z >= tb[o + 2] && z <= tb[o + 5]) {
+          for (let e_ = bin[Math.min(7, Math.floor((z - z0) * cz)) * 8 + Math.min(7, Math.floor((x - x0) * cx))]; e_ >= 0; e_ = nx_[e_]) { const c = id[e_], o = c * 6; if (x >= tb[o] && x <= tb[o + 3] && y >= tb[o + 1] && y <= tb[o + 4] && z >= tb[o + 2] && z <= tb[o + 5]) {
             const t = cand[c], a = tri[t * 3] * 3, b = tri[t * 3 + 1] * 3, d = tri[t * 3 + 2] * 3, ax = p[a], ay = p[a + 1], az = p[a + 2], ux = p[b] - ax, uy = p[b + 1] - ay, uz = p[b + 2] - az, sx = p[d] - ax, sy = p[d + 1] - ay, sz = p[d + 2] - az;
             const nx = uy * sz - uz * sy, ny = uz * sx - ux * sz, nz = ux * sy - uy * sx, n2 = nx * nx + ny * ny + nz * nz; if (n2 < 1e-10) continue; const il = 1 / Math.sqrt(n2), qx = x - ax, qy = y - ay, qz = z - az, h = (qx * nx + qy * ny + qz * nz) * il; if (h > g + .12 || h < -lim[t] - g) continue;
             const e = .06 + g * Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, sx * sx + sy * sy + sz * sz)) * il, B = ((qy * sz - qz * sy) * nx + (qz * sx - qx * sz) * ny + (qx * sy - qy * sx) * nz) / n2; if (B < -e || B > 1 + e) continue; const C = ((uy * qz - uz * qy) * nx + (uz * qx - ux * qz) * ny + (ux * qy - uy * qx) * nz) / n2; if (C < -e || B + C > 1 + e) continue;
             out[n++] = t;
-          }
+          } }
           if (n === head + 2) n = head; else { out[head] = i; out[head + 1] = n - head - 2; }
           if (n > out.length - 5000) { this.pn = n; return; }
         }
