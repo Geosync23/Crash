@@ -3,7 +3,7 @@
 // from the nearest of the states kept on the way.
 //   push(kind, x, z, r, a, vx, vz)   live only. kind 1: water pressed down or up (a = m3) and dragged along; 2: foam; +10: does not move the grid
 //   run(t)         bring the water to time t (live and replay)             height(x, z)   what is drawn: blended between two steps
-//   upload(half)   RGBA half floats: height, flow, flow, foam              busy / fresh   is there anything to draw, has it changed
+//   upload(half)   RGBA half floats: height, nothing, nothing, foam              busy / fresh   is there anything to draw, has it changed
 import { DataUtils } from 'three';
 import { Patch } from '../ship/patch.js';
 const RATE = 32, KEY = 64, FINE = 8, W = 8, { floor, max, min, abs, hypot, exp, atan2 } = Math, still = 32 * 3;
@@ -22,8 +22,8 @@ export class Ripples {
       this.mx += (sx / sm - this.mx) * .12; this.mz += (sz / sm - this.mz) * .12; const i = P.gi(this.mx, this.mz) - P.nx / 2, j = P.gj(this.mx, this.mz) - P.nz / 2, u = P.nx * .24, v = P.nz * .18, q = d => floor(d / 8) * 8, di = i > u ? q(i - u) + 8 : i < -u ? -q(-i - u) - 8 : 0, dj = j > v ? q(j - v) + 8 : j < -v ? -q(-j - v) - 8 : 0; if (di || dj) this.shift(di, dj); }
     if (still_) return; for (let i = c; i < this.at; i++) { const o = i * W, kind = L[o + 1] % 10; if (kind === 1) P.disturb(L[o + 2], L[o + 3], L[o + 4], L[o + 5], L[o + 6], L[o + 7]); else P.foam(L[o + 2], L[o + 3], L[o + 4], L[o + 5]); }
     P.step(1 / RATE); const { fo, mask, n } = this, { data: D, e, f } = P; { const q = this.a; this.a = this.b; this.b = q; } const B = this.b; let top = 0;
-    for (let i = 0, o = 0; i < n; i++, o += 4) { if (mask[i]) { e[i] = f[i] = fo[i] = B[o] = B[o + 1] = B[o + 2] = B[o + 3] = 0; continue; } let q = fo[i]; q -= q * (q > .6 ? .010 : .0042) + .0004; q += D[o + 3] * .5; q = q < 0 ? 0 : q > 1.5 ? 1.5 : q; fo[i] = q; if (q > top) top = q; B[o] = D[o]; B[o + 1] = D[o + 1]; B[o + 2] = D[o + 2]; B[o + 3] = q; }
-    this.calm = any || P.energy > .0022 || top > .05 ? 0 : this.calm + 1; if (this.calm > still) this.clear(); this.fresh = true;
+    for (let i = 0, o = 0; i < n; i++, o += 4) { if (mask[i]) { e[i] = f[i] = fo[i] = B[o] = B[o + 1] = B[o + 2] = B[o + 3] = 0; continue; } let q = fo[i]; q -= q * (q > .6 ? .010 : .0042) + .0004; q += D[o + 3] * .4 * (1.15 - q); q = q < 0 ? 0 : q > 1.1 ? 1.1 : q; fo[i] = q; if (q > top) top = q; B[o] = D[o]; B[o + 1] = D[o + 1]; B[o + 2] = D[o + 2]; B[o + 3] = q; }
+    if (!any && P.energy < .014) for (let i = 0; i < n; i++) { e[i] *= .985; f[i] *= .985; } /* the last of it dies away sooner */ this.calm = any || P.energy > .003 || top > .05 ? 0 : this.calm + 1; if (this.calm > still) this.clear(); this.fresh = true;
     if (this.busy) { if (k % KEY === 0 && !this.keys.some(q => q.k === k)) this.keys.push(this.keep()); else if (!this.live && k % FINE === 0) { this.fine.push(this.keep()); if (this.fine.length > 12) this.fine.shift(); } }
   }
   shift(di, dj) { const P = this.P, { nx, nz } = P; P.shift(di, dj); for (const [A, w] of [[this.b, 4], [this.fo, 1]]) { const T = A.slice(); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = i + di, b = j + dj, o = (j * nx + i) * w, s = a >= 0 && b >= 0 && a < nx && b < nz ? (b * nx + a) * w : -1; for (let c = 0; c < w; c++) A[o + c] = s < 0 ? 0 : T[s + c]; } } this.shade(); }
@@ -39,7 +39,7 @@ export class Ripples {
   idle(to) { if (this.busy) return; const n = this.at < this.rows ? this.log[this.at * W] : 1e9; this.k = max(this.k, min(to, n - 1)); } // nothing moves until the next thing falls in
   height(x, z) { return this.busy ? this.look(x, z, 0) : 0; }
   look(x, z, ch) { const P = this.P, { nx, nz } = P, u = P.gi(x, z), v = P.gj(x, z), i = floor(u), j = floor(v); if (!(i >= 0 && j >= 0 && i < nx - 1 && j < nz - 1)) return 0; const g = A => { const o = (j * nx + i) * 4 + ch, p = u - i, q = v - j, w = nx * 4; return (A[o] * (1 - p) + A[o + 4] * p) * (1 - q) + (A[o + w] * (1 - p) + A[o + w + 4] * p) * q; }, s = (u + .5) / nx, r = (v + .5) / nz, m = min(s, r, 1 - s, 1 - r) / .08, a = g(this.a); return (a + (g(this.b) - a) * this.fr) * (m >= 1 ? 1 : m <= 0 ? 0 : m * m * (3 - 2 * m)); }
-  upload(H) { const { a, b, fr } = this, n = H.length; for (let i = 0; i < n; i++) { const v = (a[i] + (b[i] - a[i]) * fr) * 3276.8 + 32768.5; H[i] = HALF[v < 0 ? 0 : v > 65535 ? 65535 : v | 0]; } this.fresh = false; }
+  upload(H) { const { a, b, fr } = this, n = H.length; for (let i = 0; i < n; i += 4) { const v = (a[i] + (b[i] - a[i]) * fr) * 3276.8 + 32768.5; H[i] = HALF[v < 0 ? 0 : v > 65535 ? 65535 : v | 0]; H[i + 3] = HALF[(a[i + 3] + (b[i + 3] - a[i + 3]) * fr) * 3276.8 + 32768.5 | 0]; } this.fresh = false; }
   centre(pc, pa) { const P = this.P, i = (P.nx - 1) / 2, j = (P.nz - 1) / 2; pc.set(P.wx(i, j), P.wz(i, j), 0, 0); pa.set(P.ax, P.az, 1 / (P.nx * P.cell), 1 / (P.nz * P.cell)); }
   // ---- replay
   enter() { this.held = this.busy ? this.keep() : null; this.heldK = this.k; this.live = false; }

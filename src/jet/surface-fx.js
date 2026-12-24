@@ -11,6 +11,6 @@ export function impact(e, sp, { puff, bits, sparks, world, time, log }) {
   if (s === 8 || s === 9) { if (busy++ < 9 && sp > 2) puff(0, x, y, z, vx * .2 + rr(-2, 2), rr(0, 3), vz * .2 + rr(-2, 2), rr(.5, 1.3), { c: s === 8 ? CONC : GREY, life: rr(1.2, 3), grow: rr(.8, 1.5), a: .42 }); sparks.burst(x, y, z, vx * .5, 2, vz * .5, 4 + R() * 6 | 0, 6); if (R() < .4) bits.add(s === 9 ? SCRAP : R() < .3 ? GLASS : CLOD, x, y, z, vx * rr(.2, .7) + rr(-4, 4), rr(0, 6), vz * rr(.2, .7) + rr(-4, 4), rr(.05, .2), 18); return true; }
   if (s === 4) { // water: tall sheets at speed, a slap when it lands flat, and a ring or a wake left behind
     const n = sp < 7 ? 0 : hard ? 1 + Math.min(3, a * .16) : R() < .4 ? 1 : 0; for (let i = 0; i < n && busy < 14; i++, busy++) puff(2, x + rr(-.6, .6), y + .2, z + rr(-.6, .6), vx * rr(.25, .75) + rr(-3, 3), rr(1.5, 4) + Math.min(17, a * .55 + sp * .08) * R(), vz * rr(.2, .6) + rr(-4, 4), rr(.4, 1) + Math.min(.8, a * .03), { c: SPRAY, life: rr(.9, 2.2), grow: rr(.7, 1.5), a: hard ? .55 : .3 });
-    if (world.sea && busy < 13) { const r = 1.4 + Math.min(3, a * .1), f = hard ? .5 + Math.min(1, a * .05) : .22; world.sea.foam(x, z, r, f); } return true; }
+    if (world.sea && busy < 13) { const r = 1.4 + Math.min(3, a * .1), f = hard ? .2 + Math.min(.5, a * .025) : .1; if (sp > 3) world.sea.foam(x, z, r, f * Math.min(1, (sp - 3) / 6)); } return true; }
   return false;
 }
