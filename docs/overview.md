@@ -15,6 +15,7 @@ There is no script and no animation of a crash. Cars, aircraft and ships are bui
 | A320 | An airliner with a full cabin | [aircraft.md](aircraft.md) |
 | Dolphin | A ten-seat helicopter | [aircraft.md](aircraft.md) |
 | Ship | A 68 m expedition ship, an iceberg, and twenty other ways to end the voyage | [ship.md](ship.md) |
+| Highway | Eight lanes of rush hour without a central barrier, and 27 ways to start a pileup | [highway.md](highway.md) |
 
 The three aircraft share one flight simulator with five places to fly: a farm valley, an international airport, high mountains, the ocean and a small city. See [worlds.md](worlds.md).
 
@@ -37,7 +38,7 @@ These are standing decisions of the owner. They come before technical convenienc
 | Nothing gory | People are simple jointed figures. There is no blood and no injury on show. |
 | Clean interface | Little on screen, everything else behind a button that opens and closes. |
 | Runs on a high-end phone | Every feature is designed with a phone in mind, not trimmed for one afterwards. |
-| Opens on an aircraft | A first visit starts in the jet. Later visits return to the aircraft or ship used last; after the cars it is the jet again. |
+| Opens on an aircraft | A first visit starts in the jet. Later visits return to the aircraft, ship or highway used last; after the cars it is the jet again. |
 
 Two names are close to the real world: the buttons "A320" and "Dolphin" are names of real aircraft types. Their liveries and operators are invented.
 
