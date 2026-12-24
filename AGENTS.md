@@ -1,6 +1,6 @@
 # Quick start for coding assistants and new developers
 
-Total Loss: crash simulator, plain ES modules, three.js 0.180.0, no bundler, no framework. Modes: cars, aircraft (jet, A320, Dolphin), ship. Full documentation: [docs/README.md](docs/README.md).
+Total Loss: crash simulator, plain ES modules, three.js 0.180.0, no bundler, no framework. Modes: cars, aircraft (jet, A320, Dolphin), ship, highway; trains in progress. Full documentation: [docs/README.md](docs/README.md).
 
 ## First ten minutes
 
@@ -11,7 +11,7 @@ node docs/tools/headless.mjs light wing 3      # checksum must be the one in doc
 python3 -m http.server 8000                    # play: http://localhost:8000
 ```
 
-Then read [docs/overview.md](docs/overview.md), [docs/architecture.md](docs/architecture.md) and the top comment of each file you are about to touch.
+Then read [docs/decisions.md](docs/decisions.md), [docs/overview.md](docs/overview.md), [docs/architecture.md](docs/architecture.md) and the top comment of each file you are about to touch.
 
 ## Rules that are not up for discussion
 
@@ -49,6 +49,8 @@ Then read [docs/overview.md](docs/overview.md), [docs/architecture.md](docs/arch
 | Replay files | `src/jet/tape.js`, `tape-file.js` |
 | Cars | `src/main.js`, `car.js`, `garage.js`, `physics.js` |
 | Ship | `src/ship/main.js`, `ship-sim.js`, `failures.js` |
+| Lifeboats, crowd | `src/ship/lifeboats.js`, `crowd.js` |
+| Highway | `src/road/main.js`, `sim.js`, `drivers.js`, `fleet.js` |
 | Sea rescue | `src/ship/coastguard.js`, `coastguard-hull.js`; count the rescued with `docs/tools/ship-rescue.mjs` |
 
 ## Never commit

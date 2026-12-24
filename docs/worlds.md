@@ -94,3 +94,18 @@ Rule for later additions to this scene: add new arrivals after the existing ones
 - Six more flying maps are being built on another branch; the table of families will grow with them.
 - Terminal and tower of the airport are solid boxes.
 - Rescue works in the aircraft mode only, and is missing from replays opened from a file.
+
+## The six countries
+
+Six more places share one set of files: `lands.js` (shape, light, settlements), `lands-shade.js` (ground colours), `flora.js` (plants and stone walls), `homes.js` (houses as `barn.js` recipes, so they break the same way), `grow.js` (levelling, roads, planting, open stretches to land on) and `lake.js` (calm water with the interface of `sea.js`).
+
+| id | Name | Character |
+|---|---|---|
+| `jungle` | Green Basin | Closed canopy, brown river with sandbanks, mist; almost nowhere to land |
+| `isles` | Palm Islands | Fourteen islands round a lagoon, a fishing village, a grass strip |
+| `terraces` | Rice terraces | Limestone towers, flooded paddies, villages |
+| `vines` | Vineyard hills | Vines, olive groves, cypress lanes, a stone town on a hill |
+| `outback` | Red plains | Red earth, dry riverbed, a rock dome, one homestead with a dirt strip |
+| `moor` | Cold coast | Cliffs, heather, walled fields, a harbour village |
+
+Landmarks that exist once stand only in the home tile and do not repeat. These maps build two copies of the land, as the airport and Downtown do, and load more slowly than the valley.

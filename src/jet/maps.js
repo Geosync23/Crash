@@ -1,15 +1,16 @@
-// The three places. Each entry: how the land is shaped, what grows on it, what it is made of, and its light.
+// The places. Each entry: how the land is shaped, what grows on it, what it is made of, and its light.
 // The land repeats every 4096 m in x and z. An airfield (`air`), a town or the ocean's big island stand only in the tile round
 // the origin: world.js keeps a second copy of the land without them for everywhere else, and calls height() with air = null for it.
 import { layout } from './airport.js';
 import { plan } from './city-plan.js';
+import { LANDS, LIGHT, NAMES } from './lands.js';
 const T = 4096, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, wrap = d => d - T * Math.round(d / T);
 export const MAPS = [
   { id: 'valley', name: 'Farm valley', blurb: 'Soft soil, hedges, witnesses.' },
   { id: 'airport', name: 'Total Loss International', blurb: 'Three runways, one of them always in use twice.' },
   { id: 'alps', name: 'High Alps', blurb: 'Deep snow, hard rock, thin excuses.' },
   { id: 'ocean', name: 'Open ocean', blurb: 'Water is only soft at low speed.' },
-  { id: 'city', name: 'Downtown', blurb: 'Twenty buildings, all of them insured. For now.' }];
+  { id: 'city', name: 'Downtown', blurb: 'Twenty buildings, all of them insured. For now.' }, ...NAMES];
 const D = Math.PI / 180, dir = (el, az) => [Math.cos(el * D) * Math.cos(az * D), Math.sin(el * D), Math.cos(el * D) * Math.sin(az * D)];
 // sky palette: zenith, middle and horizon, each away from the sun then towards it, and the glow round the sun
 export const LOOK = {
@@ -22,7 +23,7 @@ export const LOOK = {
 };
 LOOK.airport = LOOK.valley; LOOK.city = { sun: dir(12.5, 152), sunC: [1, .62, .38], power: 5.6, land: 2.45, sky: [.29, .31, .48], bounce: [.17, .12, .10], fog: [.52, .42, .48], haze: [1 / 6500, 1 / 420, 6000, 7900], pal: [[.045, .070, .25], [.075, .10, .27], [.17, .17, .39], [.42, .29, .38], [.56, .39, .49], [1.20, .62, .33], [1, .50, .24]],
   cloud: [[1.15, .62, .38], [.20, .20, .33], [.28, .30, .54], [.17, .10, .09], [.95, .56, .50]], clear: .03, off: [140300, 77100], disc: [1, .60, .34], core: [1, .80, .56], wisp: [1, .62, .46], low: [300, 18], under: [.12, .11, .12], dirt: [.135, .083, .048], vol: [[3.4, 2.2, 1.4], [.60, .62, .86]] };
-LOOK.street = LOOK.city;
+LOOK.street = LOOK.city; Object.assign(LOOK, LIGHT);
 const lane = (x, z) => ss(245, 290, Math.abs(wrap(z))), ISLETS = [[1500, 640, 120, 7], [1660, 760, 70, 5], [-1450, 820, 150, 14], [-700, 1250, 90, 6], [650, 1420, 200, 30], [2000, -900, 110, 9], [1870, 330, 46, 3]];
 export const DEF = {
   city: { n: 3, town: () => plan({}), air: () => layout({ id: 'city', x: 0, z: -560, elev: 5, keep: lane }) },
@@ -45,6 +46,7 @@ export const DEF = {
     },
     forest(u, v, x, z, h, sl, pn, air) { const n = pn(u * 21, v * 21, 21, 31) + .5 * pn(u * 47, v * 47, 47, 32); return ss(2.4, 4, h) * ss(-.30, .02, n + ss(12, 40, h) * .5) * (1 - ss(.9, 1.3, sl)) * (air ? ss(10, 26, air.away(x, z)) : 1); }, tree: (r, h) => h < 11 ? 1 : r < .55 ? 0 : 1 },
 };
+Object.assign(DEF, LANDS);
 // Running water, a drop at a time: carves gullies and spreads fans at the foot of the walls
 export async function erode(H, N, cell, drops, rnd, breathe, prog) {
   const M = N - 1, G = [0, 0, 0], g = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = (j & M) * N, b = (j + 1 & M) * N, c = i & M, d = i + 1 & M, A = H[a + c], B = H[a + d], C = H[b + c], E = H[b + d]; G[0] = (B - A) * (1 - v) + (E - C) * v; G[1] = (C - A) * (1 - u) + (E - B) * u; G[2] = A * (1 - u) * (1 - v) + B * u * (1 - v) + C * (1 - u) * v + E * u * v; return G; }, add = (x, z, q) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = (j & M) * N, b = (j + 1 & M) * N, c = i & M, d = i + 1 & M; H[a + c] += q * (1 - u) * (1 - v); H[a + d] += q * u * (1 - v); H[b + c] += q * (1 - u) * v; H[b + d] += q * u * v; };

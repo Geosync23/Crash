@@ -8,8 +8,6 @@ None of this is in the version described here.
 
 | What | Content |
 |---|---|
-| Lifeboats | Boats, davits, ropes that snap, many more people aboard, an evacuation. "Snap a boat rope" waits for it |
-| Six new flying maps | Mostly sparse and rural, with varied land and cultures, jungle, a string of islands, small towns with breakable buildings |
 | Trains | A new mode. The design is in [trains.md](trains.md): four trains, a field with a level crossing, a mountain line with tunnels, a bridge and trestles |
 
 ## Wished for next

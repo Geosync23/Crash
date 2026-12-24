@@ -91,7 +91,7 @@ void main(){ vec3 u=vec3(vU,(uZ+.5)/float(uN));
   gl_FragColor=vec4(clamp(mix(wf*.55,1.,pn)*1.05-.1,0.,1.),wf,w8*.6+w16*.28+w32*.12,pn); }`;
 
 // Panorama layout: hemi-octahedral square, elevation warped so the horizon gets the most texels. No seam, no pole.
-const PANO = /* glsl */`
+export const PANO = /* glsl */`
 const float E0=-.07;
 vec2 dir2uv(vec3 d){ float e=(asin(clamp(d.y,-1.,1.))-E0)/(1.5707963-E0); e=clamp(e,0.,1.); float r=1.-(e<=0.?0.:e*(1.7-.7*e));
   vec2 q=d.xz/max(abs(d.x)+abs(d.z),1e-5)*r; return vec2(q.x+q.y,q.x-q.y)*.5+.5; }
