@@ -12,7 +12,7 @@ There is no build step. three.js and the font load from the network, so you need
 python3 -m http.server 8000
 ```
 
-Then go to http://localhost:8000. Add `?app=cars`, `jet`, `a320`, `dolphin` or `ship` to pick a mode. You need a browser with WebGL 2.
+Then go to http://localhost:8000. Add `?app=cars`, `jet`, `a320`, `dolphin`, `ship` or `road` to pick a mode. You need a browser with WebGL 2.
 
 | Mode | In short |
 |---|---|
@@ -29,7 +29,7 @@ Everything is in [docs/](docs/README.md).
 | know what this is and where it is going | [Overview](docs/overview.md), [History](docs/history.md), [Roadmap](docs/roadmap.md) |
 | start working on the code | [AGENTS.md](AGENTS.md), [Architecture](docs/architecture.md), [Development](docs/development.md) |
 | understand the simulation | [Physics](docs/physics.md), [Worlds](docs/worlds.md), [Rendering](docs/rendering.md) |
-| add something | [Aircraft](docs/aircraft.md), [Cars](docs/cars.md), [Ship](docs/ship.md), [Interface](docs/interface.md) |
+| add something | [Aircraft](docs/aircraft.md), [Cars](docs/cars.md), [Ship](docs/ship.md), [Highway](docs/highway.md), [Interface](docs/interface.md) |
 | work with recordings | [Replay](docs/replay.md) |
 | publish a version | [Release](docs/release.md) |
 
@@ -42,6 +42,7 @@ Everything is in [docs/](docs/README.md).
 | `src/jet/` | Aircraft, landscape, buildings, rescue, replay files |
 | `src/jet/craft/` | One definition per aircraft |
 | `src/ship/` | Ship, sea, ice and flooding |
+| `src/road/` | Highway: traffic, drivers, vehicles and pileups |
 | `android/` | Builds the offline Android app |
 | `docs/tools/` | Small scripts for testing without a graphics card |
 

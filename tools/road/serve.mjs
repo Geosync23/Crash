@@ -1,0 +1,6 @@
+/* A tiny server for the showroom: node tools/road/serve.mjs [port]. Hands out this folder, and three.js from
+   node_modules (npm install three@0.180.0 --no-save), so no connection is needed. */
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), T = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.png': 'image/png' };
+export const serve = port => new Promise(ok => { const s = http.createServer((q, r) => { const f = path.join(root, path.normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname))); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': T[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(r); }).listen(port, '127.0.0.1', () => ok(s)); });
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const p = +process.argv[2] || 8123; await serve(p); console.log(`http://127.0.0.1:${p}/tools/road/showroom.html`); }

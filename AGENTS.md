@@ -49,6 +49,7 @@ Then read [docs/overview.md](docs/overview.md), [docs/architecture.md](docs/arch
 | Replay files | `src/jet/tape.js`, `tape-file.js` |
 | Cars | `src/main.js`, `car.js`, `garage.js`, `physics.js` |
 | Ship | `src/ship/main.js`, `ship-sim.js`, `failures.js` |
+| Sea rescue | `src/ship/coastguard.js`, `coastguard-hull.js`; count the rescued with `docs/tools/ship-rescue.mjs` |
 
 ## Never commit
 
