@@ -5,5 +5,6 @@ import { makeFleet } from './fleet.js';
 const LEAN = { phone: { near: 5, mid: 56, nearAt: 8, midAt: 38, shadow: 44, shadowFine: 11, vn: 100e3 } };
 export function fleetFor(seed, { quality = 'high' } = {}) {
   const F = makeFleet(seed, { quality: { phone: 'medium', low: 'low' }[quality] || 'high' });
-  return { spec: (n, kind, sub) => sub ? F.sub(sub, n) || F.spec(n) : kind ? F.of(kind, n) : F.spec(n), view: (s, h, o) => F.view(s, h, { ...o, tune: LEAN[quality] }) };
+  const tag = (s, n, kind, sub) => { if (!s.roll) { s.roll = [n, kind || null, sub || null, 0]; if (s.tows) s.tows.roll = [n, kind || null, sub || null, 1]; } return s; }; /* how to get the same vehicle again */
+  return { spec: (n, kind, sub) => tag(sub ? F.sub(sub, n) || F.spec(n) : kind ? F.of(kind, n) : F.spec(n), n, kind, sub), view: (s, h, o) => F.view(s, h, { ...o, tune: LEAN[quality] }) };
 }

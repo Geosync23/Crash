@@ -15,7 +15,7 @@ There is no script and no animation of a crash. Cars, aircraft and ships are bui
 | A320 | An airliner with a full cabin | [aircraft.md](aircraft.md) |
 | Dolphin | A ten-seat helicopter | [aircraft.md](aircraft.md) |
 | Ship | A 68 m expedition ship, an iceberg, and twenty other ways to end the voyage | [ship.md](ship.md) |
-| Highway | Eight lanes of rush hour without a central barrier, and 27 ways to start a pileup | [highway.md](highway.md) |
+| Highway | Eight lanes of rush hour without a central barrier, in four kinds of weather, and 28 ways to start a pileup | [highway.md](highway.md) |
 
 The three aircraft share one flight simulator with five places to fly: a farm valley, an international airport, high mountains, the ocean and a small city. See [worlds.md](worlds.md).
 
