@@ -20,7 +20,8 @@
      stand(x, z)          may a person stand there without being run over?       axis(x, z)   [ux, uz] of the road, or null
      frameOf(id)          { p, x, y, z } place and axes (nose, roof, right) of a thing, for cameras bolted to it
      bolts(id)            [{ p, look, fov }] places on it for a camera, in its own axes       seats(id)   likewise for people inside, unharmed(id)  is the inside fit to be seen?
-     watching(q)          optional: told whom we film, so that it can prepare        K   size of things here: 1 for a car                       ceil, reach          optional, indoors: how high a camera may go, and how far away        brisk  optional: how much faster it may turn
+     watching(q)          optional: told whom we film, so that it can prepare        K   size of things here: 1 for a car                       skip                 optional: kinds of shot that make no sense here
+     ceil, reach          optional, indoors: how high a camera may go, and how far away        brisk  optional: how much faster it may turn
      far(p)   optional: keep the lens inside the world
      spots(x, z, rings)   optional: special places for a tripod about there, [[x, y, z], ...]   */
 import { sin, cos, tan, atan, atan2, hypot, abs, min, max, exp, PI, floor, sqrt, sign, D, clamp, mix, soft, near, dist, flat, add, blend, noise, spring, ease, Mount } from './kit.js';
@@ -104,6 +105,7 @@ export class Studio {
   clutter(P, B, t, group) { const h = this.host, d = dist(P, B); let n = 0; for (const s of [5, 11]) { if (s * 1.6 > d) break; const k = s / d, A = [mix(P[0], B[0], k), 0, mix(P[2], B[2], k)]; A[1] = max(mix(P[1], B[1], k) - s * .14, h.ground(A[0], A[2]) + .4); if (h.inside(A, .5 + s * .1, t, group)) n++; } return n; }
   /* start whichever kind on the list sees best, but not the one we have just had */
   begin(q, list, opt = {}) {
+    if (this.host.skip) list = list.filter(k => !this.host.skip.includes(k));
     let b = null; const n = list.length, s0 = this.n; for (let i = 0; i < n; i++) { const name = list[(s0 + i) % n]; if (n > 2 && this.recent.includes(name)) continue; const r = this.choose(q, name, opt); if (!r) continue; r.w += i * .5; if (!b || r.w < b.w) b = r; if (b.w < 1.8) break; }
     b ||= this.choose(q, list[0], opt); this.recent.push(b.name); while (this.recent.length > max(0, min(2, n - 2))) this.recent.shift(); if (b.sd !== this.side || this.sideAt < 0) { this.side = b.sd; this.sideAt = this.c.real; }
     const S = this.S; this.newShot(b.name); this.S = S; this.slip = null; const u = this.dir(q); this.shot = { ...b, u, at: b.P, K: this.host.K, cost: b.w }; return b;

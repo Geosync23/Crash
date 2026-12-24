@@ -1,7 +1,7 @@
 /* Which cameras there are, what they are called and in which order they stand. Every mode takes its row from here, so that the
    same thing has the same name in the same place everywhere. A mode names the ones it can offer: row(['auto', 'orbit', ...]). */
-export const VIEWS = [['auto', 'Director'], ['orbit', 'Free'], ['place', 'Place'], ['chase', 'Chase'], ['wing', 'Wing'], ['belly', 'Belly'], ['cabin', 'Cabin'], ['window', 'Window'], ['cockpit', 'Cockpit'], ['hold', 'Cargo hold'],
-  ['inside', 'Inside'], ['flood', 'Flooding'], ['cut', 'Cutaway'], ['saloon', 'Saloons'], ['rooms', 'Cabins'], ['engine', 'Machinery'], ['bridge', 'Bridge'], ['odd', 'Odd angles'], ['under', 'Underwater'],
+export const VIEWS = [['auto', 'Director'], ['orbit', 'Free'], ['place', 'Place'], ['chase', 'Chase'], ['cab', 'Cab'], ['wing', 'Wing'], ['belly', 'Belly'], ['cabin', 'Cabin'], ['window', 'Window'], ['cockpit', 'Cockpit'], ['hold', 'Cargo hold'],
+  ['inside', 'Inside'], ['bogie', 'Bogie'], ['cross', 'Crossing'], ['flood', 'Flooding'], ['cut', 'Cutaway'], ['saloon', 'Saloons'], ['rooms', 'Cabins'], ['engine', 'Machinery'], ['bridge', 'Bridge'], ['odd', 'Odd angles'], ['under', 'Underwater'],
   ['ground', 'Ground'], ['drone', 'Drone'], ['over', 'Overhead'], ['rescue', 'Rescue']];
 export const STYLES = [
   { id: 'doc', name: 'Long lens', hint: 'A patient documentary crew, a very long way off.' }, { id: 'phone', name: 'Bystander', hint: 'Somebody with a phone and no training.' },

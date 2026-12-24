@@ -4,20 +4,20 @@ One crew films every mode. `src/cams/` holds what they share: the list of camera
 
 ## Which camera is where
 
-| Camera | Highway | Aircraft | Ship | Cars | If missing, why |
-|---|---|---|---|---|---|
-| Director: Classic, Action, Wide | yes | own | Classic own, the others yes | Classic own, the others yes | |
-| Director: Impact; Impact, drone; Blame | yes | yes | yes | yes | |
-| Free, with tracking | yes | yes | yes | yes | |
-| Place | yes | yes | yes | yes | |
-| Chase | yes | yes | yes | yes | |
-| From inside | Inside: driver, dashcam, passenger, back seat | Wing, Belly, Cabin, Window, Cockpit, Cargo hold | Flooding, Cutaway, Saloons, Cabins, Machinery, Bridge, Odd angles | Inside: driver, passengers | each has its own rooms |
-| Ground | yes | yes | no | yes | at sea there is nothing to stand on; Bystander has a boat |
-| Drone | follow; along the queue | yes | yes | yes | |
-| Overhead | yes | yes | yes | yes | |
-| Rescue | yes | yes | yes | no | nobody comes to the test hall |
-| The nine styles | yes | own | yes, Passengers through the eyes of the people aboard | yes | |
-| X-ray | no | no | in Free | no | only the ship has something going on behind her plating |
+| Camera | Highway | Aircraft | Ship | Cars | Trains | If missing, why |
+|---|---|---|---|---|---|---|
+| Director: Classic, Action, Wide | yes | own | Classic own, the others yes | Classic own, the others yes | own | |
+| Director: Impact; Impact, drone; Blame | yes | yes | yes | yes | yes | |
+| Free, with tracking | yes | yes | yes | yes | yes | |
+| Place | yes | yes | yes | yes | yes | |
+| Chase | yes | yes | yes | yes | yes | |
+| From inside | Inside: driver, dashcam, passenger, back seat | Wing, Belly, Cabin, Window, Cockpit, Cargo hold | Flooding, Cutaway, Saloons, Cabins, Machinery, Bridge, Odd angles | Inside: driver, passengers | Cab, Inside, Window, Bogie | each has its own rooms |
+| Ground | yes | yes | no | yes | Passing, Low, Long lens; and Crossing | at sea there is nothing to stand on; Bystander has a boat |
+| Drone | follow; along the queue | yes | yes | yes | beside, ahead, behind, helicopter | |
+| Overhead | yes | yes | yes | yes | yes | |
+| Rescue | yes | yes | yes | no | no | nobody comes to the test hall; the trains' rescue is not there yet |
+| The nine styles | yes | own | yes, Passengers through the eyes of the people aboard | yes | yes | |
+| X-ray | no | no | in Free | no | no | only the ship has something going on behind her plating |
 
 *Own*: made for a subject that comes from a mile up, in `src/jet/cams.js` and `src/jet/main.js`. Names and order are the same.
 
@@ -47,7 +47,7 @@ Choose *Place*, fly with the gestures of the free camera, press *Set here*. *On 
 | `predict.js` | who will hit whom, from positions, speeds and braking |
 | `kit.js`, `steady.js` | springs; following a moving target evenly; the even clock |
 | `list.js`, `tray.js`, `wear.js` | names and order; the tray; putting a shot onto a three.js camera |
-| `src/road/`, `src/jet/`, `src/ship/cam-host.js`, `src/car-cams.js` | highway, aircraft, ship and cars as the crew sees them |
+| `src/road/`, `src/jet/`, `src/ship/`, `src/train/cam-host.js`, `src/car-cams.js` | highway, aircraft, ship, trains and cars as the crew sees them |
 
 A shot is found by trying a handful of places (`KINDS` in `studio.js`) at several moments of the next three seconds: is anything in the way, will something drive through it, is there clutter right in front of the lens? The cheapest wins.
 
@@ -83,5 +83,6 @@ node docs/tools/pacing.mjs          # what the even clock does for a screen that
 - An aircraft that breaks up does not fall where it was going to: Impact corrects its aim all the way down and is a little off for up to a tenth of the time.
 - While a cutaway of the ship is shown, turning by hand is off: the sea is opened for one direction only.
 - In Downtown a tree can stand in front of a tripod; only houses, posts and the elevated line are looked at.
-- Trains do not use the crew yet.
+- In a tunnel the trains' own cameras take over from the crew: there is only the bore to stand in.
+- Trackside cabinets of the railway are known to the drawing only; cameras keep 2.2 m above the ground there.
 - Not judged on a real phone yet.
