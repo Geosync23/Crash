@@ -13,6 +13,7 @@ What each version brought. The first commit in this repository's present history
 | 0.17 | Geese bounce, dent, break glass and choke engines. Engine fans turn. A flight deck without pilots flies nothing; knocked-out pilots may wake up. |
 | 0.18 | Frame-by-frame stepping in every replay. |
 | 0.19 | Far less stuttering: compiled solver for the cars, cheaper ground and contact checks, even pacing, warm-up and rehearsal behind the loading screen. Speed buttons no longer start a paused run. Ship: cameras in the rooms, one that follows the flooding, cutaways and odd angles; people who swim, wade and climb; nineteen mishaps besides the iceberg, wave control, a rogue wave. Rescue scene that grows: more ambulances, police, press, investigators. Back to mark in every replay. This documentation. |
+| 0.20 | Highway: pileups with hundreds of vehicles from a modular car pack, drivers of every quality, 27 ways to start one. Ship: runs far lighter (the hull is one rigid body whenever nothing bends, blended wave transforms, furniture left out where it cannot be seen), steams on after the ice, dials for the iceberg, people who keep out of walls and leave by broken windows, free camera under water. |
 
 What is being worked on elsewhere is in [roadmap.md](roadmap.md).
 

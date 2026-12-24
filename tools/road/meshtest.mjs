@@ -1,0 +1,5 @@
+/* node tools/road/meshtest.mjs: triangle counts and build times per detail level, without a page. */
+import { makeFleet } from '../../src/road/fleet.js'; import { build } from '../../src/road/body-parts.js'; import { Mesh } from '../../src/road/mesh.js';
+const F = makeFleet(3), M = new Mesh(), G = new Mesh(), by = {}, N = +process.argv[2] || 200;
+for (const q of [2, 1, 0]) { let t = 0, tris = 0, verts = 0, bytes = 0, n = 0; for (let i = 0; i < N; i++) for (let v = F.spec(i); v; v = v.tows) { const a = performance.now(); build(v, q, M, G); M.take(v.cage); G.take(v.cage); t += performance.now() - a; n++; for (let k = 0; k < M.n * 3; k++) if (!Number.isFinite(M.pos[k])) { console.log('not finite', v.name, v.look.sub || v.look.type); break; } const T = (M.ni + G.ni) / 3; tris += T; verts += M.n + G.n; const k = (v.look.sub || v.look.type) + ' '; (by[k] ||= [0, 0, 0])[q] = Math.max(by[k][q] || 0, T); } console.log(`level ${q}: ${(tris / n) | 0} triangles, ${(verts / n) | 0} corners, ${(t / n).toFixed(2)} ms each`); }
+console.log(Object.entries(by).map(([k, v]) => k + v.join('/')).join('  '));
