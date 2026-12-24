@@ -22,7 +22,7 @@ Code: `src/ship/`. The simulation files (`ship.js`, `ship-sim.js`, `flood.js`, `
 | From the sea | Rogue wave, Torpedo, Whale (it swims off unharmed) |
 | From inside | Boiler explosion, Engine room fire, Cargo shifts, Open the sea valves, Lights out |
 | Handling | Lift and drop, Tip her over, Stuck full ahead, Jam the rudder |
-| Boats | Snap a boat rope |
+| Boats | Snap a boat rope: the worst loaded one, or the next to be lowered |
 
 The wave slider also works during the run.
 
@@ -30,18 +30,24 @@ The wave slider also works during the run.
 
 `drive()` in `ship-sim.js`: she steams on, a little slower the further she is down by the bow, and steers away from the ice. She stops when the blow took most of her speed, when trim, list or water aboard get serious, when power fails, or when `M.abandon` is set (the alarm, or help being called).
 
-## Abandoning ship
+## The crowd and the lifeboats
 
-92 people are aboard, 57 on phones. On the alarm, which the crew sounds by themselves or the player from the Ship tray, they get up, find their way and fill four lifeboats and the rafts.
+172 people are aboard on a computer, 102 on a phone. `crowd.js`, `crowd-pose.js` and `lifeboats.js` look after them from the first blow on:
 
-- `lifeboats.js` (`Evac`, reached as `cargo.boats`): boats hang from davits by two ropes that pull only when taut and part when overloaded. A boat may be lowered well, tip on one rope and lose its people, smash, swamp or capsize. `launch()`, `fault()`, `state()`.
-- `crowd.js`: a person on their feet is a walking figure, cheap to compute. Losing their footing makes them a loose jointed body of `ship-cargo.js`; once at rest they get up again.
-- `crowd-look.js`: light figures of about 350 triangles for everybody, the full figure only for those close to the camera.
-- `swim.js`, `nav.js`, `ways.js`: strokes, solid things and the way round them, and the ways out of each room.
+- **Before:** some stand about on deck and in the saloons. **At the blow** everybody is startled at once, some are thrown; how frightened they are (`P.fear`) follows the speed of the blow, list, trim, water and the lack of places (`Evac.dread`).
+- **On foot** a person is a disc with a speed and a sense of balance. Discs push each other apart, so doors and stairs let only so many through. Whoever is blocked shoves; whoever loses balance goes down and gets up again. Near the camera, and up to a limit (26, phone 9), that is the jointed loose body of `ship-cargo.js`, otherwise a figure lying and sliding.
+- **Poses** are worked out, not played back: a foot on the deck moves exactly as fast as the hip moves over it, the knee follows. Each joint then runs through a spring, which blends one doing into the next.
+- **Boats** hang on two ropes with real tension. More than 19 people wear the ropes down. Boats go back for swimmers, up to 22 aboard; rafts take 12.
+- **In the sea** the nearest swimmers are jointed bodies, the others (`P.ev === 'float'`) a cheap figure that heads for the nearest boat or raft.
+- **Light:** `person.js` declares every property of a person at once; without that, reading them is several times slower. Poses, steps and maps of rooms are spread over several pictures for those far off or below deck. `crowd-look.js` draws a 386-triangle figure except for the nearest 16 (phone 6).
+
+`cargo.boats` (class `Evac`) offers `launch()`, `fault()`, `state()`, `people(where)`, `where(person)` and `leave(person)`.
+
+Inside, `nav.js` and `ways.js` show the way round furniture and out of each room; `swim.js` gives the swimmers near the camera their strokes.
 
 ## The director at a hit
 
-`looks.js` picks a place once per shot by distance, angle to the plating and clear sight: the contact from outside, the room behind the tear, outside along the gash, then the flooding camera. Shots last at least 2.6 s. Several failures use the inside view too.
+`looks.js` picks a place once per shot by distance, angle to the plating and clear sight: the contact from outside, the room behind the tear, outside along the gash, then the flooding camera, then the people (`Cams.crowd`: the fullest room or the crush under the boats). Later it returns to them every few shots. Shots last at least 2.6 s. Several failures use the inside view too.
 
 **X-ray** is a switch of the Free camera (key X): hull and decks turn see-through on the side facing the lens, without extra render passes.
 
@@ -86,6 +92,8 @@ Things to know:
 | `ocean.js`, `waves.js`, `patch.js` | The sea: open waves as a function of time, plus a live patch round the ship for wake and splashes |
 | `sky-sea.js` | Dusk sky, aurora, light and haze |
 | `ship-skin.js`, `ship-paint.js` | Drawing the plating; planks and rivets are computed in the shader |
+| `lifeboats.js` | Alarm, davits, ropes, boats, rafts, who does what in the panic |
+| `crowd.js`, `crowd-pose.js`, `crowd-look.js`, `person.js` | People on their feet: movement, poses, light figures, their one shape in memory |
 | `fittings.js`, `ship-cargo.js` | Everything aboard: boats, machines, crockery, people |
 | `swim.js`, `ways.js` | People who are awake swim, wade and climb, and look for the way out through doors, hatches and windows |
 | `water-fx.js` | Jets, spray, and the water surface inside rooms |
@@ -129,7 +137,8 @@ Add the names of its views to `VIEWS` in `cams.js`, its button to `CAMS` in `shi
 
 ## Known gaps
 
-- Rafts often leave nearly empty, and boats can stay pressed against the hull once she has stopped.
+- In a fast sinking more people reach the sea than find a place in a boat, and boarding the rafts takes minutes.
+- A boat that is half full of water is not bailed out; it counts as lost.
 - Swimmers after a break in two have not been examined closely.
 - Replays of the ship cannot be saved to a file.
 - The ship has no touch damage or physics settings.

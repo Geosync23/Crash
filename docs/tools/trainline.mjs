@@ -1,0 +1,14 @@
+// Does a train ever leave the rails by itself? Whole line from the game's own start, no graphics:
+//   node docs/tools/trainline.mjs <train> <field|mountain> <notch 1..4> <first mix> <last mix> [seconds]
+// Prints every car that derails, wakes or uncouples without a failure. V=1 also shows the highest side load.
+globalThis.matchMedia=()=>({matches:false});const I=p=>import(new URL('../../src/'+p,import.meta.url));let q=1;const seed=s=>{q=Math.imul(s+1,2654435761)|0};Math.random=()=>{q=q+0x6D2B79F5|0;let t=Math.imul(q^q>>>15,1|q);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const [,,id,place,notch,a,b,T='400']=process.argv;const [{Track},{Train,allowed},{RailSolids},{srand},F]=[await I('train/track.js'),await I('train/sim.js'),await I('train/solids.js'),await I('jet/shell.js'),await I('train/fleet-'+id+'.js')];
+const L=new Track(place),g0=L.land.ground(),D=F.TRAIN;let bad=0,runs=0,worst=0;
+for(let m=+a;m<=+b;m++){seed(m);const n=process.env.CARS?+process.env.CARS:m%2?D.few:D.cars;const cars=D.consist(n).map(([k,dir],i)=>{srand(11+i);const J=F.make(k);J.kind=k;J.no=i;J.dir=dir;J.tail=dir<0;return{J,dir}});
+const solids=new RailSolids([],L,{deck:new Uint8Array(L.n+1).fill(1),wall:new Uint8Array(L.n+1).fill(1)}).materials();const ground={max:1200,soil:{live:false,at:()=>0},solids,kind:g0.kind,over:g0.over,height:(x,z,n,k)=>g0.heightN(x,z,n,k)};
+let v=D.top*D.notch[+notch];const want=v;let s=L.startFor(Math.max(v,8),D.lead||19);if(+notch<4){v=Math.min(v,allowed(L,s,150,D.brake));s=L.startFor(Math.max(v,8),D.lead||19);v=Math.min(v,allowed(L,s,150,D.brake))}
+const tr=new Train({cars,track:L,ground,s,v,top:D.top,power:D.power,brake:D.brake});tr.want=want;tr.mind=+notch<4;let w=[0,0,0],hit=null,dist=0;const s0=tr.lead.s;runs++;
+while(tr.time<+T){tr.step();dist+=tr.v*tr.h;for(const c of tr.cars){if(c.load>w[0])w=[c.load,tr.lead.s,tr.v];for(const g of c.bog)if(g.climb>w[2]*0&&g.climb>(w[3]||0)){w[3]=g.climb;w[4]=tr.lead.s;w[5]=c.J.kind}}for(const e of tr.ev.splice(0))if(!hit&&e.car&&(e.k==='derail'||e.k==='over'||e.k==='wake')||e.k==='part'&&!hit)hit={k:e.k,why:e.why,car:e.car?tr.cars.indexOf(e.car):e.a,kind:e.car?.J.kind,i:e.i,s:(e.car?e.car.bog[e.i||0].s:0).toFixed(0)};if(hit)break;if(L.loop?dist>L.length:tr.lead.s>L.length-40)break}
+if(hit){bad++;const o=L.at(+hit.s||tr.lead.s);console.log('BAD',id,place,notch,'mix',m,'n',cars.length,'t',tr.time.toFixed(2),'lead',s0.toFixed(0),'->',tr.lead.s.toFixed(0),'v',tr.v.toFixed(1),'cap',tr.cap.toFixed(1),JSON.stringify(hit),'here v',o.v.toFixed(1),'R',(1/(Math.abs(o.k)+1e-6)).toFixed(0),o.kind,'len',tr.len.toFixed(0))}
+if(process.env.V)console.log(m,'end',tr.time.toFixed(0),'lead',s0.toFixed(0),tr.lead.s.toFixed(0),'peak load',w[0].toFixed(2),'at',w[1].toFixed(0),'climb',(w[3]||0).toFixed(2),'at',(w[4]||0).toFixed(0),w[5])}
+console.log(id,place,'notch',notch,'runs',runs,'bad',bad);

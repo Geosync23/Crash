@@ -101,12 +101,12 @@ export class FleetView {
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(ni), 1)); g.index.setUsage(THREE.DynamicDrawUsage); this.bytes = nv * 56 + ni * 4;
     const tex = (w, h) => { const t = new THREE.DataTexture(new Float32Array(w * h * 4), w, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }; this.tHot = tex(HW, max); this.tCold = tex(CW, max); this.hot = this.tHot.image.data; this.cold = this.tCold.image.data;
     if (!signs) { signs = new THREE.CanvasTexture(paintAtlas(Q.atlas)); signs.flipY = false; signs.colorSpace = THREE.SRGBColorSpace; signs.anisotropy = 8; } sheet ||= roughSheet();
-    const H = haze || {}, U = this.U = { tHot: { value: this.tHot }, tCold: { value: this.tCold }, tRough: { value: sheet }, tSign: { value: signs }, uT: { value: 0 }, uNight: { value: 0 }, uEye: { value: new THREE.Vector3() }, ...(H.hazeUniforms || {}) }; const fog = H.hazeChunk || '';
+    const H = haze || {}, U = this.U = { tHot: { value: this.tHot }, tCold: { value: this.tCold }, tRough: { value: sheet }, tSign: { value: signs }, uT: { value: 0 }, uNight: { value: 0 }, uEye: { value: new THREE.Vector3() }, uSnow: o.snow || { value: 0 }, ...(H.hazeUniforms || {}) }; const fog = H.hazeChunk || '';
     const vert = s => { Object.assign(s.uniforms, U); s.vertexShader = '#undef USE_BATCHING\n' + s.vertexShader.replace('#include <common>', '#include <common>\n' + HEAD + 'varying vec3 vWld;uniform float uT, uNight;uniform vec3 uEye;').replace('void main() {', 'void main() {\nbend(); vRest = position; vTint = tint.rgb * tint.rgb; vMat = vec4(tint.a, meta.z, meta.w / 255., nrm.w); vDm = vec3(gDm, gPane, aux.x); vAuv = auv; vCar = cold(0, gSlot);').replace('#include <begin_vertex>', 'vec3 transformed = gP; vWld = (modelMatrix * vec4(gP, 1.)).xyz;'); };
     // metal, paint, rubber, cloth
     const solid = this.solid = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .5, metalness: 0, ...(o.material || {}) }); solid.onBeforeCompile = s => {
       vert(s); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = gN;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG + fog + '\nvec4 rgh; float bare, wet; int kd;').replace('#include <color_fragment>', /* glsl */`
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + 'uniform float uSnow;\n' + FRAG + fog + '\nvec4 rgh; float bare, wet; int kd;').replace('#include <color_fragment>', /* glsl */`
         kd = int(vMat.y + .5); vec2 pq = plane(vRest); float dm = clamp(vDm.x, 0., 1.), soot = vCar.y, dirt = vCar.z; vec3 c = vTint; rgh = texture2D(tRough, pq * .43); vec4 r2 = texture2D(tRough, pq * 1.9 + .3); bare = 0.; wet = 0.;
         if (kd == 1) { float dm = max(0., dm - vDm.z); float edge = 1. - smoothstep(.02, .2, rgh.r), scr = smoothstep(.74, .98, r2.b * .72 + dm * .28 + edge * .22) * smoothstep(.12, .5, dm), chip = smoothstep(.66, .84, dm * .32 + rgh.g * .5 + edge * .24) * smoothstep(.35, .8, dm); vec3 prim = mix(vec3(.21, .2, .19), vec3(.4, .41, .42), scr); bare = clamp(scr * .8 + chip, 0., 1.); c = mix(c, prim, bare * .85);
           float ru = vMat.w; if (ru > .02) { float q = smoothstep(.1, .5, ru * (1.2 - vRest.y * 1.15) + (r2.g - .5) * 1.1 + (rgh.g - .55) * .9); c = mix(c, mix(vec3(.19, .07, .025), vec3(.33, .13, .045), r2.g), q); wet = q; } }
@@ -125,7 +125,7 @@ export class FleetView {
           if (kd == 1) { normal = normalize(normal + (rgh.rgb - .5) * .004); } }`)
         .replace('#include <emissivemap_fragment>', /* glsl */`{ float L = vCar.x, ok = (1. - step(.5, vDm.x)) * (1. - step(.4, vCar.y)), blink = step(.5, fract(uT * 1.45 + vCar.w)), e = 0.; vec3 k = vTint; float r = length(vAuv - .5) * 2.;
           if (kd == 3 && bit(L, 1.)) { e = 5. * (1.15 - r * .8); k = vec3(1., .93, .8); } else if (kd == 4) e = bit(L, 2.) ? 4.5 : bit(L, 64.) || bit(L, 1.) ? 1.1 : .0; else if (kd == 5 && bit(L, 4.) || kd == 6 && bit(L, 8.)) e = 4. * blink; else if (kd == 7 && bit(L, 16.)) e = 3.; else if (kd == 8 && bit(L, 32.)) e = 6. * pow(.5 + .5 * sin(uT * 8. + vRest.z * 5.), 4.); else if (kd == 18) { ok = 1. - step(.55, vDm.x); e = .35 + 1.3 * uNight; } totalEmissiveRadiance += k * e * ok; }`)
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif (kd == 1 || kd == 11 || kd == 2) material.specularColor = mix(vec3(kd == 11 ? .07 : .062 * (1. - wet * .8)), material.specularColor, bare);')
+        .replace('#include <lights_physical_fragment>', `if (uSnow > .01 && kd != 14) { float sy = inverseTransformDirection(normal, viewMatrix).y, sn = smoothstep(.55, .85, sy + .35 * (texture2D(tRough, vRest.xz * .23).r - .5)) * uSnow * step(.55, vRest.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.76, .80, .87), sn * .9); roughnessFactor = mix(roughnessFactor, .9, sn); }\n#include <lights_physical_fragment>\nif (kd == 1 || kd == 11 || kd == 2) material.specularColor = mix(vec3(kd == 11 ? .07 : .062 * (1. - wet * .8)), material.specularColor, bare);`)
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vMat.z; reflectedLight.indirectSpecular *= vMat.z; if (kd == 14) { reflectedLight.indirectDiffuse *= .8; reflectedLight.indirectSpecular *= .3; }')
         .replace('#include <opaque_fragment>', (fog ? 'outgoingLight = haze(outgoingLight, vWld);\n' : '') + '#include <opaque_fragment>'); if (fog) s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', ''); };
     solid.customProgramCacheKey = () => 'road-solid' + !!fog;
@@ -155,7 +155,7 @@ export class FleetView {
     glass.customProgramCacheKey = () => 'road-glass' + !!fog;
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); depth.onBeforeCompile = s => vert(s); depth.customProgramCacheKey = () => 'road-depth';
     const A = this.mesh = new Multi(g, solid, max), B = this.glass = new Multi(g, glass, max); A.castShadow = A.receiveShadow = true; A.customDepthMaterial = depth; B.renderOrder = 3; this.sh = Multi.list(max); A.onBeforeShadow = () => A.use(this.sh); A.onBeforeRender = () => A.use(A.main); A.name = 'road-metal'; B.name = 'road-glass'; scene.add(A, B);
-    this.M = new Shape(4000); this.G = new Shape(400); this.jobs = new Map(); this.jid = 0; this.done = []; this.wait = []; this.order = []; this.coldDirty = new Uint8Array(max); this.anyCold = this.anyHot = false; this.clock = 0; this.startWorkers(o.workers ?? 2);
+    this.M = new Shape(4000); this.G = new Shape(400); this.jobs = new Map(); this.jid = 0; this.done = []; this.wait = []; this.order = []; this.coldDirty = new Uint8Array(max); this.hotDirty = new Uint8Array(max); this.anyCold = this.anyHot = false; this.clock = 0; this.startWorkers(o.workers ?? 2);
   }
   startWorkers(n) {
     this.W = []; this.queue = []; if (typeof Worker === 'undefined' || !n) return;
@@ -203,7 +203,7 @@ export class FleetView {
     if (s.skew) { const t = Math.atan(s.skew), a = Math.cos(t), b = Math.sin(t), x0 = xx, y0 = xy, z0 = xz; xx = x0 * a - ux * b; xy = y0 * a - uy * b; xz = z0 * a - uz * b; ux = ux * a + x0 * b; uy = uy * a + y0 * b; uz = uz * a + z0 * b; }
     const Q = quat(xx, xy, xz, ux, uy, uz, zx, zy, zz, s.q), O = s.o; O[0] = cx - xx * c[0] - ux * c[1] - zx * c[2]; O[1] = cy - xy * c[0] - uy * c[1] - zy * c[2]; O[2] = cz - xz * c[0] - uz * c[1] - zz * c[2]; const f = o + FRAME * 4; D[f] = O[0]; D[f + 1] = O[1]; D[f + 2] = O[2]; D[f + 3] = 1; D[f + 4] = Q[0]; D[f + 5] = Q[1]; D[f + 6] = Q[2]; D[f + 7] = Q[3];
     if (!s.wheelsSet) { const W = s.spec.wheels; for (let i = 0; i < W.length; i++) { const w = W[i], d = o + (WH + i * 2) * 4; D[d] = O[0] + xx * w.x + ux * w.r + zx * w.z; D[d + 1] = O[1] + xy * w.x + uy * w.r + zy * w.z; D[d + 2] = O[2] + xz * w.x + uz * w.r + zz * w.z; D[d + 3] = 1; D[d + 4] = Q[0]; D[d + 5] = Q[1]; D[d + 6] = Q[2]; D[d + 7] = Q[3]; } }
-    this.anyHot = true;
+    this.anyHot = true; this.hotDirty[slot] = 1;
     if (on) { const U = s.on, m = U.length; for (let i = 0; i < m; i++) { const v = +on[i]; if (v !== U[i]) { U[i] = v; if (v > 0) { if (s.free.delete(i)) this.measure(s); } this.hang(s, i, v); } } }
     if (panes) { const U = s.pn, d = slot * CW * 4 + PANES * 4; for (let i = 0; i < U.length && i < 32; i++) if (panes[i] !== U[i]) { U[i] = panes[i]; this.cold[d + i] = +panes[i]; this.touch(slot); } }
     if (lights != null && lights !== s.lights) { s.lights = lights; this.cold[slot * CW * 4] = lights; this.touch(slot); } if (soot != null && soot !== s.soot) { s.soot = soot; this.cold[slot * CW * 4 + 1] = soot; this.touch(slot); }
@@ -215,7 +215,7 @@ export class FleetView {
     const w = 1 - v, n = p.name, sd = p.c[2] < 0 ? -1 : 1; let h, ax, a; if (/door|Door/.test(n) && !/Rear door$|Shutter/.test(n)) { const back = p.h[0] < .08 || /rear door$/i.test(n) && Math.abs(p.c[0]) > s.spec.L * .4; h = back ? [p.c[0], 0, p.c[2] + sd * p.h[2]] : [p.c[0] + p.h[0], 0, p.c[2]]; ax = 1; a = (back ? 1.9 : 1.15) * w * (back ? sd : -sd) * (back ? 1 : -1) * -1; if (!back) a = -sd * 1.15 * w * -1; } else if (/Bonnet/.test(n)) { h = [p.c[0] - p.h[0], p.c[1] + p.h[1], 0]; ax = 2; a = 1.05 * w; } else if (/lid|Tailgate|Rear door|Shutter|board|Tail/.test(n)) { const down = /board|Shutter/.test(n) || s.spec.look.rear === 'bed'; h = down ? [p.c[0], p.c[1] - p.h[1], 0] : [p.c[0] + p.h[0], p.c[1] + p.h[1], 0]; ax = 2; a = down ? 1.6 * w : -1.1 * w; } else { h = [p.c[0], p.c[1] + p.h[1], p.c[2] + p.h[2]]; ax = 0; a = .5 * w; }
     const q = [0, 0, 0, Math.cos(a / 2)]; q[ax] = Math.sin(a / 2); const r = turn(q, h); D[d] = h[0] - r[0]; D[d + 1] = h[1] - r[1]; D[d + 2] = h[2] - r[2]; D[d + 3] = .5; D.set(q, d + 4);
   }
-  wheels(slot, i, m) { const s = this.S[slot]; if (!s || i >= 24) return; const e = m && (m.elements || m), d = (slot * HW + WH + i * 2) * 4, D = this.hot; if (!e) { D[d + 3] = 0; return; } if (!s.wheelsSet) s.wheelsSet = true; D[d] = e[12]; D[d + 1] = e[13]; D[d + 2] = e[14]; D[d + 3] = 1; quat(e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10], Q4); D[d + 4] = Q4[0]; D[d + 5] = Q4[1]; D[d + 6] = Q4[2]; D[d + 7] = Q4[3]; this.anyHot = true; const x = e[12] - s.center[0], z = e[14] - s.center[2], r = Math.sqrt(x * x + z * z) + 1; if (r > s.reach && r > s.rad) s.reach = r; }
+  wheels(slot, i, m) { const s = this.S[slot]; if (!s || i >= 24) return; const e = m && (m.elements || m), d = (slot * HW + WH + i * 2) * 4, D = this.hot; if (!e) { if (D[d + 3]) { D[d + 3] = 0; this.anyHot = true; this.hotDirty[slot] = 1; } return; } if (!s.wheelsSet) s.wheelsSet = true; D[d] = e[12]; D[d + 1] = e[13]; D[d + 2] = e[14]; D[d + 3] = 1; quat(e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10], Q4); D[d + 4] = Q4[0]; D[d + 5] = Q4[1]; D[d + 6] = Q4[2]; D[d + 7] = Q4[3]; this.anyHot = true; this.hotDirty[slot] = 1; const x = e[12] - s.center[0], z = e[14] - s.center[2], r = Math.sqrt(x * x + z * z) + 1; if (r > s.reach && r > s.rad) s.reach = r; }
   free(slot, i, m) {
     const s = this.S[slot]; if (!s) return; const p = s.spec.parts[i]; if (!p) return; if (p.wheel != null) return this.wheels(slot, p.wheel, m); const d = (slot * CW + BONES + i * 2) * 4, D = this.cold; this.touch(slot); if (!m) { s.free.delete(i); D[d + 3] = 0; return; }
     this.rigid(D, d, m, p.c); const e = m.elements || m, r = Math.hypot(e[12] - s.center[0], e[13] - s.center[1], e[14] - s.center[2]) + Math.hypot(...p.h); s.free.set(i, r); if (r > s.reach) s.reach = r;
@@ -239,15 +239,18 @@ export class FleetView {
       let q = s.d < Q.nearAt && near < Q.near ? 2 : s.d < Q.midAt && near + mid < Q.mid ? 1 : 0; if (s.vis) { if (q === 2) near++; else if (q === 1) mid++; else far++; } else if (q === 2) q = 1; const ahead = s.vis || s.d < 25;
       if (ahead) for (let k = q; k > 0; k--) if (!s.lod[k] && asked < 40) { this.ask(s, k); asked++; } while (q > 0 && !s.lod[q]) q--; for (let k = 1; k <= q; k++) if (s.lod[k]) s.lod[k].used = this.clock;
       const l = s.lod[q]; if (!l) continue; if (s.vis) { A.s[A.n] = l.i * 4; A.c[A.n++] = l.a; s.g = l; tris += (l.a + l.b) / 3; }
-      if (s.d < (Q.shadow || 90)) { const m = s.d < 24 && s.lod[1] || s.lod[0]; if (m) { H.s[H.n] = m.i * 4; H.c[H.n++] = m.a; sh += m.a / 3; } }
+      if (s.d < (Q.shadow || 90)) { const m = s.d < (Q.shadowFine ?? 24) && s.lod[1] || s.lod[0]; if (m) { H.s[H.n] = m.i * 4; H.c[H.n++] = m.a; sh += m.a / 3; } }
     }
     for (let i = L.length - 1; i >= 0; i--) { const s = L[i]; if (s.vis && s.g && s.g.b) { B.s[B.n] = (s.g.i + s.g.a) * 4; B.c[B.n++] = s.g.b; } } this.mesh.use(A); this.glass.use(B); this.mesh.visible = A.n + H.n > 0; this.glass.visible = B.n > 0;
     if (this.W.length) this.pump(); this.collect(this.budget ?? 1.5);
-    if (this.anyHot) { this.tHot.needsUpdate = true; this.anyHot = false; }
-    if (this.anyCold) { // single rows while few have changed, everything otherwise (always so the first time)
-      const t = this.tCold, dirty = []; for (let i = 0; i < this.top; i++) if (this.coldDirty[i]) dirty.push(i); t.clearUpdateRanges(); if (this.coldOnce && dirty.length < 48) for (const i of dirty) t.addUpdateRange(i * CW * 4, CW * 4); this.coldOnce = true; this.coldDirty.fill(0); t.needsUpdate = true; this.anyCold = false; }
+    if (this.anyHot) { this.rows(this.tHot, this.hotDirty, HW, this.hotOnce); this.hotOnce = true; this.anyHot = false; }
+    if (this.anyCold) { this.rows(this.tCold, this.coldDirty, CW, this.coldOnce); this.coldOnce = true; this.anyCold = false; }
     I.slots = slots; I.near = near; I.mid = mid; I.far = far; I.tris = tris | 0; I.shadowTris = sh | 0;
   }
+  /* only the rows of vehicles that changed go to the graphics chip, one range for each because three.js wants it so; all of them when most did */
+  rows(t, dirty, w, some) { t.clearUpdateRanges(); let n = 0; for (let i = 0; i < this.top; i++) n += dirty[i]; const all = !some || n > this.max * .6; if (!all) for (let i = 0; i < this.top; i++) if (dirty[i]) t.addUpdateRange(i * w * 4, w * 4); dirty.fill(0); if (all || n) t.needsUpdate = true; }
+  /* lamps alone, for a vehicle that otherwise lies still */
+  lamps(slot, l) { const s = this.S[slot]; if (!s || s.lights === l) return; s.lights = l; this.cold[slot * CW * 4] = l; this.touch(slot); }
   dispose() { for (const w of this.W) w.terminate(); this.mesh.removeFromParent(); this.glass.removeFromParent(); this.geo.dispose(); this.solid.dispose(); this.glassM.dispose(); this.mesh.customDepthMaterial.dispose(); this.tHot.dispose(); this.tCold.dispose(); }
 }
 import { figure as FIG } from './figures.js';
