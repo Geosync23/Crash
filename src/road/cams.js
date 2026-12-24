@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { Studio } from '../cams/studio.js';
 import { Places } from '../cams/place.js';
+import { trail } from '../cams/steady.js';
 import { wear, setHere } from '../cams/wear.js';
 import { STYLES, DIRECTORS, row, STYLED } from '../cams/list.js';
 import { centre, height, laneD } from './lay.js';
@@ -27,8 +28,10 @@ export class Cams {
   setHere() { const ok = setHere(this.c, this.places, this.host, this.ctx().hero, this.t); if (ok) { this.o.enabled = false; this.cut = true; } return ok; }
   setTrack(on) { this.track = on; this.o.enablePan = !on; this.o.maxDistance = on ? 260 : 700; }
   subject() { return this.free ? this.ctx().hero : this.crew.point || this.crew.subject; }
+  /* where the thing we look at has been drawn, for docs/tools/smooth.js */
+  shown() { const q = this.host.at(this.free ? this.ctx().hero : this.crew.subject); return q ? [q.x, q.y, q.z] : [0, 0, 0]; }
   kindName() { return this.crew.kind; }
-  hero(o = this.at) { const { S, hero: i } = this.ctx(); if (i >= 0 && S.mode[i]) return o.set(S.P[i * 3], S.P[i * 3 + 1], S.P[i * 3 + 2]); const x = S.scene?.x ?? 0; return o.set(x, 1, centre(x) + (S.scene?.side ?? 1) * laneD(1.5)); }
+  hero(o = this.at) { const { S, hero: i } = this.ctx(), q = this.host.at(i); if (q) return o.set(q.x, q.y, q.z); /* as drawn, between two steps of the physics */ const x = S.scene?.x ?? 0; return o.set(x, 1, centre(x) + (S.scene?.side ?? 1) * laneD(1.5)); }
   update() {
     const c = this.ctx(), { rt, real, S } = c, cam = this.c; cam.position.sub(this.jolt); this.jolt.set(0, 0, 0); this.slow = 0; this.tag = ''; this.driver = null; this.cutNow = false; this.wasFree = this.free;
     if (this.free) { this.follow(c, cam); this.cut = false; this.shake(c, .5); return; } this.was = null;
@@ -39,6 +42,6 @@ export class Cams {
   /* have everything thought through once before it matters, so that the first cut in earnest does not stutter */
   rehearse() { const n = this.name, v = this.view; for (let k = 0; k < 3; k++) for (const id of ['auto', 'doc', 'phone', 'cctv', 'ground']) for (const w of id === 'auto' ? [0, 1, 2, 3] : [0]) { this.set(id, w); this.cut = true; this.update(); } this.set(n, v); this.cut = true; }
   /* fly it yourself */
-  follow(c, cam) { const h = this.hero(), f = this.focus, rt = c.rt; if (this.cut) f.copy(h); else f.lerp(h, 1 - exp(-rt * (f.distanceTo(h) > 60 ? 20 : 7))); if (this.track) { const q = this.was ? this.t.copy(f).sub(this.was) : this.t.set(0, 0, 0); if (q.length() < 40) { this.o.target.add(q); cam.position.add(q); } this.o.target.lerp(f, 1 - exp(-rt * 3)); } (this.was ||= new V3()).copy(f); this.o.update(); const g = height(cam.position.x, cam.position.z) + .5; if (cam.position.y < g) cam.position.y = g; cam.fov = 50; cam.updateProjectionMatrix(); }
+  follow(c, cam) { const h = this.hero(), f = this.focus, rt = c.rt; { const w = this.hw ||= h.clone(), r = f.distanceTo(h) > 60 ? 20 : 7; if (w.distanceTo(h) > 12) w.copy(h); if (this.cut) f.copy(h); else f.set(trail(f.x, w.x, h.x, r, rt), trail(f.y, w.y, h.y, r, rt), trail(f.z, w.z, h.z, r, rt)); w.copy(h); } if (this.track) { const q = this.was ? this.t.copy(f).sub(this.was) : this.t.set(0, 0, 0); if (q.length() < 40) { this.o.target.add(q); cam.position.add(q); } this.o.target.lerp(f, 1 - exp(-rt * 3)); } (this.was ||= new V3()).copy(f); this.o.update(); const g = height(cam.position.x, cam.position.z) + .5; if (cam.position.y < g) cam.position.y = g; cam.fov = 50; cam.updateProjectionMatrix(); }
   shake(c, k) { const s = c.shake * c.shake * .11 * k; if (s < 1e-4) return; const t = c.real * 19 * (c.slow < .4 ? .35 : 1); this.jolt.set(sin(t * 1.7) * s, sin(t * 2.3 + 1) * s, sin(t * 1.9 + 4) * s); this.c.position.add(this.jolt); this.c.rotateZ(sin(t * 1.3 + 2) * s * .07); }
 }

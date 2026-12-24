@@ -5,7 +5,7 @@
 // len, aspect, height(x, z), plants(x, z, r), blocked(L, x, z, tx, tz), solid(x, y, z), S, J, cargo, other, smash, cut }.
 // The subject moves at 90 m/s and frames are never equally long, so nothing here chases it: a camera is either fixed to the
 // ground, or fixed to the subject plus an offset, and only offsets are eased. That is what keeps the picture steady.
-import { STYLES } from '../cams/list.js'; export { STYLES };
+import { STYLES } from '../cams/list.js'; import { trail } from '../cams/steady.js'; export { STYLES };
 const { sin, cos, tan, atan, atan2, hypot, abs, min, max, exp, PI, floor, sqrt } = Math, D = PI / 180, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, mix = (a, b, t) => a + (b - a) * t, soft = t => { t = clamp(t); return t * t * (3 - 2 * t); }, near = a => atan2(sin(a), cos(a));
 const wob = (t, k) => (sin(t * 1.31 + k) + .6 * sin(t * 2.17 + k * 2.3) + .4 * sin(t * 3.73 + k * 4.1)) / 2;
 let s = {}; const out = { pos: [0, 0, 0], look: [0, 0, 0], up: [0, 1, 0], fov: 45, cut: false, tag: '', seat: undefined, view: undefined, clear: false, fits: false, key: '' };
@@ -24,7 +24,7 @@ function overhead(c) {
 const unit3 = v => { const l = hypot(...v) || 1; return v.map(x => x / l); };
 // start a new shot; the same key again just carries on
 const cutTo = key => { if (s.key === key) return false; s.key = key; s.at = s.t; s.n++; s.v = {}; s.fresh = true; return true; }, age = () => s.t - s.at;
-const ease = (k, x, rate, dt = s.go) => { const v = s.v[k]; return s.v[k] = v === undefined || !Number.isFinite(v) ? x : v + (x - v) * (1 - exp(-dt * rate)); };
+const ease = (k, x, rate, dt = s.go) => { const v = s.v[k], was = s.v['<' + k]; s.v['<' + k] = x; return s.v[k] = v === undefined || !Number.isFinite(v) ? x : trail(v, was ?? x, x, rate, dt); };
 const fit = (c, d, part) => clamp(2 * atan(c.len / (2 * part * max(d, 1) * clamp(c.aspect, .5, 1.8))) / D, .55, 75); // lens that makes the aircraft fill `part` of the frame
 const flat = (a, b) => hypot(a[0] - b[0], a[2] - b[2]), dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), face = (c, pos, dx = 0, dy = 0, dz = 0) => { out.pos = pos; out.look = [c.focus[0] + dx, c.focus[1] + dy, c.focus[2] + dz]; };
 const tilt = a => { const [x, y, z] = [0, 1, 2].map(k => out.look[k] - out.pos[k]), l = hypot(x, z) || 1; out.up = [-z / l * sin(a), cos(a), x / l * sin(a)]; }; // roll about the line of sight
@@ -91,7 +91,7 @@ const RUN = {
   // ---- a gyro mount 170 m out, circling
   news(c) {
     const K = c.K, turn = c.hit ? .055 : .03; cutTo('n'); s.a = (s.a ?? (s.head + 2.2 * (c.side || 1))) + s.go * turn * (c.speed < .3 ? .5 : 1); const R = ease('r', (c.hit ? 125 : 105) * sqrt(K), .25), H = ease('h', c.hit ? 58 : c.agl < 70 ? 40 : 16, .3); const w = max(1, 1.2 / c.aspect), P = [c.focus[0] + cos(s.a) * R * w, c.focus[1] + H, c.focus[2] + sin(s.a) * R * w], g = c.height(P[0], P[2]); P[1] += ease('g', max(0, g + 34 - P[1]), 1, c.rt);
-    const d = dist(P, c.focus), b = sin(s.t * 31) * .0004 * d, beat = c.hit ? [.34, .5, .24, .62][floor(c.q / 8) % 4] : [.4, .55][floor(s.t / 9) % 2]; face(c, P, wob(s.t * .5, 3) * .01 * d, b + wob(s.t * .4, 8) * .006 * d, wob(s.t * .45, 6) * .01 * d); out.fov = ease('z', fit(c, d, beat), .7, c.rt); tilt(.035 * sin(s.t * .21)); out.tag = 'LIVE';
+    const d = dist(P, c.focus), beat = c.hit ? [.34, .5, .24, .62][floor(c.q / 8) % 4] : [.4, .55][floor(s.t / 9) % 2]; face(c, P, wob(s.t * .5, 3) * .01 * d, wob(s.t * .4, 8) * .006 * d, wob(s.t * .45, 6) * .01 * d); out.fov = ease('z', fit(c, d, beat), .7, c.rt); tilt(.035 * sin(s.t * .21)); out.tag = 'LIVE';
   },
   // ---- never more than three seconds, never level
   action(c) {

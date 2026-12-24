@@ -51,10 +51,10 @@ function target(S, c, ab) {
   return bs > (ab ? 2.2 : 3) ? { ...b, w: bs } : null;
 }
 function place(S, g, c, ab) {
-  const h = S.host, A = h.at(g.a), B = h.at(g.b), K = h.K, f = A && B ? (hypot(A.vx, A.vz) > hypot(B.vx, B.vz) ? A : B) : A || B; if (!f) return null; const u = atan2(f.vz, f.vx), big = max(A?.len || 0, B?.len || 0), P0 = [g.x, g.y + .5, g.z]; let best = null, bs = 1e9;
+  const h = S.host, A = h.at(g.a), B = h.at(g.b), K = h.K, f = A && B ? (hypot(A.vx, A.vz) > hypot(B.vx, B.vz) ? A : B) : A || B; if (!f) return null; const u = atan2(f.vz, f.vx), big = max(A?.len || 0, B?.len || 0), P0 = [g.x, g.y + .5 * K, g.z]; let best = null, bs = 1e9;
   for (const [a, r0, y] of ab ? ABOVE : CLOSE) for (const sd of [S.side, -S.side]) {
     const r = r0 * K * (h.room || 1) + (ab ? big * .8 : max(0, big - 5 * K) * .45), x = g.x + cos(u + a * sd) * r, z = g.z + sin(u + a * sd) * r, P = [x, max(h.ground(x, z), g.y - 3) + (ab ? y * K + big * .5 : y), z]; let w = (ab ? 0 : max(0, y - 1.5) * .3) + (sd !== S.side ? .8 : 0) + S.rnd() * .4; if (h.far?.(P)) w += 30;
-    for (const k of [0, .3, .6, .85, 1, 1.25, 1.5]) if (h.inside(P, ab ? 2 : 1.3, g.t * k)) w += k > 1.1 ? 3 : 6; for (const k of [.35, .75, 1]) w += h.ray(P, k < 1 && f ? add([f.x, f.y + f.high * .3, f.z], [f.vx, 0, f.vz], g.t * k) : P0, f.group, g.t * k) * (k === 1 ? 6 : 1.4); w += S.clutter(P, P0, g.t, f.group) * 1.2; if (w < bs) { bs = w; best = P; }
+    for (const k of [0, .3, .6, .85, 1, 1.25, 1.5]) if (h.inside(P, ab ? 2 : 1.3, g.t * k)) w += k > 1.1 ? 3 : 6; for (const k of [.35, .75, 1]) w += h.ray(P, k < 1 && f ? add([f.x, f.y + f.high * .3, f.z], [f.vx, 0, f.vz], g.t * k) : P0, f.group, g.t * k) * (k === 1 ? 6 : h.room ? 3 : 1.4); w += S.clutter(P, P0, g.t, f.group) * 1.2; if (w < bs) { bs = w; best = P; }
   }
   return { P: best, w: bs, f: hypot(A?.vx || 0, A?.vz || 0) > hypot(B?.vx || 0, B?.vz || 0) || !B ? g.a : g.b };
 }
@@ -62,9 +62,9 @@ function impact(ab) {
   return function (c) {
     const h = this.host, s = this.s; let g = this.shot.goal; const age = this.age, name = ab ? 'above' : 'close';
     if (g) { /* keep the sums up to date: the same two, or whoever else arrives at the same spot */
-      if (g.t0 === undefined && c.real >= (s.ck2 || 0)) { s.ck2 = c.real + .1; const L = h.next(3); const q = L.find(q => q.a === g.a && q.b === g.b || q.a === g.b && q.b === g.a) || L.find(q => hypot(q.x - g.x, q.z - g.z) < 9 && q.t < 2.2); if (q && dist([q.x, q.y, q.z], g.at) < (ab ? 24 : 13)) { g.when = c.now + q.t; g.x = q.x; g.z = q.z; g.a = q.a; g.b = q.b; } }
-      const L = h.past(.5).filter(q => q.t > g.from && hypot(q.x - g.x, q.z - g.z) < (ab ? 22 : 11)); if (L.length && g.t0 === undefined) this.stats.came++; if (L.length && (g.t0 === undefined || c.now > g.t0 + .4)) { g.t0 ??= L[0].t; g.last = c.now; g.real ??= c.real; }
-      const over = g.t0 !== undefined ? c.now > g.last + (ab ? 2 : 1.5) && c.real > g.real + 1.9 : c.now > g.when + .9, ok = age > (ab ? 3 : 1.9); if (over && ok || age > 11) { const n = target(this, c, ab); if (n || age > (g.t0 !== undefined ? 6 : 2.6)) g = null, s.nextG = n; }
+      if (g.t0 === undefined && c.real >= (s.ck2 || 0)) { s.ck2 = c.real + .1; const far = h.room ? 60 * h.K : ab ? 24 : 13; /* something that falls out of the sky changes its mind more often than a car */ const L = h.next(3); const q = L.find(q => q.a === g.a && q.b === g.b || q.a === g.b && q.b === g.a) || L.find(q => hypot(q.x - g.x, q.z - g.z) < 9 && q.t < 2.2); if (q && h.room && q.t > .9 && age > 1.2 && dist([q.x, q.y, q.z], g.at) > 45 * h.K) { s.nextG = q; g = null; } else if (q && dist([q.x, q.y, q.z], g.at) < far) { g.when = c.now + q.t; g.x = q.x; g.y = h.room ? q.y : g.y; g.z = q.z; g.a = q.a; g.b = q.b; } }
+      if (g) { const near1 = (ab ? 22 : 11) * (h.room ? 5 * h.K : 1), L = h.past(.5).filter(q => q.t > g.from && hypot(q.x - g.x, q.z - g.z) < near1); if (L.length && g.t0 === undefined) this.stats.came++; if (L.length && (g.t0 === undefined || c.now > g.t0 + .4)) { g.t0 ??= L[0].t; g.last = c.now; g.real ??= c.real; }
+      const over = g.t0 !== undefined ? c.now > g.last + (ab ? 2 : 1.5) && c.real > g.real + 1.9 : c.now > g.when + .9, ok = age > (ab ? 3 : 1.9); if (over && ok || age > 11) { const n = target(this, c, ab); if (n || age > (g.t0 !== undefined ? 6 : 2.6)) g = null, s.nextG = n; } }
     }
     const idle = this.kind !== name; if (!g && (idle ? age > (this.first ? 0 : 2.2) || !this.shot.name : true)) {
       const n = s.nextG || target(this, c, ab); s.nextG = null; const p = n && place(this, n, c, ab);
@@ -76,14 +76,14 @@ function impact(ab) {
     }
     if (!g) { /* nobody is about to hit anybody: an unhurried look at the state of things */ return this.calm(c, ab); }
     const z = this.shot, P = z.P.slice(), A = h.at(z.f), til = (g.t0 !== undefined ? 0 : max(0, g.when - c.now)); let L = [g.x, g.y + (ab ? 0 : .3), g.z];
-    if (A) { const k = clamp(til / 1.6) * (ab ? .35 : .5); L = blend(L, [A.x, A.y + A.high * .2, A.z], k); } if (g.t0 !== undefined && A) { const d = hypot(A.x - g.x, A.z - g.z), e = soft((c.now - g.t0) / .7) * clamp(.6 + d * .05, .6, 1); if (d < 40) L = blend(L, [A.x, A.y, A.z], e); }
+    if (A) { const k = h.room ? .3 + .5 * clamp(til / 2) : clamp(til / 1.6) * (ab ? .35 : .5); L = blend(L, [A.x, A.y + A.high * .2, A.z], k); } if (g.t0 !== undefined && A) { const d = hypot(A.x - g.x, A.z - g.z), e = soft((c.now - g.t0) / .7) * clamp(.6 + d * .05, .6, 1); if (d < 40 * max(1, h.K) * (h.room || 1)) L = blend(L, [A.x, A.y, A.z], e); }
     /* the place itself stays in the picture while we wait for them */
-    if (g.t0 === undefined) { const G = [g.x - P[0], g.y - P[1], g.z - P[2]], V = L.map((v, i) => v - P[i]), a = Math.acos(clamp((G[0] * V[0] + G[1] * V[1] + G[2] * V[2]) / hypot(...G) / hypot(...V), -1, 1)), room = .55 * Math.atan(Math.tan(this.m.f * D / 2) * min(1.6, c.aspect)); if (a > room) L = blend([g.x, g.y + .3, g.z], L, room / a); }
+    if (g.t0 === undefined && !h.room) { const G = [g.x - P[0], g.y - P[1], g.z - P[2]], V = L.map((v, i) => v - P[i]), a = Math.acos(clamp((G[0] * V[0] + G[1] * V[1] + G[2] * V[2]) / hypot(...G) / hypot(...V), -1, 1)), room = .55 * Math.atan(Math.tan(this.m.f * D / 2) * min(1.6, c.aspect)); if (a > room) L = blend([g.x, g.y + .3, g.z], L, room / a); }
     z.lk ||= L.map(x => ({ x, v: 0 })); z.lk.forEach((q, i) => spring(q, L[i], 5, c.rt)); L = z.lk.map(q => q.x); z.t = (z.t || 0) + c.rt; const d = dist(P, L);
     if (ab) { const a = .035 * z.t * this.side, x = P[0] - g.x, zz = P[2] - g.z; P[0] = g.x + x * cos(a) - zz * sin(a); P[2] = g.z + x * sin(a) + zz * cos(a); P[1] -= min(5, z.t * .5) * h.K; } else { P[0] += (L[0] - P[0]) / d * min(1.4, z.t * .22) * h.K; P[2] += (L[2] - P[2]) / d * min(1.4, z.t * .22) * h.K; }
     /* slow motion, eased in just before */
     const r = c.speed > 0 ? til / max(c.speed, .05) : 9; if (g.t0 === undefined && til < .28 && g.speed > 5 || g.t0 !== undefined && c.now < g.t0 + .3 && c.real < g.real + 2.4) this.out.slow = g.t0 === undefined ? mix(.16, .6, clamp(til / .28)) : .14;
-    this.subject = z.f; if (g.t0 === undefined || c.now < g.t0 + .5) { this.point = [g.x, g.y + .6, g.z]; this.point.who = [g.a, g.b]; } const size = (A?.len || 4.5 * h.K); return { pos: P, look: L, fov: lensFor(ab ? 36 * h.K + size : 10 * h.K + size * .9, d, c.aspect, 20, 66), roll: ab ? 0 : .05 * this.side, stiff: ab ? 1.1 : 3, turn: ab ? 30 : 75, quick: ab ? 4 : 8, group: -9, ride: 0, see: L };
+    this.subject = z.f; if (g.t0 === undefined || c.now < g.t0 + .5) { this.point = [g.x, g.y + .6, g.z]; this.point.who = [g.a, g.b]; } const size = (A?.len || 4.5 * h.K); return { pos: P, look: L, fov: lensFor(ab ? 36 * h.K + size : 10 * h.K + size * .9, d, c.aspect, h.room ? 6 : 20, 66), roll: ab ? 0 : .05 * this.side, stiff: ab ? 1.1 : 3, turn: h.room ? 170 : ab ? 30 : 75, quick: h.room ? 7 : ab ? 4 : 8, group: -9, ride: 0, see: L };
   };
 }
 
