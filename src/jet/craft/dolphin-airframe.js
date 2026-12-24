@@ -1,5 +1,6 @@
 // The Dolphin: a 12 m, ten-seat twin-turbine helicopter as one riveted shell, with a main rotor of real spinning masses.
 // x forward (0 at the mast), y up, z to starboard. Seen from above the rotor turns clockwise, so front goes to starboard.
+import { Rub } from '../rub.js';
 import { Shell, FRAME } from '../shell.js';
 import { K } from '../airframe.js';
 const lerp = (a, b, t) => a + (b - a) * t, { cos, sin, PI, hypot, abs, sign, max, min } = Math;
@@ -107,5 +108,5 @@ export function buildDolphin() {
   // skins between the production joints outlast the joints, so the hull comes apart in sections before it shreds
   for (let b = 0; b < S.nb; b++) { const t = S.bt[b]; if (t === 1 || rot.has(S.ba[b]) || rot.has(S.bb[b])) continue; const m = t === FRAME ? 1.25 : S.riv[b] ? .98 : 1.42; S.fb[b] *= m; S.fy[b] *= m; }
   for (let i = near(-3.6); i < NR; i++) for (const n of ring[i]) for (const b of S.adjB[n]) if (S.bt[b] !== 1) { S.k[b] *= 1.5; }
-  S.finish(); J.base = { nn: S.nn, nt: S.nt, nb: S.nb, t: S.t.slice(0, S.nt * 3) }; J.cabin = n => n >= ring[near(3.32)][0] && n <= ring[near(-1.28)][NA - 1]; return J;
+  S.finish(); S.rub = new Rub(S); J.base = { nn: S.nn, nt: S.nt, nb: S.nb, t: S.t.slice(0, S.nt * 3) }; J.cabin = n => n >= ring[near(3.32)][0] && n <= ring[near(-1.28)][NA - 1]; return J;
 }

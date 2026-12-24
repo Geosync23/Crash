@@ -39,7 +39,7 @@ The *Flight* section of the menu offers "In flight" and six scenes at a runway (
 | Key | Button | What it does |
 |---|---|---|
 | `hit` | Mid-air crash | a second aircraft on a collision course (`midair()`) |
-| `bomb` | Cargo charges | up to three small charges hidden in real luggage (`charge()`) |
+| `bomb` | Cargo charges | small charges hidden in real luggage, one for each place in the hold: eight in the A320, four in the jet, three in the Dolphin; each opens the hull somewhere else (`charge.js`, `charge()`) |
 | `eject` | Eject pilots | both pilots leave on rocket seats; nobody flies afterwards |
 | `sam` | Fire missile | a lorry in a field files "noise complaints" (`missiles.js`); can be repeated |
 | `flock` | Goose bombardment | 26 geese at a time |
@@ -59,6 +59,8 @@ The craft lists, by group:
 | Slow and quiet | fuel leak, oil leak, elevator cable, hull crack, blocked pitot, thin air, icing, hydraulic leak, cabin fire | fuel leak, gearbox oil leak, worn pitch link, icing, hydraulic leak, fumes, cabin fire, boom crack |
 
 Up to twelve failures can be pinned to the main screen, per aircraft ("Edit list").
+
+**Cargo charges** (`charge.js`): `Hold` divides the luggage into places along the hull. Each push uses one up, mostly far from the last hole; now and then next to it, which may part the hull. The place is looked up on the main body as it is now, because the bags may be long gone. `blow()` weakens the skin round the rim of a patch and along a few lines across it and pushes it out; the rest is up to the aircraft. When no place is left the button says so and the notice is dry.
 
 **Mid-air collisions** (`intruder.js`) come from the side, head-on, up the tail, from above, from below, as a wingtip clip or as a slow drift. The other aircraft flies on rails until just before the hulls touch, then both are fully simulated.
 

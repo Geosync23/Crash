@@ -1,4 +1,5 @@
 // The jet: a 15 m light business jet as one continuous riveted shell. x forward, y up, z to starboard.
+import { Rub } from './rub.js';
 import { Shell, FRAME, H } from './shell.js';
 export const K = { SKIN: 0, WING: 1, TAIL: 2, NAC: 3, PYLON: 4, FLOOR: 5, BULK: 6, WEB: 7, FLAP: 8 };
 const lerp = (a, b, t) => a + (b - a) * t, D = Math.PI / 180;
@@ -61,5 +62,5 @@ export function buildJet() {
   // wings and tailplane are stiff structures: heavier spars and stringers, more internal damping
   const stiff = new Set([...J.wing.R.loops.flat(), ...J.wing.L.loops.flat(), ...J.stab.flat(), ...J.fin.slice(1).flat()]); for (let b = 0; b < S.nb; b++) if (stiff.has(S.ba[b]) && stiff.has(S.bb[b]) && !S.ctl[b]) { S.k[b] *= S.bt[b] === FRAME ? 3 : 2; S.c[b] = .5; }
   J.outer = { R: new Set(J.wing.R.loops.slice(1).flat().concat(J.wing.R.te.flat())), L: new Set(J.wing.L.loops.slice(1).flat().concat(J.wing.L.te.flat())) };
-  S.finish(); J.base = { nn: S.nn, nt: S.nt, nb: S.nb, t: S.t.slice(0, S.nt * 3) }; J.N = N; return J;
+  S.finish(); S.rub = new Rub(S); J.base = { nn: S.nn, nt: S.nt, nb: S.nb, t: S.t.slice(0, S.nt * 3) }; J.N = N; return J;
 }

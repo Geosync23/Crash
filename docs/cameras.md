@@ -85,5 +85,6 @@ node docs/tools/pacing.mjs          # what the even clock does for a screen that
 - In Downtown a tree can stand in front of a tripod; only houses, posts and the elevated line are looked at.
 - In a tunnel the trains' own cameras take over from the crew: there is only the bore to stand in.
 - Trackside cabinets of the railway are thin and a sampled sight line steps over them. Where the world offers `solids.cut` the cameras use it; without it they keep 2.2 m above the ground.
+- Blame starts on a side with a clear view, and when something comes between it walks round to the nearest clear one. It never cuts, so for a second or two the wreck can be hidden.
 - The relay hut beside the level crossing is known to `src/train/spots.js` by the same formula as in `line-look.js`. Move one, move both.
 - Not judged on a real phone yet.
