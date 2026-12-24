@@ -110,7 +110,7 @@ function cargo(K, look, R, [xa, xb], y, w) { // what the van was delivering
 }
 
 /* what is on the road, by share */
-const MIX = [['car', 66], ['tow', 7], ['truck', 8], ['semi', 13], ['bike', 6]];
+const MIX = [['car', 66], ['tow', 7], ['truck', 8], ['semi', 13], ['bike', 13]];
 export function makeFleet(seed = 1, { quality = 'high' } = {}) {
   const memo = new Map(), R0 = n => rng((seed * 7919 + n * 104729 ^ n << 13) >>> 0);
   const stamp = (v, n) => { v.id = n; if (v.tows) v.tows.id = n; return v; };
