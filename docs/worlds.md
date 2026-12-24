@@ -81,7 +81,7 @@ Classic crews do none of this. They hold their line and lose in the end.
 - At sea, lifeboats and a helicopter; the helicopter also comes on land when nothing on wheels gets through.
 - `pose(t)` places everybody as a pure function of the time since the call.
 - `step()` runs live only: foam really takes fuel out of the fires.
-- The claim form waits until the press has been there for 17 seconds, 155 seconds after the call at the latest (`formAt`). It used to come before them, which is why nobody ever saw them.
+- While the scene is going on, the claim form is only a button. It opens by itself when things have calmed down after the press has come (`rescue.settled`): everybody out, nobody left to carry, or four minutes at the latest. It used to cover the press, which is why nobody ever saw them.
 
 `rescue-late.js` adds two later parties, each with its own mesh and its own slow planning: more ambulances and two police cars, then news vans, reporters held back by officers, and investigators with markers. The first party's vehicles, times and random numbers are never touched by it.
 
@@ -100,13 +100,27 @@ Planning is done live. No replay shows the crews: entering one clears the scene,
 - `rescue-view.js` directs the rescue camera's first view: exits in use, stretchers, the tape, the crowd, and the press and the investigators as soon as they have come.
 - `rescue-care.js`: pairs of medics fetch those who cannot walk, through the same exits, the living first; those beyond help are covered and carried away last.
 
+- `rescue-boats.js`: at sea every lifeboat hauls in whoever is within 75 m, from rafts or out of the water, three at a time, eight to a boat.
+
+### Using the crews in another mode
+
+The highway does this today (`help()` in `src/road/main.js`). Nothing in `Rescue` needs an aircraft.
+
+1. **Make it**: `new Rescue({ scene, world })`. `world` needs `height(x, z)`, `base(x, z)` (without anything dug), `kind(x, z)` (0 soil, 1 road, 2 rock, 3 snow, 4 water), `home()` returning true, `solids: { list: [] }`, `trees: { near: () => [] }`, `hazeUniforms`, `hazeChunk`, `look: { sunC, land, sky }`, and `lines` with `_unwarp` if there are roads to come from: `{ type: 3, seg: [[x, z], [x, z]] }`. Optional: `solids.any(x, y, z)`, `q` (quality), `sea`, `city`, `air`, `town`.
+2. **Call it**: `call(o)` plans at once, `later(o)` with `work(ms)` a little per picture. `o`: `x`, `z` the middle, `r` its size, `t` the time now, `wreck` a flat list of x, z of points of wreckage (a few hundred), `fires: [{ x, z, kg }]`, `survivors: [{ x, z, person }]` those who have to be carried, and `need: { ok, hurt, lost }`, which decides how many come. Without `need` the number of survivors is taken.
+3. **A person** is what `people.js` makes: `parts` (chest first) with `p`, `q`, `mass`, `type`, `up`, `ja`, `jb`, and `body`. The crews never move `p` and `q`. They write `sp` and `sq` to the parts: whoever draws people shows them there instead, except in a replay.
+4. **Every picture**: `pause(replayOpen)`; when live, `step(dt, { fires })` and then, if `active`, `pose(time)`. `clear()` on a restart.
+5. **Camera**: `view(0, time)` returns `{ p, t, fov, id }` or null (then film `focus()`); a new `id` is a cut. `status(time)` is the caption.
+
+The evacuation (`evac.js`) is for aircraft: it needs a `Shell`, its cargo, and an entry in `CABIN` (`ways-out.js`). For anything else, let those who can walk be, and hand over the others as survivors.
+
 Rule for later additions to this scene: add new arrivals after the existing ones and leave the existing times alone.
 
 ## Known gaps
 
 - Six more flying maps are being built on another branch; the table of families will grow with them.
 - Terminal and tower of the airport are solid boxes.
-- Rescue works in the aircraft mode only.
+- Trains have the rescue too, see [trains.md](trains.md). Cars, ship and highway have their own or none.
 
 ## The six countries
 

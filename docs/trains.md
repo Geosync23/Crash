@@ -71,6 +71,32 @@ over the left rail, so the load must be read from the other side; missing that o
 - A failure that needs a certain place skips ahead (`near` in main.js) if that place is far away.
 - On phones: simpler bogies, cushions, stones and scraps, no shadows from small loose things, and inside parts cast none beyond 16 m.
 
+### Replays as files (train-file.js)
+Save is in the replay's bar, *Open a replay file* in the Train tray. The train is not stored but built again: `set.plan = { seed, few, list, two }`, with every
+car, load and crossing object made inside `seeded()`. Code that decides which seats, people or loads exist must therefore ask `Math.random()` at that moment and never
+keep a copy of the function from start-up. Everything else is differences, squeezed; about a third of the recording in memory.
+A file is something a stranger sent: `unpack` and `install` check every kind, size, index and number, and nothing is changed until all of it is right.
+Whatever a replay shows must be plain data: events are `soil`, `mark` and `fell`, and functions cannot be stored. A file from the other place waits in IndexedDB (`parked`) while the page loads that place.
+
+### Touch mode (hand.js)
+`Hand` is the aircraft's `Touch` over all cars, plus Uncouple, Rail and Blast, which `handAct` in main.js carries out. A touched car is woken, stays soft while it is handled
+(`tried`), and the train brakes. While the hand is on, *Start over* keeps the free camera.
+
+### Rescue at the wreck (rescue-train.js)
+Driving, walking, queues, medics, tape and late arrivals are the aircraft's own code (`jet/rescue*.js`, `evac.js`), unchanged. The train adds:
+- `TrainWays`: all cars laid end to end are one long cabin with a running measure `x` at even steps; every car is one or more sections. Ways out: sliding doors whose frame kept its
+  shape, torn ends, a window where a section has no door left, and what the crews cut open.
+- `CarToll`: the jolts of everybody aboard, for a car in one piece too. `TrainEvac`: people keep their own figures (`sp`, `sq` on their parts; `load.walk` makes `Load.sync` show them there).
+- `footing()`: the world as a walker finds it, with ballast and bridge decks. The lake counts only when the wreck lies in it.
+- The centre is the train, not what it hit, which may lie half a mile back. Crews come by the country's own roads; fences are taken down where they come through.
+- The claim form is a button while there is something to watch and opens by itself once `settled`.
+- Live only: `pause()` clears the scene for a replay and brings everybody back. The recording ends when the crews are called and goes on if the wreck is touched.
+
+### Tests
+- `trains.mjs <train> [n] [seed]` random crashes; `FAIL=`, `PLACE=`, `NOTCH=` choose. `trains.mjs all cross` every train against every crossing object, each in its own process:
+  an object once worked only because the commuter had been loaded before.
+- `trainline.mjs` whole lines without a failure.
+
 ### Cameras and rock
 Along a tunnel the ground used by the physics is an open slot, while the hill is drawn closed. `Cams.hid(x, y, z, r)` therefore asks the drawn hill, the bore and the solids.
 While the train is in a tunnel every outside view moves into the bore (`bore()`); elsewhere `free()` brings a hidden camera nearer until it stands in the open. A seat in a car that ends up in rock hands over to a view from outside (`sees()`).

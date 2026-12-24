@@ -8,7 +8,7 @@ import { light, type, holder, panes, noseGlass, shape, ends, STAND, outside, box
 import { FreightLoad } from './freight-loads.js';
 import { LUMPS, LOG, PIPE, COIL, CASK, CRATE, STUFF, CARS, crate, motor, yacht, pineapple, organ, gnome } from './freight-items.js';
 
-const R = Math.random, pick = a => a[R() * a.length | 0], orange = '#d9722b', night = '#17323a', cream = '#efe6d2', soot = '#232a2d', PI = Math.PI;
+const R = () => Math.random() /* looked up each time, so that a build can be repeated from a number */, pick = a => a[R() * a.length | 0], orange = '#d9722b', night = '#17323a', cream = '#efe6d2', soot = '#232a2d', PI = Math.PI;
 
 /* ---- paint ---- */
 const steel = rough(.55, .15), gloss = rough(.30, .06);

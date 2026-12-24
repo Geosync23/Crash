@@ -16,6 +16,7 @@ import { Panel } from './panel.js';
 import { Deck, icon } from './deck.js';
 import { follow, tethered } from './follow.js';
 import light from './craft/light.js';
+import { Lean } from './lean.js';
 import { Bits, Cargo, RIVET, SCRAP, GLASS, PAPER, FOAM, CLOD } from './debris.js';
 import { Tape, label } from './tape.js';
 import { Volume } from './vol.js';
@@ -26,8 +27,8 @@ import { showFx } from './failures-fx.js';
 import { impact } from './surface-fx.js';
 import { floatTrack } from './flotsam.js';
 import { Rescue } from './rescue.js';
-import { Hold, blow, toss } from './charge.js';
 import { Toll } from './triage.js';
+import { Hold, blow, toss } from './charge.js';
 import { Missiles, SAM } from './missiles.js';
 import { gaggle } from './geese.js';
 import { watch as watchSeats } from './seats.js';
@@ -67,7 +68,7 @@ const STYLED = new Set(STYLES.map(q => q.id)); /* other camera styles, see cams.
 let camTray = null; const places = new Places('jet', 'ride'), host = new JetHost(() => ({ S, F, G, craft, other, tape, world, sight, focus, rescue, ask: take => { const a = !!G.ask; if (take) G.ask = false; return a; } })), crew = new Studio(host); crew.places = places;
 const freeCam = () => G.cam === 'orbit' || G.cam === 'place' && places.setting, crewCam = () => G.cam === 'over' || G.cam === 'place' && !places.setting || G.cam === 'auto' && viewOf('auto') > 2;
 const G = { active: true, real: 0, ts: 1, tsUser: 'auto', acc: 0, cam: 'auto', view: { auto: 0, ...store.get('views', {}) }, shake: 0, unit: store.get('unit', 'kt'), vol: store.get('vol3d', 1) };
-let R3, scene, camera, controls, comp, bloom, fin, rt, world, J, S, F, skin, bits, cargo, sparks, smoke, tape, ground, vol, flash = [], quality = 1, comps = null;
+let R3, scene, camera, controls, comp, bloom, fin, rt, world, J, S, F, skin, bits, cargo, sparks, smoke, tape, ground, vol, lean, flash = [], quality = 1, comps = null;
 const ride = new V3(), jolt = new V3(), focus = new V3(), tmp = new V3(), tm2 = new V3();
 
 // ---- smoke and sparks that know about hills ---------------------------------
@@ -104,7 +105,7 @@ function reset() { // a brand new jet
   if (tape && tape.on) { tape.on = false; tape.live = null; } if (skin) { skin.mesh.removeFromParent(); skin.geo.dispose(); skin.tN.dispose(); skin.tT.dispose(); skin.mat.dispose(); skin.mesh.customDepthMaterial.dispose(); } if (cargo) { cargo.m.removeFromParent(); cargo.m.geometry.dispose(); cargo.tex.dispose(); cargo.m.material.dispose(); }
   world.ceil = world.maxHeight + 2; srand(1 + R() * 1e9 | 0); J = craft.build(); S = J.S; FAILS = { ...craft.fails, hit: MIDAIR, bomb: CHARGE, eject: EJECT, sam: SAM, flock: FLOCK }; if (other) { other.dispose(); other = null; } S.log = null; S.ground = ground; const P = G.plan = plan(world.runways.length ? G.scene : 'usual', { world, craft, pilots: G.pilots, height: craft.id === 'dolphin' ? Math.min(G.height, 1500) : G.height, rr, manual: G.manual }); const y0 = rr(...craft.alt), x0 = rr(60 - TILE / 2, TILE / 2 - 2100), lane = rr(-130, 130), h0 = world.height(x0, lane); if (!P) for (let i = 0; i < S.nn; i++) { S.v[i * 3] = craft.cruise; S.p[i * 3] += x0; S.p[i * 3 + 1] += y0 + h0; S.p[i * 3 + 2] += lane; }
   if (P) { F = new craft.Flight(J, world, P.main); F.place(); F.state(); } else { F = new craft.Flight(J, world); F.lane = lane; F.alt = y0; } F.onGone = () => { if (G.pc) return; /* one patch of ground per crash: the replay depends on its record */ const a = Math.atan2(F.vel[2], F.vel[0]), c = Math.cos(a), q = Math.sin(a); G.pc = [F.pos[0] + c * 285, F.pos[2] + q * 285, c, q]; world.paintCentre(...G.pc); }; skin = new Skin(J, scene, world, 0, craft, atlases[craft.id] ||= craft.atlas(touch ? 1536 : 2048));
-  extra?.dispose(); extra = craft.extras?.(J, scene, world) || null; cargo = new Cargo(J, scene, world, world, craft); bits.clear(); sparks.clear(); smoke.clear(); world.trees.unfell(); world.clearPaint(); world.soil.off(); tape && tape.reset(); windows();
+  extra?.dispose(); extra = craft.extras?.(J, scene, world) || null; cargo = new Cargo(J, scene, world, world, craft); if (world.q < .7) (lean ||= new Lean({ bits, camera, scene })).craft(cargo, skin, () => !tape?.on && G.first < 0 && !S.tears); bits.clear(); sparks.clear(); smoke.clear(); world.trees.unfell(); world.clearPaint(); world.soil.off(); tape && tape.reset(); windows();
   retune(true);
   rescue?.clear();
   sam?.clear();
@@ -142,7 +143,7 @@ function dustOf(h) {
   h.crumbs = (p, v, n) => { for (let i = 0; i < n; i++) bits.add(CLOD, p[0] + rr(-1, 1), p[1] + rr(-.6, .6), p[2] + rr(-1, 1), v[0] * rr(.3, 1) + rr(-3, 3), v[1] * .5 + rr(0, 4), v[2] * rr(.3, 1) + rr(-3, 3), rr(.05, .22), 14); };
 }
 function midair(how = 'side', type = 'light', livery = 'rival') {
-  if (tape.on || G.first >= 0 || other) return; other = new Intruder({ craft: light, scene, world, ground, maps: atlases.rival ||= light.atlas(touch ? 1024 : 2048, RIVAL), main: S, F, len: craft.len, rr, how, reach: craft.id === 'dolphin' ? .45 : 1 }); G.last = 'hit'; G.side = other.side > 0 ? 'L' : 'R'; G.failT.hit = S.time; G.failReal = G.real; F.f.hit = G.side; tape.mark('fail', FAILS.hit[0]); note(FAILS.hit[2]()); cargo.rouse(); ui();
+  if (tape.on || G.first >= 0 || other) return; other = new Intruder({ craft: light, scene, world, ground, maps: atlases.rival ||= light.atlas(touch ? 1024 : 2048, RIVAL), main: S, F, len: craft.len, rr, how, reach: craft.id === 'dolphin' ? .45 : 1 }); lean?.other(other.cargo, other.skin); G.last = 'hit'; G.side = other.side > 0 ? 'L' : 'R'; G.failT.hit = S.time; G.failReal = G.real; F.f.hit = G.side; tape.mark('fail', FAILS.hit[0]); note(FAILS.hit[2]()); cargo.rouse(); ui();
   if (Tune.isTuned()) retune();
   collide();
 }
@@ -156,7 +157,7 @@ function collide() {
 }
 /* the second aircraft of a runway scene */
 function company(P) {
-  const c = P.second.how === 'swerve' && craft.id === 'a320' ? craft : RIVALS[G.rival] || light; /* only its own kind keeps up on the approach */ other = new Traffic({ craft: c, scene, world, ground, maps: c === light ? atlases.rival ||= light.atlas(touch ? 1024 : 2048, RIVAL) : atlases[c.id] ||= c.atlas(touch ? 1536 : 2048), main: S, F, len: craft.len, rr, plan: P.second }); G.side = 'R'; collide(); if (Tune.isTuned()) retune();
+  const c = P.second.how === 'swerve' && craft.id === 'a320' ? craft : RIVALS[G.rival] || light; /* only its own kind keeps up on the approach */ other = new Traffic({ craft: c, scene, world, ground, maps: c === light ? atlases.rival ||= light.atlas(touch ? 1024 : 2048, RIVAL) : atlases[c.id] ||= c.atlas(touch ? 1536 : 2048), main: S, F, len: craft.len, rr, plan: P.second }); lean?.other(other.cargo, other.skin); G.side = 'R'; collide(); if (Tune.isTuned()) retune();
 }
 function traffic(dt) { // the other aircraft's effects, cabin and fires
   const I = other; if (!I) return; const e = I.S.ev, c = J.ring[5][0]; for (const q of e) { if (S.ev.length > 700) break; if (q[0] === 1) q[7] = c; S.ev.push(q); } e.length = 0;
@@ -421,7 +422,7 @@ export function tick(rt) {
   if (!tape.on && moved) { fans.step(J, F, moved, S.time); if (other?.F2 && other.J.eng) (other.fans ||= new Fans()).step(other.J, other.F2, moved, S.time); } if (world.sea) world.sea.flot.stage(cargo, bits, camera.position); cargo.spin = fans.turn; if (other?.cargo) other.cargo.spin = other.fans?.turn; grip.before(camera); cameras(rt, moved); gripped(rt); world.shadowSize = G.first >= 0 && S.time > G.first + .5 ? Math.min(34, 16 + (S.time - G.first) * 6) * Math.sqrt(craft.len / 15) : 16 * craft.len / 15; const ox = Math.round(focus.x), oy = Math.round(focus.y), oz = Math.round(focus.z); skin.mesh.position.set(ox, oy, oz); skin.U.uLamp.value = F.f.fuel ? 0 : G.first >= 0 && S.time > G.first ? 0 : 1; skin.update(ox, oy, oz); extra?.update(F, G.ts, ox, oy, oz); cargo.sync(lag); if (other) other.draw(ox, oy, oz, tape.on || G.calm >= 1.5 ? 0 : lag); if (!tape.on) bits.sync(lag); if (back) { S.p.set(save.subarray(0, n)); }
   hand?.frame(moved);
   sparks.exposure(G.ts); if (G.vol) { smoke.m.visible = false; if (!G.noDraw) vol.gather(smoke.P, focus, S.time); } else smoke.step(0, camera.position); if (G.shock && !tape.on) { G.shock.t += moved; tmp.copy(G.shock.p).project(camera); fin.uniforms.uW.value.set(tmp.x / 2 + .5, tmp.y / 2 + .5, tmp.z < 1 ? G.shock.t * 2 : -1, Math.max(0, 1 - G.shock.t * 2) * Math.min(.6, G.shock.t * 6)); if (G.shock.t > .6) { G.shock = null; fin.uniforms.uW.value.z = -1; } } else fin.uniforms.uW.value.z = -1;
-  const U = fin.uniforms; U.uCA.value = .003 + G.shake * .002; U.uT.value = G.real % 10; U.uBars.value = lerp(U.uBars.value, G.cam === 'auto' && G.ts < .9 && innerWidth > innerHeight ? .055 : 0, .1); world.update(camera, freeCam() && !G.track ? controls.target : focus, S.time, rt); hud(); if (!G.noDraw) { world.flushPaint(); R3.info.reset(); comp.render(); }
+  const U = fin.uniforms; U.uCA.value = .003 + G.shake * .002; U.uT.value = G.real % 10; U.uBars.value = lerp(U.uBars.value, G.cam === 'auto' && G.ts < .9 && innerWidth > innerHeight ? .055 : 0, .1); world.update(camera, freeCam() && !G.track ? controls.target : focus, S.time, rt); hud(); if (!G.noDraw) { lean?.frame(R3.domElement.height); world.flushPaint(); R3.info.reset(); comp.render(); }
 }
 function wrap() { const d = TILE; if (world.two && F.goal?.mode === 'land') return; /* on the way to somewhere real */ if (!other) { sam?.shift(-TILE); world.barns?.shift(-TILE); } if (F.goal?.runway) F.goal.runway = { ...F.goal.runway, x: F.goal.runway.x - d }; if (other) return; for (let i = 0; i < S.nn; i++) S.p[i * 3] -= d; for (const q of smoke.P) q.x -= d; F.state(); focus.x -= d; camera.position.x -= d; look.x -= d; if (G.prevF) G.prevF.x -= d; if (G.lastF) G.lastF.x -= d; controls.target.x -= d; tape.reset(); G.cut = true; }
 
@@ -429,8 +430,8 @@ function wrap() { const d = TILE; if (world.two && F.goal?.mode === 'land') retu
 /* emergency services: called once the wreck has settled; everything they do is a function of time, so replay can scrub it */
 let rescue = null, toll = null;
 function callRescue() { if (tape.on || G.first < 0) return false; const [x, , z] = G.mid || F.pos; rescue ||= new Rescue({ scene, world }); rescue.later(Rescue.survey({ S, J, craft, toll, other, cargo, fires: G.fires, world, x, z, t: S.time })); return true; }
-/* the form waits until the crews are at work and the press has come */
-function paperwork() { return rescue.formAt; }
+/* while there is something to watch, the claim form is a button; it opens by itself once the scene has calmed down */
+const busyScene = () => !!rescue && (!!rescue.job || rescue.active && !rescue.settled), formDue = () => G.first >= 0 && G.real - G.firstReal > (G.hard ? 21 : 14) && S.time - G.first > 5 && F.spd < 6;
 function rescueTick(moved) {
   cargo.raw = tape.on; if (other?.cargo) other.cargo.raw = tape.on; rescue?.pause(tape.on); if (tape.on) return; /* nobody who came after the crash is in the recording */
   if (G.help911 && G.first >= 0 && moved) { if (toll?.S !== S) toll = new Toll({ S, cargo }); if (!rescue?.evac?.up) toll.step(S.time); rescue?.people(moved, G.fires); }
@@ -445,12 +446,12 @@ const canShoot = () => typeof samReady === 'function' ? samReady() : false;
 function hud() {
   { const c = canShoot(); if (c !== G.canS) { G.canS = c; ui(); } }
   { const h = !((G.ordered || G.failT.sam !== undefined) && canShoot() && !tape.on && !(deck.shown('fail') && !$('fails').hidden && quick().includes('sam'))); if ($('shots').hidden !== h) { $('shots').hidden = h; ui(); } }
-  { const h = tape.on || !$('report').hidden || !G.report && !(G.first >= 0 && G.real - G.firstReal > 4) && !F.landed; /* also back from the replay, or with the claim form put away */ if ($('after').hidden !== h) $('after').hidden = h; }
+  { const h = tape.on || !$('report').hidden || !G.report && !(G.first >= 0 && G.real - G.firstReal > 4) && !F.landed; /* also back from the replay, or with the claim form put away */ if ($('after').hidden !== h) $('after').hidden = h; const f = !rescue || !formDue(); if ($('form').hidden !== f) $('form').hidden = f; }
   crewLine();
   if (G.real - hudT < .06) return; hudT = G.real; let c, riv, pc, pk; if (tape.on) { const q = G.stat || [0, 0, 0, 1, 0]; [, c, riv, pc, pk] = q; const t = tape.t - (G.first >= 0 ? G.first : tape.zero); if (!tape.hold) $('scrub').value = tape.t; $('clock').textContent = `${t < 0 ? '\u2212' : '+'}${Math.abs(t).toFixed(2)} s`; if (tape.done && G.tsUser !== '0' && !tape.hold) { G.lastTs = G.tsUser; setTs('0'); } } else { G.cost = bill(); G.shown = Math.abs(G.cost - G.shown) < 200 ? G.cost : lerp(G.shown, G.cost, .25); c = G.shown; riv = S.popped; pc = G.pieces; pk = G.peak; }
   $('sum').textContent = money(c); $('riv').textContent = `${Math.round(riv).toLocaleString('en-US')} of ${S.rivets.toLocaleString('en-US')}`; $('pc').textContent = Math.round(pc).toLocaleString('en-US'); $('alt').textContent = `${Math.max(0, Math.round(F.agl * (G.unit === 'kt' ? 3.281 : 1)))} ${G.unit === 'kt' ? 'ft' : 'm'}`; $('spd').textContent = spd(F.spd); $('pk').textContent = `${Math.round(pk)} g`; $('rate').textContent = G.tsUser === '0' ? 'Paused' : G.ts > .97 ? '1x' : `1/${Math.round(1 / Math.max(G.ts, .0025))}`;
   if (!tape.on && !G.report && F.landed && G.first < 0 && !(other && other.hit)) { G.safeAt ??= G.real; if (G.real - G.safeAt > 4) report(); }
-  if (!tape.on && !G.report && !(rescue?.active && S.time - rescue.t0 < paperwork()) && G.first >= 0 && G.real - G.firstReal > (G.hard ? 21 : 14) && S.time - G.first > 5 && G.tsUser !== '0' && F.spd < 6) report();
+  if (!tape.on && !G.report && !busyScene() && formDue() && G.tsUser !== '0') report();
 }
 /* complaints from the ground: missiles.js flies them; this is what they do to the scene, and to the bill */
 let sam = null;
@@ -566,7 +567,7 @@ function wire() {
   Tune.setTune(store.get('tune', {})); $('tools').innerHTML = TOOLS.map(t => `<button data-tool="${t.id}" title="${t.hint}">${t.name}</button>`).join(''); $('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { setTool(b.dataset.tool); note(TOOLS.find(t => t.id === b.dataset.tool).hint); } }); menu(); { const t = store.get('tool', 'pull'); setTool(TOOLS.some(q => q.id === t) ? t : 'pull'); } $('bare').addEventListener('click', () => { const on = document.body.classList.toggle('bare'); $('bare').setAttribute('aria-pressed', on); $('bare').setAttribute('aria-label', on ? 'Show the controls' : 'Hide the controls'); }); $('hand').addEventListener('click', () => { if (G.manual) control(false); setHand(!hand.on); }); deck.onleave = () => { if (hand.on) setHand(false); if (G.manual) control(false); }; $('mark').addEventListener('click', () => { const m = tape.pin(); ticks(); note(m.text + ' set.'); panel.refresh(); });
   grip = new Grip($('view'), { on: () => (G.cam === 'auto' || STYLED.has(G.cam)) && !hand?.on && !G.manual, key: () => G.cam + viewOf(G.cam), K: () => craft.len / 15 }); camTray = new Tray($('cams'), { ids: CAMS.map(q => q[0]), views: viewsOf, get: () => ({ cam: G.cam, view: viewOf(G.cam), track: G.track }), set: setCam, track: () => setTrack(!G.track), places, setHere: () => setHere(camera, places, host, 0, tmp), placing: () => { setCam('place', 0, true); }, vehicle: 'aircraft', hidden: id => id === 'rescue' && !rescue?.active });
   const on = (i, f) => $(i).addEventListener('click', f);
-  $('root').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.fail) fail(d.fail); if (d.jts) pickTs(d.jts); if (d.menu) { editing = d.menu === 'edit'; panel.open('fail'); } }); for (const i of ['again', 'again2', 'again3']) on(i, () => { if (tape.on) leave(); reset(); }); for (const i of ['replay', 'replay2', 'replay3']) on(i, watch); on('pause', toggle); on('phys', () => panel.toggle('physics')); on('live', leave); on('play', toggle); on('hide', () => { $('report').hidden = true; document.body.classList.remove('jrep'); });
+  $('root').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.fail) fail(d.fail); if (d.jts) pickTs(d.jts); if (d.menu) { editing = d.menu === 'edit'; panel.open('fail'); } }); for (const i of ['again', 'again2', 'again3']) on(i, () => { if (tape.on) leave(); reset(); }); for (const i of ['replay', 'replay2', 'replay3']) on(i, watch); on('pause', toggle); on('form', report); on('phys', () => panel.toggle('physics')); on('live', leave); on('play', toggle); on('hide', () => { $('report').hidden = true; document.body.classList.remove('jrep'); });
   { let last = 0, lx = 0, ly = 0, dx = 0, dy = 0, many = false; const v = $('view'), ids = new Set(); v.addEventListener('pointerdown', e => { ids.add(e.pointerId); many = ids.size > 1; dx = e.clientX; dy = e.clientY; }); addEventListener('pointercancel', e => ids.delete(e.pointerId)); addEventListener('pointerup', e => { if (!ids.delete(e.pointerId) || many || e.button) { last = 0; return; } if (Math.hypot(e.clientX - dx, e.clientY - dy) > 9) { last = 0; return; } const n = performance.now(); if (n - last < 340 && Math.hypot(e.clientX - lx, e.clientY - ly) < 30 && freeCam()) { goTo(e.clientX, e.clientY); last = 0; } else { last = n; lx = e.clientX; ly = e.clientY; } }); }
   addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!G.active || e.metaKey || e.ctrlKey || e.altKey) return; if (k === 't' && freeCam() && !e.repeat) setTrack(!G.track); if ('wasdqe'.includes(k) && k.length === 1 && freeCam()) { if (G.track) setTrack(false); held.add(k); } if (k === 'shift') held.add(k); }); addEventListener('keyup', e => held.delete(e.key.toLowerCase())); addEventListener('blur', () => held.clear());
   const e = $('scrub'); e.addEventListener('input', () => { tape.hold = true; tape.want = +e.value; }); for (const k of ['change', 'pointerup', 'blur']) e.addEventListener(k, () => { tape.hold = false; });
@@ -593,7 +594,7 @@ export async function boot(progress, id = 'light') {
     kind: (x, z) => world.kind(x, z), get solids() { return world.solids; }, get water() { return world.sea?.water; }, get city() { return world.city; }, get barns() { return world.barns; }, get wood() { return world.wood; }, over: (x, y, z) => world.over(x, y, z) };
   world.onMap = () => { world.brick = null; rescue?.clear(); sam?.clear(); smoke.m.material.uniforms.fogC.value.copy(world.fogColor); vol.sun.copy(world.sunDir); vol.mm.uniforms.uSunC.value.set(...world.look.vol[0]); vol.mm.uniforms.uSky.value.set(...world.look.vol[1]); }; world.onMap();
   hand = new Touch({ canvas: $('view'), camera, getState: hands });
-  await progress(.88, 'Setting 9,895 rivets'); bits = new Bits(scene, world, world); woodwork(); const T0 = new Tape({ S: () => S, get cargo() { return cargo; }, get other() { return other; }, bits, sparks, smoke, rewind: () => { world.clearPaint(); world.soil.reset(); world.trees.unfell(); } }); await pick(id); tape = T0; wire(); setVol(!!G.vol); resize(); reset(); setCam('auto', viewOf('auto')); setTs('auto'); await progress(.96, 'Counting the geese'); warm(); rehearse(); reset(); await progress(1, 'Cleared for take-off'); if (new URLSearchParams(location.search).has('manual')) { G.locked = true; window.__jet = { get grip() { return grip; }, get sight() { return sight; }, VIEWS, viewName, CAMS, midair, get panel() { return panel; }, Tune, retune, get hand() { return hand; }, get other() { return other; }, pick, get craft() { return craft; }, get J() { return J; }, setTrack, goTo, controls, setVol, vol, G, tick, fail, watch, leave, setCam, setTs, reset, R3, camera, bits, sparks, smoke, get S() { return S; }, get F() { return F; }, get cargo() { return cargo; }, tape, world, skin: () => skin, report, spot, audit }; } else requestAnimationFrame(frame);
+  await progress(.88, 'Setting 9,895 rivets'); bits = new Bits(scene, world, world); woodwork(); const T0 = new Tape({ S: () => S, get cargo() { return cargo; }, get other() { return other; }, bits, sparks, smoke, rewind: () => { world.clearPaint(); world.soil.reset(); world.trees.unfell(); } }); await pick(id); tape = T0; wire(); setVol(!!G.vol); resize(); reset(); setCam('auto', viewOf('auto')); setTs('auto'); await progress(.96, 'Counting the geese'); warm(); rehearse(); reset(); await progress(1, 'Cleared for take-off'); if (new URLSearchParams(location.search).has('manual')) { G.locked = true; window.__jet = { get lean() { return lean; }, get grip() { return grip; }, get sight() { return sight; }, VIEWS, viewName, CAMS, midair, get panel() { return panel; }, Tune, retune, get hand() { return hand; }, get other() { return other; }, pick, get craft() { return craft; }, get J() { return J; }, setTrack, goTo, controls, setVol, vol, G, tick, fail, watch, leave, setCam, setTs, reset, R3, camera, bits, sparks, smoke, get S() { return S; }, get F() { return F; }, get cargo() { return cargo; }, tape, world, skin: () => skin, report, spot, audit }; } else requestAnimationFrame(frame);
   if (window.__jet) Object.defineProperty(window.__jet, 'rescue', { get: () => rescue }), Object.defineProperty(window.__jet, 'sam', { get: () => sam }), Object.assign(window.__jet, { samReady, callRescue, Files, saveReplay, openReplay });
 }
 export function active(on) { G.active = on; if (on && R3) resize(); }
