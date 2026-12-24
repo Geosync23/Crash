@@ -3,7 +3,7 @@
      const H = new RoadHost(() => ({ S, tape, W, hero, ask, rescue, lag }))      H.clear()  after a new rush hour
    `ask` is true once after somebody has caused something or tapped a vehicle; H.sent() reports it and H.sent(true) takes it.
    In a replay the future is known, so nothing is predicted there. */
-import { centre, slope, height, EDGE, END, RAMPS } from './lay.js';
+import { centre, slope, height, EDGE, WALL, END, RAMPS } from './lay.js';
 import { forecast } from '../cams/predict.js';
 const { abs, min, max, hypot, sqrt, floor, cos, sin, atan } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const LANE = 1, BODY = 2, FIXED = 4, THIN = new Set(['lamp', 'leg']);
@@ -21,7 +21,9 @@ export class RoadHost {
   /* ---- what is coming, what has been */
   next(sec) {
     const { S, tape } = this.get(); if (tape.on) { const t = tape.t, L = []; for (const q of tape.bangs) if (q.t > t && q.t < t + sec && q.dv > 4) L.push({ a: q.i, b: q.b ?? -1, t: q.t - t, x: q.x, y: q.y, z: q.z, speed: q.dv * 1.6, mass: q.i >= 0 ? S.mass[q.i] / 2 || 700 : 9000 }); return L.filter(q => q.a >= 0); }
-    if (S.time - this.fT > .15 || S.time < this.fT) { this.fT = S.time; this.F = S.forecast ? S.forecast(4.2).map(q => ({ ...q })) : this.own(4.2); for (const q of this.F) { q.at = S.time + q.t; q.sure ??= this.sure(q); } }
+    if (S.time - this.fT > .25 || S.time < this.fT) { /* the simulation's own forecast is right more often, the one here finds more */
+      this.fT = S.time; const F = this.F = S.forecast ? S.forecast(4.2).map(q => ({ ...q, sure: min(1, this.sure(q) * 1.5) })) : [], had = new Set(F.map(q => min(q.a, q.b) * 2048 + max(q.a, q.b))); for (const q of this.own(4.2)) if (!had.has(min(q.a, q.b) * 2048 + max(q.a, q.b))) F.push({ ...q, sure: this.sure(q) }); for (const q of F) q.at = S.time + q.t;
+    }
     return this.F.filter(q => q.at > S.time && q.at - S.time < sec && q.sure > .1).map(q => ({ ...q, t: q.at - S.time }));
   }
   /* How likely it is. Somebody awake who still has room will brake, and nothing comes of it; a wreck across the lane does not
@@ -42,7 +44,9 @@ export class RoadHost {
   /* ---- the land */
   ground(x, z) { return height(x, z); }
   axis(x) { const s = slope(x), l = sqrt(1 + s * s); return [1 / l, s / l]; }
-  stand(x, z) { const d = abs(z - centre(x)); return d < 5.5 || d > EDGE + .7 && !RAMPS.some(r => { for (let k = 0; k < r.pts.length; k += 5) if (hypot(r.pts[k].x - x, r.pts[k].z - z) < 5) return true; return false; }); }
+  stand(x, z) { const d = abs(z - centre(x)); return d < 5.5 || d > EDGE + .3 && !RAMPS.some(r => { for (let k = 0; k < r.pts.length; k += 5) if (hypot(r.pts[k].x - x, r.pts[k].z - z) < 5) return true; return false; }); }
+  /* where there are sound barriers: on the hard shoulder in front of them, or up a ladder behind them, looking over the top */
+  spots(x, z, rings) { const { S } = this.get(), L = []; if (!S.wallStands) return L; for (const s of [-1, 1]) for (const r of rings) for (const k of [-.9, -.5, .5, .9]) { const X = x + r * k; if (!S.wallStands(X, s)) continue; const a = centre(X) + s * (WALL - .75), b = centre(X) + s * (WALL + .7); L.push([X, height(X, a) + 1.7, a], [X, height(X, b) + 4.1, b]); } return L; }
   far(p) { const d = abs(p[2] - centre(p[0])); return abs(p[0]) > END + 30 || d > 67 && p[1] < 36; }
   trees() { /* crowns of the trees along the road, sorted into pieces of 40 m: read once from what has been planted */
     if (this.T) return this.T; const T = this.T = new Map(), g = this.get().W?.group; let M = null; g?.traverse(o => { if (o.isInstancedMesh && o.material.vertexColors && o.count > 60) M = o; }); if (!M) return T; const e = M.instanceMatrix.array; for (let i = 0; i < M.count; i++) { const o = i * 16, x = e[o + 12], z = e[o + 14], s = hypot(e[o], e[o + 1], e[o + 2]), t = hypot(e[o + 4], e[o + 5], e[o + 6]); if (abs(z - centre(x)) > 90) continue; const k = floor(x / 40); if (!T.has(k)) T.set(k, []); T.get(k).push([x, e[o + 13] + 3.4 * t, z, 2.1 * s, 2.5 * t]); } return T;

@@ -68,7 +68,7 @@ function impact(ab) {
     }
     const idle = this.kind !== name; if (!g && (idle ? age > (this.first ? 0 : 2.2) || !this.shot.name : true)) {
       const n = s.nextG || target(this, c, ab); s.nextG = null; const p = n && place(this, n, c, ab);
-      if (p && p.w < (ab ? 9 : 7.5)) {
+      if (p && p.w < (ab ? 5.2 : 6.5)) {
         this.stats.planned++; const G = { ...n, from: c.now, when: c.now + n.t, at: [n.x, n.y, n.z] }, d = this.kind === name && this.shot.P ? dist(p.P, this.m.p) : 1e9; this.subject = p.f;
         if (ab && d < 55 && age > 1) { const z = this.shot; this.shot = { P: p.P, goal: G, f: p.f, a: 0, ld: z.ld, lk: z.lk }; this.born = c.real; } /* near enough to glide there */ else { this.newShot(name); this.shot = { P: p.P, goal: G, f: p.f, a: 0 }; }
         g = G;

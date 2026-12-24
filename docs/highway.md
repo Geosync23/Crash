@@ -57,6 +57,8 @@ node test/road.mjs sides            # trouble stays on its side, except at the h
 node test/road.mjs pile 1 4         # random pileups: no invalid numbers, nothing clamped
 ```
 
+The cameras add their own, broader search to `S.forecast` (`cam-host.js`): together three of four predictions come true and three of four hard hits are known in time.
+
 `node docs/tools/forecast.mjs` compares what the Impact cameras expect with what then happens.
 
 `node tools/road/test.mjs` checks the car pack by itself, and `node tools/road/serve.mjs` opens a showroom of it.

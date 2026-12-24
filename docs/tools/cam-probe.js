@@ -72,11 +72,11 @@ export async function run({ sec = 30, warm = 0, act, step = 1 / 30, sample = .1,
   return { hidden: pc('hidden'), out: pc('out'), small: pc('small'), inside: pc('inside'), none: pc('none'), impacts: O.impacts, seen: O.seen, cuts: N, shortest: +min(...cuts.slice(0, -1), 99).toFixed(2), mean: +(sec / (N + 1)).toFixed(1), turn: +quant(turn, .95).toFixed(0), jerk: +quant(jerk, .95).toFixed(0), ms: +(ms / frames).toFixed(3), worst: +worst.toFixed(2), plan: A.cams?.crew?.stats ? [A.cams.crew.stats.planned - s0[0], A.cams.crew.stats.came - s0[1]] : [0, 0], names: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, +v.toFixed(1)])) };
 }
 /* several cameras after each other in one page, each live and then in the replay of the same crash:
-     suite({ cams: [['auto', 0], ['doc']], fail: 'jack', sec: 16, warm: 3 }) -> [[name, live, replay], ...]   (highway; ?seed= sets the traffic) */
-export async function suite({ cams, fail, sec = 16, warm = 3, replay = true }) {
+     suite({ cams: [['auto', 0], ['doc']], fail: 'jack', sec: 16, warm: 3, zone, cond }) -> [[name, live, replay], ...]   (highway; ?seed= sets the traffic) */
+export async function suite({ cams, fail, sec = 16, warm = 3, replay = true, zone, cond }) {
   const X = window.__road, out = [];
   for (const [id, view = 0] of cams) {
-    X.G.noDraw = true; if (X.tape.on) X.leave(); X.fresh(); X.setCam(id, view); if (X.G.cam !== id || X.G.style !== undefined) X.G.style = view;
+    X.G.noDraw = true; if (X.tape.on) X.leave(); if (zone) X.G.zone = zone; if (cond) X.G.cond = cond; X.fresh(); X.setCam(id, view); if (X.G.cam !== id || X.G.style !== undefined) X.G.style = view;
     const live = await run({ sec, warm, act: X => X.fail(fail) }); let again = null; if (replay) { X.G.noDraw = true; X.watch(); again = await run({ sec }); } out.push([id + ':' + view, live, again]);
   }
   return out;

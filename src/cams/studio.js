@@ -20,7 +20,8 @@
      stand(x, z)          may a person stand there without being run over?       axis(x, z)   [ux, uz] of the road, or null
      frameOf(id)          { p, x, y, z } place and axes (nose, roof, right) of a thing, for cameras bolted to it
      bolts(id)            [{ p, look, fov }] places on it for a camera, in its own axes       seats(id)   likewise for people inside, unharmed(id)  is the inside fit to be seen?
-     watching(q)          optional: told whom we film, so that it can prepare        K   size of things here: 1 for a car                       far(p)   optional: keep the lens inside the world */
+     watching(q)          optional: told whom we film, so that it can prepare        K   size of things here: 1 for a car                       far(p)   optional: keep the lens inside the world
+     spots(x, z, rings)   optional: special places for a tripod about there, [[x, y, z], ...]   */
 import { sin, cos, tan, atan, atan2, hypot, abs, min, max, exp, PI, floor, sqrt, sign, D, clamp, mix, soft, near, dist, flat, add, blend, noise, spring, ease, Mount } from './kit.js';
 import { DIRECTING, calm } from './impact.js';
 
