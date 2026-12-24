@@ -163,7 +163,7 @@ const CHARGE = ['Cargo charges', 'Undeclared item in the hold', () => 'Undeclare
 function charge() {
   if (tape.on || G.report) return; const c = G.hold.take(); if (!c) return note(pickOne(['No hold left to blow up. Hand luggage is a separate policy.', 'All undeclared items have been declared.', 'The hold is out of luggage, and largely out of hold.']));
   const p = c.p.slice(), k = Math.sqrt(craft.len / 15), v = nodeV(c.a[0]), n = G.charges = (G.charges || 0) + 1; cargo.rouse(); G.calm = 0; if (!F.f.hit) F.settle = () => { }; /* the hull is allowed to flex while it opens */
-  const r = blow({ S, J, craft }, p).r; toss(cargo, p, r, R); world.city?.blast(p, 5 * k, 3 * k); world.barns?.blast(p, 5 * k, 3 * k);
+  const r = blow({ S, J, craft }, p, c.size).r; toss(cargo, p, r, R); world.city?.blast(p, 5 * k, 3 * k); world.barns?.blast(p, 5 * k, 3 * k);
   burst(p, v, rr(.7, 1) * k, 9); G.shake = Math.max(G.shake, .55); G.shock = { p: new V3(...p), t: 0 }; for (let i = 0; i < 14; i++) bits.add(PAPER, ...p, v[0] + rr(-14, 14), v[1] + rr(-6, 12), v[2] + rr(-14, 14), .15, 8);
   if (!G.last) { G.last = 'bomb'; G.failReal = G.real; G.side = 'R'; } G.failT.bomb = S.time; F.t0.bomb = S.time; tape.mark('bang', 'Cargo charge'); G.boomAt = S.time; G.eased = false; G.boomReal = G.real; claim(CHARGE[1], 45000); note(n < 2 ? CHARGE[2]() : pickOne(['Another undeclared item. A pattern is emerging.', 'That suitcase was also not packed by its owner.', 'The customs form has run out of lines.'])); if (!F.gone && !G.lines && R() < .45) { G.lines = true; F.fail(craft.afterHit || 'ctl'); claim('Control lines, severed', 180000); } ui();
 }
