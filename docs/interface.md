@@ -71,7 +71,7 @@ Stick with horizon, rudder, throttle, and switches for gear, flaps and brakes. T
 
 ## Cars and ship
 
-They keep the older layout. Cars have a dock while planning (tests, vehicles, start) and strips while running. The ship has a set-up sheet, then strips for failures, cameras, time and actions. *Send rescue* is among the actions; the camera Rescue appears once the service is out. Moving both to the bar and trays would be welcome; it has not been planned in detail.
+The ship and the highway have the same bar as the aircraft, with their own buttons: ship Fail, Camera, Speed, Rescue, Ship, Replay; highway Fail, Camera, Speed, Touch, Traffic, Replay. Pause, start again and hide are icons at the top right. The cars keep an older layout: a dock while planning (tests, vehicles, start) and strips while running.
 
 ## Conventions
 

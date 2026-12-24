@@ -1,6 +1,6 @@
 # Documentation
 
-Total Loss is a soft-body crash simulator for browsers and Android: cars, aircraft and a ship, in plain JavaScript with three.js. These pages explain what it is, how it is built, and how to go on with it.
+Total Loss is a soft-body crash simulator for browsers and Android: cars, aircraft, a ship and a highway, in plain JavaScript with three.js. These pages explain what it is, how it is built, and how to go on with it.
 
 They describe the code on the branch they are stored in. Features being built elsewhere are listed in [roadmap.md](roadmap.md).
 
@@ -38,6 +38,7 @@ They describe the code on the branch they are stored in. Features being built el
 | [interface.md](interface.md) | Bar, trays, menu, cameras, keys, texts |
 | [development.md](development.md) | Running, tools, measuring, conventions, traps |
 | [release.md](release.md) | Versions, web, Android, checklist |
+| [decisions.md](decisions.md) | Why things are the way they are, and what was learned |
 | [history.md](history.md) | What each version brought |
 | [roadmap.md](roadmap.md) | In progress, wishes, limitations |
 | [trains.md](trains.md) | Design of the coming train mode |
