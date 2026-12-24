@@ -229,7 +229,7 @@ function toggle() { if (G.tsUser !== '0') { G.lastTs = G.tsUser; setTs('0'); } e
 const flip = k => { G[k] = G[k] ? 0 : 1; store.set(k, G[k]); if (M) M.o[k] = G[k]; ui(); if (G.phase === 'run') note(k === 'doors' ? (G.doors ? 'Watertight doors closing.' : 'Watertight doors opening. Bold.') : G.pumps ? 'Pumps running.' : 'Pumps stopped.'); };
 const SEAS = [[.1, 'Flat'], [.8, 'Calm'], [1.4, 'As is'], [2.3, 'Rough'], [3.3, 'Storm'], [4.3, 'Hurricane'], [9, 'Absurd']]; function waveUi() { $('waves').value = $('waves2').value = G.gain; $('wv').textContent = SEAS.find(q => G.gain <= q[0])[1]; }
 /* the button, and the camera that only exists once they are out */
-function guardUi() { const b = $('guard'), n = guard.left, s = !guard.on ? 'Send rescue' : n ? 'Send more boats' : 'All boats sent'; if (b.textContent !== s) b.textContent = s; b.disabled = !n || G.phase !== 'run'; $('root').classList.toggle('guard', guard.on); const e = document.getElementById('s-gd'); if (e && e.textContent !== String(guard.saved)) e.textContent = guard.saved; }
+function guardUi() { const b = $('guard'), n = guard.left, s = !guard.on ? 'Send rescue' : n ? 'Send more' : 'All sent'; if (b.textContent !== s) b.textContent = s; b.disabled = !n || G.phase !== 'run'; $('root').classList.toggle('guard', guard.on); const e = document.getElementById('s-gd'); if (e && e.textContent !== String(guard.saved)) e.textContent = guard.saved; }
 function failUi() { for (const b of document.querySelectorAll('[data-sfail]')) { b.disabled = !mis?.can(b.dataset.sfail); if (b.dataset.sfail === 'falls') b.hidden = !cargo?.boats?.fault; } }
 let frames = null;
 function wire() {

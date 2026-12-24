@@ -286,6 +286,7 @@ export class Coastguard {
     let o = 8 * NV; this.J = this.J || JETS.map(() => ({})); for (const j of this.J) { j.on = lerp(A[o], B[o], u); for (const [e, c] of ['x', 'y', 'z'].entries()) j[c] = A[o] > .02 ? lerp(A[o + 1 + e], B[o + 1 + e], u) : B[o + 1 + e]; o += 4; } for (const k of this.K) { const same = A[o] === B[o], q = same ? u : u < .5 ? 0 : 1; k.at = q < .5 ? A[o] : B[o]; for (let e = 0; e < 3; e++) k.p[e] = lerp(A[o + 1 + e], B[o + 1 + e], q); k.h = A[o + 4] + wrap(B[o + 4] - A[o + 4]) * q; k.mode = u < .5 ? A[o + 5] : B[o + 5]; o += NC; }
   }
   frame(dt, live) {
+    if (live) this.fresh = this.on && this.t > (this.tr[this.tr.length - 1]?.t ?? -9); else if (this.fresh) { /* the replay begins: close the track with the moment it was left at */ this.fresh = false; this.tr.push({ t: this.t, A: this.snap(), n: this.saved }); }
     const t = live ? this.c.M.time : this.c.tape.t, T = this.tr; let vis = false; if (live) { if (this.on) { const A = this.snap(); this.show(A, A, 0, 0); vis = true; } } else if (T.length && t >= T[0].t) { let a = 0, b = T.length - 1; while (b - a > 1) { const m = a + b >> 1; if (T[m].t <= t) a = m; else b = m; } const A = T[a], B = T[b], d = B.t - A.t; this.show(A.A, B.A, d > 0 ? clamp((t - A.t) / d) : 0, d); this.seen = A.n; vis = true; }
     if (!vis) this.V.forEach(v => { v.on = false; }); this.vis = vis; if (vis) this.folk.pose(t, live); this.look?.draw(t, dt, live, vis);
   }
