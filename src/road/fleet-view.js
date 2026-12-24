@@ -171,7 +171,7 @@ export class FleetView {
     for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) c[j] += p[i * 3 + j] / n; const wx = new Float32Array(n), wz = new Float32Array(n); let sx = 0, sz = 0, xz = 0; for (let i = 0; i < n; i++) { const x = p[i * 3] - c[0], z = p[i * 3 + 2]; sx += x * x; sz += z * z; xz += x * (p[i * 3 + 1] - c[1]); } for (let i = 0; i < n; i++) { wx[i] = (p[i * 3] - c[0]) / sx; wz[i] = p[i * 3 + 2] / sz; }
     const s = this.S[slot] = { slot, spec, n, k, L0, c, wx, wz, skew: xz / sx, lod: [null, null, null], want: [0, 0, 0], seen: 0, center: new Float32Array(3), rad: Math.hypot(spec.L, spec.H, spec.W) / 2 + .3, reach: 0, on: new Float32Array(spec.parts.length).fill(1), pn: new Float32Array(spec.panes.length).fill(1), free: new Map(), wheelsSet: false, lights: -1, soot: -1, people: [], q: [0, 0, 0, 1], o: [0, 0, 0], dmg: 0, bent: new Float32Array(n), plain: { look: spec.look, cage: { p: C.p, cells: C.cells, m: C.m }, seats: spec.seats, wheels: spec.wheels, panes: spec.panes.map(() => 0), lamps: spec.lamps } }; let a = 0; for (const e of spec.seats) s.people.push(e.who && a < 11 ? a++ : -1);
     const o = slot * CW * 4, D = this.cold; for (let i = 0; i < CW; i++) { D[o + i * 4] = D[o + i * 4 + 1] = D[o + i * 4 + 2] = 0; D[o + i * 4 + 3] = 1; } for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) D[o + (PANES + i) * 4 + j] = 1; D[o + 2] = spec.look.dirt || 0; D[o + 3] = (spec.id * .37) % 1; this.touch(slot);
-    if (soon && this.W.length) this.ask(s, 0); else { build(s.plain, 0, this.M, this.G); this.store(s, 0, this.M.take(C, slot), this.G.take(C, slot)); } this.pose(slot, C.p); this.top = Math.max(this.top, slot + 1);
+    if (soon) this.ask(s, 0); else { build(s.plain, 0, this.M, this.G); this.store(s, 0, this.M.take(C, slot), this.G.take(C, slot)); } this.pose(slot, C.p); this.top = Math.max(this.top, slot + 1);
   }
   touch(slot) { this.coldDirty[slot] = 1; this.anyCold = true; }
   release(l) { this.vp.give(l.v, l.nv); this.ip.give(l.i, l.ni); }
@@ -186,7 +186,7 @@ export class FleetView {
   evict(q, keep) { // the finer mesh that was not shown for the longest time goes first
     let best = null, bq = 0; for (const s of this.S) if (s && s !== keep) for (const l of [2, 1]) if (s.lod[l] && s.lod[l].used < this.clock - 1 && (!best || s.lod[l].used < best.lod[bq].used)) { best = s; bq = l; } if (!best) return false; this.release(best.lod[bq]); best.lod[bq] = null; return true;
   }
-  ask(s, q) { if (s.want[q]) return; s.want[q] = 1; const j = { id: ++this.jid, s, q }; this.jobs.set(j.id, j); this.queue.push(j); }
+  ask(s, q) { if (s.want[q]) return; s.want[q] = 1; const j = { id: ++this.jid, s, q }; this.jobs.set(j.id, j); if (q) this.queue.push(j); else this.queue.unshift(j); /* a vehicle without any mesh comes first */ }
   collect(ms) {
     const t = performance.now(); let n = 0; while (this.done.length && (n++ < 1 || performance.now() - t < ms)) { const r = this.done.shift(), j = this.jobs.get(r.job); if (!j) continue; this.jobs.delete(r.job); j.s.want[j.q] = 0; if (!this.store(j.s, j.q, r.solid, r.glass)) j.s.want[j.q] = 0; }
     if (!this.W.length) while (this.queue.length && performance.now() - t < ms) { const j = this.queue.shift(); this.jobs.delete(j.id); j.s.want[j.q] = 0; build(j.s.plain, j.q, this.M, this.G); this.store(j.s, j.q, this.M.take(j.s.spec.cage, j.s.slot), this.G.take(j.s.spec.cage, j.s.slot)); }

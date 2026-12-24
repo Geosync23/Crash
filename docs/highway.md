@@ -55,4 +55,5 @@ In a page opened with `?manual&app=road`, `window.__road` offers `tick(dt)`, `fa
 - Contacts are felt with 30 outline points for each body. Two thin edges can pass through each other a little.
 - Fire spreads by distance alone, and does not melt or weaken anything.
 - Replays of the highway cannot be saved to a file.
+- Without module workers the vehicle meshes are built on the main thread, one a frame: 1 to 4 ms each, 10 to 18 ms for the finest level. The Android app has not been tried.
 - Not measured on a phone or on a real graphics card yet.
