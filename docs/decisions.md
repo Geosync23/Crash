@@ -31,6 +31,9 @@ Changes 3 to 5 took the ship from "running pretty poorly" to "pretty smooth" on 
 
 - **Failures act on the simulation, never on the result.** Snapping a ship pushes the middle up, the ends down and weakens one frame; the break is computed.
 - **Geese dent, they do not pierce.** Glass may break; a hull tears only after more than four hits on one spot.
+- **Closed metal is closed.** Loose things used to meet the hull only at its corners, and only after touchdown; the rest flew through the skin. They are now swept against the sheets.
+- **What comes off can come back.** Pieces hit each other in the air. A piece that gets stuck in another must cut its way out, because holding it there looked like glue.
+- **Blows may not add up.** When eighty suitcases hit one panel in the same picture, each must see how fast the panel moves by then; otherwise energy appears from nowhere.
 - **Nobody at the controls, nobody flying.** Steering depends on the crew being present and conscious.
 - **The ship always meets the ice** (`aim()`, course correction, a gentle pull at the very end), because that is the point of the mode; everything after it is free. She steams on afterwards unless stopped dead, badly flooded or being abandoned.
 - **Highway accidents stay on their side** unless something reaches the other one. Half pipe stretches exist to make that happen.

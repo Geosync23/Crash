@@ -1,6 +1,6 @@
 // What keeps loose things inside. Seats, bags and people are swept against the sheets of the shell from where they are to
 // where they are going, while the sheet itself moves, so speed does not matter: closed metal stops them, takes the blow and
-// dents. They get out where sheets have parted wide enough, or where a pane has gone.
+// dents. They get out where sheets have parted wide enough, or where a large pane has gone.
 //   const W = new Walls(S, J)     W.begin(T, items, late) before the cargo moves, after the shell has moved for T seconds
 //   W.end(T, items) once the cargo has moved: whatever went through metal on the way is put back and slowed down
 // Once a picture is enough, because the whole way is looked at and not only its end.
