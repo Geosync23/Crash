@@ -58,6 +58,13 @@ Changes 3 to 5 took the ship from "running pretty poorly" to "pretty smooth" on 
 
 The frame is an insurance claim: running total, feed of dry entries, a form with a stamp. The joke is always on paperwork and equipment, never on people being hurt. Animals get away. Survivors are "collected"; the texts keep to property and paperwork.
 
+## After the crash
+
+- **The scene is live, the replay is the crash.** The crews were once part of the replay; what stayed visible by mistake looked like a fault, and minutes of clean-up made the crash a dot on the timeline.
+- **Feature there, nobody saw it.** The press had worked for two versions, but the claim form covered it and no camera turned to it. Check when and where a player looks, not only whether something exists.
+- **A strict order beats distance rules.** Queues in which everybody stops for whoever is close lock up. Row, aisle, exit, and always the one nearer to being out first: no cycles, no deadlock.
+- **People are drawn elsewhere, not moved.** The simulated bodies stay where the crash left them, so nothing afterwards can alter the physics or the tape.
+
 ## Testing without a graphics card
 
 Everything was built and judged with software rendering: pictures, stepping by hand, per-function profiles, headless runs. Frame rates on real devices are therefore unknown until the owner has played a version. Lessons:

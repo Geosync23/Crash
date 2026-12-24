@@ -33,6 +33,8 @@ The tray is the same in every mode that uses `src/cams/tray.js`: views in the fi
 
 In Free, a double tap glides to a spot on the ground. In inside views, dragging turns the head. While a director or style is at work, a drag turns the picture and pinch or wheel zooms, until the next cut.
 
+The Rescue camera has three views: Crews (goes by itself to whatever is happening), Press line, Investigators.
+
 ### Touch mode
 
 The tools Poke, Pull, Cut, Hole, Hammer, Rivets and Burn take the place of the failures. The first finger on the hull works; fingers elsewhere, or a second one, move the camera. Size and force are in the menu under Touch tools.

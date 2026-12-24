@@ -45,6 +45,7 @@ Then read [docs/decisions.md](docs/decisions.md), [docs/overview.md](docs/overvi
 | Loose things and walls, pieces hitting each other, cargo charges | `src/jet/walls.js`, `rub.js`, `charge.js`; check with `docs/tools/charge.mjs` |
 | New aircraft | `src/jet/craft/light.js` as the pattern |
 | Pilots, landing | `src/jet/pilot.js`, `heli.js`, `site.js` |
+| After the crash: crews, tape, evacuation | `src/jet/rescue.js`, `rescue-late.js`, `rescue-tape.js`, `evac.js`, `ways-out.js`, `rescue-care.js`, `triage.js`; test with `docs/tools/evac.mjs` |
 | Maps, ground | `src/jet/maps.js`, `world.js`, `soil.js` |
 | Water, waves, floating debris | `src/jet/basin.js`, `sea.js`, `lake.js`, `swell.js`, `ripples.js`, `flotsam.js`, `water.js` |
 | Buildings, farms | `src/jet/building.js`, `barn.js` |
