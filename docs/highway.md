@@ -43,6 +43,8 @@ node test/road.mjs brake            # same seed, same accident; stopping distanc
 node test/road.mjs pile 1 4         # random pileups: no invalid numbers, nothing clamped
 ```
 
+`node tools/road/test.mjs` checks the car pack by itself, and `node tools/road/serve.mjs` opens a showroom of it.
+
 `?cars=640` sets the number of vehicle slots, for measuring. Trailers need a slot of their own.
 
 In a page opened with `?manual&app=road`, `window.__road` offers `tick(dt)`, `fail(key)`, `S`, `G`, `V`, `tape`, `setCam`, `setTs`, `watch()`, `leave()`, `help()`, `report()` and `ready()`, which waits until all vehicle meshes are built. `&seed=5` repeats the same traffic.

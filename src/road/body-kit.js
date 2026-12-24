@@ -49,7 +49,7 @@ export function fit(K, look, R, o = {}) {
   if (!look.open) {
     if (!cab && look.rear !== 'cargo') glass('rear', 'Rear window', S.rear, -.86, .86, .08, .88, 150, look.rear === 'hatch' || look.rear === 'bus' ? ids.lid : 0);
     if (look.rear === 'cargo' && !look.ice) for (const [s, n] of [[1, 'R'], [-1, 'L']]) glass('lid' + n, 'Rear door glass', (q, t) => S.rear(s * q, t), .1, .8, .1, .55, 110, ids['lid' + n]);
-    const W = look.win = [], pil = big ? .05 : .035, cl = d.xA - d.xC, last = 1 - Math.min(.14, .1 / cl + (look.rear === 'deck' ? .05 : .015));
+    const W = look.win = [], cl = d.xA - d.xC, pil = (big ? .13 : .095) / cl, last = 1 - Math.min(.14, .1 / cl + (look.rear === 'deck' ? .05 : .015));
     if (look.kind === 'bus' || look.windows) {
       const from = look.kind === 'bus' ? 0 : look.xB, n = look.windows - (look.kind === 'bus' ? 0 : 1), s0 = sB(from);
       if (look.kind !== 'bus') W.push([sB(look.door0) + .02, s0 - pil / 2, 'doorF', 0]);
@@ -131,7 +131,7 @@ export function stations(look, S) {
   X.sort((a, b) => b - a); const lim = big ? 2.9 : d.L > 6 ? 1.7 : 1.45;
   for (let i = 0; i + 1 < X.length; i++) { const g = X[i] - X[i + 1], n = Math.ceil(g / lim); if (n > 1) { for (let k = 1; k < n; k++) X.splice(i + k, 0, X[i] - g * k / n); i += n - 1; } }
   return X.map(x => {
-    const h = S.H(x), end = x === X[0] || x === X[X.length - 1], z = S.at(S.uAt(x))[1] * (end ? .97 : 1), y0 = d.sill + (end ? .12 : .06), lv = [[y0, z * .9], [h - .05, Math.min(S.zb(x), z) * .96]];
+    const h = S.H(x), end = x === X[0] || x === X[X.length - 1], z = S.at(S.uAt(x))[1] * (end ? .97 : 1), y0 = Math.min(d.sill + (end ? .12 : .06), h - .25), lv = [[y0, z * .9], [h - .05, Math.min(S.zb(x), z) * .96]];
     if (x <= xa + 1e-6 && x >= xc - 1e-6) {
       const s = clamp((d.xA - x) / (d.xA - d.xC)), top = S.yr(s) - .03, zt = S.zt(s) * .97, xr = S.roofX(s);
       if (look.decks > 1) lv.push([lerp(h, top, .46), lerp(lv[1][1], zt, .5), (S.roofX(s) - x) * .5]);
@@ -142,8 +142,9 @@ export function stations(look, S) {
 }
 export function hulls(K, look, S) {
   const d = look.body, hl = d.L / 2, w = d.W / 2, bot = d.sill - .02, top = look.open ? S.H(d.xA) + .35 : Math.max(d.yRF, d.yRR) + d.crown + d.roofUp * .5;
-  if (hl - d.xA > .4) K.hull(d.xA, hl, bot, S.H(d.xA) + d.crown * .5, w * .97); 
-  const f = hl - d.xA > .4 ? d.xA : hl, b = d.xC + hl > .4 ? d.xC : -hl; K.hull(b, f, bot, Math.max(S.H(d.xA), S.H(d.xC)), w);
-  if (b > -hl) K.hull(-hl, d.xC, bot, S.H(d.xC) + .02, w * .97);
+  const high = (a, b) => { let h = 0; for (let i = 0; i <= 8; i++) h = Math.max(h, S.H(lerp(a, b, i / 8))); return h; }; /* tallest belt line between two places */
+  if (hl - d.xA > .4) K.hull(d.xA, hl, bot, high(d.xA, hl) + d.crown * .5, w * .97);
+  const f = hl - d.xA > .4 ? d.xA : hl, b = d.xC + hl > .4 ? d.xC : -hl; K.hull(b, f, bot, high(b, f), w);
+  if (b > -hl) K.hull(-hl, d.xC, bot, high(-hl, d.xC) + .02, w * .97);
   const m = Math.min(d.xA, d.xRF + .12), e = Math.max(d.xC, d.xRR - .12); K.hull(e, m, S.H(d.xA) - .05, top, Math.min(w, d.zR + .07));
 }

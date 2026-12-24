@@ -1,7 +1,8 @@
 /* Draws the Highway vehicles: every vehicle has its own mesh, all of them share one set of buffers, so the whole road
    is one draw call for metal, one for glass and light, one for the shadow. The cage bends them on the graphics side.
      const V = F.view(scene, haze, { max, quality })   haze as in the other modes: { hazeChunk, hazeUniforms } or null
-     V.set(slot, spec)                     put a vehicle into a slot; null empties it. Trailers get a slot of their own
+     V.set(slot, spec)                     put a vehicle into a slot; null empties it. Trailers get a slot of their own.
+                                           A third argument true builds even the far mesh in the background: use it in play
      V.pose(slot, cagePoints, partsOn, panesOn, lights, soot)
          cagePoints  Float32Array(3 n), world metres, same order as spec.cage.p
          partsOn     per part: 1 in place, 0 gone or loose (then draw it with V.free), between: hanging open, 0.01 widest
@@ -41,7 +42,7 @@ void bend() {
   if (bone >= ${WHEELS}) { int i = ${WH} + (bone - ${WHEELS}) * 2; A = hot(i, s); Q = hot(i + 1, s); gP = A.xyz + rq(Q, position); gN = rq(Q, n); hide = A.w < .5; gDm = aux.x; }
   else {
     if (bone > 0) { int i = ${BONES} + (bone - 1) * 2; A = cold(i, s); Q = cold(i + 1, s); hide = A.w < .25; }
-    if (A.w > 1.5) { gP = A.xyz + rq(Q, position); gN = rq(Q, n); gDm = max(aux.x, .3); }
+    if (A.w > 1.5) { gP = A.xyz + rq(Q, position); gN = rq(Q, n); gDm = max(aux.x, .14); }
     else {
       vec3 w = stu.xyz * 16.; vec4 q0 = hot(int(ida.x + .5), s), q1 = hot(int(ida.y + .5), s), q2 = hot(int(ida.z + .5), s), q3 = hot(int(ida.w + .5), s), q4 = hot(int(idb.x + .5), s), q5 = hot(int(idb.y + .5), s), q6 = hot(int(idb.z + .5), s), q7 = hot(int(idb.w + .5), s);
       vec4 e0 = mix(q0, q1, w.x), e1 = mix(q2, q3, w.x), e2 = mix(q4, q5, w.x), e3 = mix(q6, q7, w.x), f0 = mix(e0, e1, w.y), f1 = mix(e2, e3, w.y);
@@ -50,8 +51,8 @@ void bend() {
       vec3 cu = cross(Js, Jt); float dt = dot(cu, Ju); gN = normalize(cross(Jt, Ju) * cn.x + cross(Ju, Js) * cn.y + cu * cn.z + n * 1e-6) * (dt < 0. ? -1. : 1.);
       if (A.w < .9) { vec4 b = hot(${FRAME + 1}, s); gP += rq(b, A.xyz + rq(Q, position) - position); gN = rq(b, rq(Q, n)); }
       float d = smoothstep(.05, .8, gDm) * (meta.z > 13.5 && meta.z < 14.5 ? .15 : 1.); gP += gN * aux.y * smoothstep(.06, .6, gDm) * .42;
-      gDm = max(gDm, aux.x); d = max(d, aux.x * .75);
-      if (d > .01 && meta.z < 31.) { float r = ns(position * 5.3), k = 1. - abs(ns(position * 11.) * 2. - 1.); gP += gN * ((r - .58) * .16 + (k - .6) * .05) * d; }
+      gDm = max(gDm, aux.x); d = max(d, aux.x * .75) * (1. - aux.z);
+      if (d > .01 && meta.z < 31.) { float r = ns(position * 3.7), k = 1. - abs(ns(position * 7.5) * 2. - 1.); gP += gN * ((r - .56) * .17 + (k - .6) * .055 + (meta.z > 1.5 && meta.z < 8.5 ? .06 : 0.)) * d; }
     }
   }
   if (pn > 0) { gPane = cold(${PANES} + (pn - 1) / 4, s)[(pn - 1) % 4]; if (gPane < .25) hide = true; }
@@ -64,8 +65,7 @@ bool bit(float v, float b) { return mod(floor(v / b), 2.) > .5; }
 vec2 plane(vec3 p) { return vec2(p.x + p.z * .31, p.y + p.z * .57); }
 vec3 bumped(vec3 pos, vec3 n, float h, float k) { vec3 sx = dFdx(pos), sy = dFdy(pos), r1 = cross(sy, n), r2 = cross(n, sx); float dt = dot(sx, r1); vec3 g = sign(dt) * (dFdx(h) * r1 + dFdy(h) * r2) * k; return normalize(abs(dt) * n - g); }`;
 
-const ALPHA = 0, tmpM = new THREE.Matrix4(), tmpV = new THREE.Vector3(), tmpS = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), frustum = new THREE.Frustum(), sphere = new THREE.Sphere();
-void ALPHA;
+const tmpM = new THREE.Matrix4(), frustum = new THREE.Frustum(), sphere = new THREE.Sphere();
 
 class Multi extends THREE.Mesh { // many index ranges in one draw call; uses the batched path of the renderer without its matrices
   constructor(g, m, max) { super(g, m); this.isBatchedMesh = true; this._multiDrawInstances = null; this._colorsTexture = null; this.colorTexture = null; this._multiDrawCount = 0; this.main = Multi.list(max); this.frustumCulled = false; this.use(this.main); }
@@ -84,7 +84,7 @@ function roughSheet() { // R crumpled height, G soft noise, B scratches, A crack
   const nz = (x, y, c, s) => { const X = x * c / N, Y = y * c / N, i = Math.floor(X), j = Math.floor(Y), f = t => t * t * (3 - 2 * t), u = f(X - i), v = f(Y - j), g = (a, b) => h((a + c) % c, (b + c) % c, s); return L(L(g(i, j), g(i + 1, j), u), L(g(i, j + 1), g(i + 1, j + 1), u), v); };
   const cell = (x, y, c, s) => { const X = x * c / N, Y = y * c / N, i = Math.floor(X), j = Math.floor(Y); let a = 9, b = 9; for (let p = -1; p < 2; p++) for (let q = -1; q < 2; q++) { const u = (i + p + c) % c, v = (j + q + c) % c, e = Math.hypot(i + p + h(u, v, s) - X, j + q + h(u, v, s + 5) - Y); if (e < a) { b = a; a = e; } else if (e < b) b = e; } return b - a; };
   for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o += 4) {
-    const r = c => 1 - Math.abs(nz(x, y, c, c) * 2 - 1), f = cell(x, y, 7, 3), fold = Math.min(1, f * 1.7); d[o] = 255 * (fold * .5 + r(6) * .3 + r(15) * .2); d[o + 1] = 255 * (nz(x, y, 5, 1) * .5 + nz(x, y, 13, 2) * .3 + nz(x, y, 41, 3) * .2);
+    const r = c => 1 - Math.abs(nz(x, y, c, c) * 2 - 1), f = cell(x, y, 7, 3), fold = Math.min(1, f * 1.7); d[o] = 255 * (fold * .34 + r(5) * .36 + r(3) * .3); d[o + 1] = 255 * (nz(x, y, 5, 1) * .5 + nz(x, y, 13, 2) * .3 + nz(x, y, 41, 3) * .2);
     d[o + 2] = 255 * Math.max(0, nz(x + y * .15, y, 4, 9) * .35 + (1 - Math.abs(nz(x * .5, y * 1, 64, 7) * 2 - 1)) * .65); d[o + 3] = 255 * Math.max(1 - cell(x, y, 11, 11) / .07, (1 - cell(x, y, 27, 17) / .09) * .75, 0);
   }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
@@ -108,42 +108,50 @@ export class FleetView {
       vert(s); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = gN;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG + fog + '\nvec4 rgh; float bare, wet; int kd;').replace('#include <color_fragment>', /* glsl */`
         kd = int(vMat.y + .5); vec2 pq = plane(vRest); float dm = clamp(vDm.x, 0., 1.), soot = vCar.y, dirt = vCar.z; vec3 c = vTint; rgh = texture2D(tRough, pq * .43); vec4 r2 = texture2D(tRough, pq * 1.9 + .3); bare = 0.; wet = 0.;
-        if (kd == 1) { float scr = smoothstep(.55, .95, r2.b * .8 + dm * .75 - .1) * smoothstep(.1, .45, dm), chip = smoothstep(.62, .82, dm * .8 + rgh.g * .55); vec3 prim = mix(vec3(.3, .29, .27), vec3(.42, .43, .44), scr); bare = clamp(scr * .8 + chip, 0., 1.); c = mix(c, prim, bare * .85);
-          float ru = vMat.w; if (ru > .02) { float q = smoothstep(.1, .55, ru * (1.15 - vRest.y * .85) + (r2.g - .5) * 1.1 + (rgh.g - .55) * .9); c = mix(c, mix(vec3(.19, .07, .025), vec3(.33, .13, .045), r2.g), q); wet = q; } }
+        if (kd == 1) { float dm = max(0., dm - vDm.z); float edge = 1. - smoothstep(.02, .2, rgh.r), scr = smoothstep(.74, .98, r2.b * .72 + dm * .28 + edge * .22) * smoothstep(.12, .5, dm), chip = smoothstep(.66, .84, dm * .32 + rgh.g * .5 + edge * .24) * smoothstep(.35, .8, dm); vec3 prim = mix(vec3(.21, .2, .19), vec3(.4, .41, .42), scr); bare = clamp(scr * .8 + chip, 0., 1.); c = mix(c, prim, bare * .85);
+          float ru = vMat.w; if (ru > .02) { float q = smoothstep(.1, .5, ru * (1.2 - vRest.y * 1.15) + (r2.g - .5) * 1.1 + (rgh.g - .55) * .9); c = mix(c, mix(vec3(.19, .07, .025), vec3(.33, .13, .045), r2.g), q); wet = q; } }
         else if (kd == 2) { vec4 t = texture2D(tSign, vAuv); c *= t.rgb; bare = smoothstep(.6, .9, dm * .8 + rgh.g * .5); c = mix(c, vec3(.4), bare * .7); }
         else if (kd == 15) { float g = texture2D(tRough, vec2(vRest.x * .35, (vRest.y + vRest.z) * 2.6)).g, h = texture2D(tRough, vec2(vRest.x * 1.1, (vRest.y + vRest.z) * 9.)).g; c *= .55 + g * .55 + h * .4; }
         else if (kd == 12) { c *= .8 + r2.g * .5; }
+        else if (kd == 19) { float g = smoothstep(.55, .75, abs(fract(vAuv.y * 5.) - .5) * 2.) * clamp(1.3 - length(vViewPosition) * .012, 0., 1.); c = mix(c, vec3(.3), g); }
         else if (kd == 9) { c *= .82 + .3 * rgh.g; }
-        float grime = clamp(dirt * (1.25 - vRest.y * .8) * (.35 + rgh.g * 1.1 + r2.g * .35) - .12, 0., .85); if (kd != 14 && kd != 10 && kd != 18 && kd != 16) { c = mix(c, vec3(.15, .125, .095), grime * .8); wet = max(wet, grime); }
+        float low = clamp(1.15 - vRest.y * 1.15, 0., 1.), grime = clamp(dirt * (.08 + low * low * .95) * (.3 + rgh.g * 1.1 + r2.g * .35) - .05, 0., .8); if (kd != 14 && kd != 10 && kd != 18 && kd != 16) { c = mix(c, vec3(.15, .125, .095), grime * .8); wet = max(wet, grime); }
         c = mix(c, vec3(.012, .011, .01), clamp(soot * 1.5 - .35 + (rgh.g - .5) * .8, 0., .94) * step(.01, soot)); if (!gl_FrontFacing && kd != 14) c = mix(c, vec3(.05), .72);
-        if (kd == 3) c = mix(vec3(.62, .64, .65), vec3(.2, .21, .22), smoothstep(.1, .5, abs(fract(length(vAuv - .5) * 5.) - .5)) * .6); if (kd > 2 && kd < 9) c = mix(c, vec3(.03), smoothstep(.4, .75, dm)); diffuseColor.rgb = c;`)
+        if (kd == 3) c = mix(vec3(.62, .64, .65), vec3(.2, .21, .22), smoothstep(.1, .5, abs(fract(length(vAuv - .5) * 5.) - .5)) * .6); if (kd > 2 && kd < 9) c = mix(c, vec3(.03), smoothstep(.4, .75, dm)); if (kd == 1) c *= mix(.86, 1.12, clamp(dot(normalize(vNormal), normalize(vViewPosition)) * (gl_FrontFacing ? 1. : -1.), 0., 1.)); diffuseColor.rgb = c;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vMat.x, .92, wet * .85); roughnessFactor = mix(roughnessFactor, .42, bare); if (kd == 1) roughnessFactor = clamp(roughnessFactor + clamp(vDm.x, 0., 1.) * .16, .05, 1.); roughnessFactor = mix(roughnessFactor, .95, clamp(vCar.y * 1.4 - .2, 0., 1.));')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = kd == 16 ? .97 : kd == 17 ? .72 : kd == 3 ? .5 : bare * .6; metalnessFactor *= (1. - wet * .8) * (1. - clamp(vCar.y * 1.3, 0., .9));')
-        .replace('#include <normal_fragment_maps>', /* glsl */`{ float dm = clamp(vDm.x, 0., 1.), D = length(vViewPosition), near = clamp(1.6 - D * .03, 0., 1.); if (kd != 14 && dm > .03) { vec3 fn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); normal = normalize(mix(normal, fn, smoothstep(.12, .6, dm) * .55)); float h = rgh.r * .075 + texture2D(tRough, plane(vRest) * 1.25 + .17).r * .022; normal = bumped(-vViewPosition, normal, h * smoothstep(.02, .5, dm), near); }
+        .replace('#include <normal_fragment_maps>', /* glsl */`{ float dm = clamp(vDm.x, 0., 1.), D = length(vViewPosition), near = clamp(1.6 - D * .03, 0., 1.); if (kd != 14 && dm > .03) { vec3 fn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); normal = normalize(mix(normal, fn, smoothstep(.12, .7, dm) * .36)); float h = rgh.r * .07 + texture2D(tRough, plane(vRest) * 1.05 + .17).r * .012; normal = bumped(-vViewPosition, normal, h * smoothstep(.02, .5, dm), near); }
           if (kd == 9) { float h = clamp(abs(fract(vRest.x * 3.6) - .5) * 4. - .5, 0., 1.) * .035; normal = bumped(-vViewPosition, normal, h, clamp(1.4 - D * .02, 0., 1.)); }
           if (kd == 1) { normal = normalize(normal + (rgh.rgb - .5) * .004); } }`)
         .replace('#include <emissivemap_fragment>', /* glsl */`{ float L = vCar.x, ok = (1. - step(.5, vDm.x)) * (1. - step(.4, vCar.y)), blink = step(.5, fract(uT * 1.45 + vCar.w)), e = 0.; vec3 k = vTint; float r = length(vAuv - .5) * 2.;
           if (kd == 3 && bit(L, 1.)) { e = 5. * (1.15 - r * .8); k = vec3(1., .93, .8); } else if (kd == 4) e = bit(L, 2.) ? 4.5 : bit(L, 64.) || bit(L, 1.) ? 1.1 : .0; else if (kd == 5 && bit(L, 4.) || kd == 6 && bit(L, 8.)) e = 4. * blink; else if (kd == 7 && bit(L, 16.)) e = 3.; else if (kd == 8 && bit(L, 32.)) e = 6. * pow(.5 + .5 * sin(uT * 8. + vRest.z * 5.), 4.); else if (kd == 18) { ok = 1. - step(.55, vDm.x); e = .35 + 1.3 * uNight; } totalEmissiveRadiance += k * e * ok; }`)
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif (kd == 1 || kd == 11 || kd == 2) material.specularColor = mix(vec3(kd == 11 ? .07 : .062 * (1. - wet * .8)), material.specularColor, bare);')
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= vMat.z; reflectedLight.indirectSpecular *= vMat.z; if (kd == 14) { reflectedLight.indirectDiffuse *= .8; reflectedLight.indirectSpecular *= .3; }')
         .replace('#include <opaque_fragment>', (fog ? 'outgoingLight = haze(outgoingLight, vWld);\n' : '') + '#include <opaque_fragment>'); if (fog) s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', ''); };
     solid.customProgramCacheKey = () => 'road-solid' + !!fog;
     // glass and light
     const glass = this.glassM = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, roughness: .05, metalness: 0, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation }); glass.onBeforeCompile = s => {
-      vert(s); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = gN;').replace('#include <begin_vertex>', /* glsl */`
+      vert(s); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = gN;').replace('vec3 transformed = gP; vWld = (modelMatrix * vec4(gP, 1.)).xyz;', /* glsl */`
         if (meta.z > 31.) { float k = meta.z - 32., L = vCar.x, on = 0.; vec2 q = auv * 2. - 1.; float bl = step(.5, fract(uT * 1.45 + vCar.w));
+          if (k > 19.5) { vec4 b = hot(${FRAME + 1}, gSlot); vec3 f = rq(b, vec3(1., 0., 0.)), u = rq(b, vec3(0., 1., 0.)); on = mod(L, 2.) * uNight * smoothstep(.75, .95, u.y) * (1. - step(.5, gDm)) * (1. - step(.4, vCar.y)); f = normalize(vec3(f.x, 0., f.z)); float a = auv.x;
+            gP = vec3(gP.x, gP.y - position.y + .05, gP.z) + (f * mix(.15, 17., a) + vec3(-f.z, 0., f.x) * q.y * mix(.9, 4.2, a)) * step(.001, on); vDm.y = on; vRest.xy = vec2(a, q.y); } else {
           if (k < 3.5) on = mod(L, 2.); else if (k < 4.5) on = mod(floor(L / 2.), 2.) > .5 ? 1.3 : max(mod(floor(L / 64.), 2.), mod(L, 2.)) * .45; else if (k < 5.5) on = mod(floor(L / 4.), 2.) * bl; else if (k < 6.5) on = mod(floor(L / 8.), 2.) * bl; else if (k < 7.5) on = mod(floor(L / 16.), 2.); else on = mod(floor(L / 32.), 2.) * pow(.5 + .5 * sin(uT * 8. + position.z * 5.), 4.);
           on *= (1. - step(.5, gDm)) * (1. - step(.4, vCar.y)); vec3 e = uEye - gP; float D = length(e); e /= D; float face = k > 7.5 ? 1. : clamp(dot(e, gN) * 1.3 + .1, 0., 1.); on *= face;
-          vec3 rt = normalize(cross(vec3(0., 1., 0.), e)), up = cross(e, rt); gP += e * .12 + (rt * q.x + up * q.y) * tint.a * (1. + uNight * .9) * (1. + D * .009) * step(.001, on); vDm.y = on; vRest.xy = q; }
-        vec3 transformed = gP; vWld = (modelMatrix * vec4(gP, 1.)).xyz;`).replace('vec3 transformed = gP; vWld = (modelMatrix * vec4(gP, 1.)).xyz;', 'vec3 transformed = gP; vWld = (modelMatrix * vec4(gP, 1.)).xyz;');
+          vec3 rt = normalize(cross(vec3(0., 1., 0.), e)), up = cross(e, rt); gP += e * .12 + (rt * q.x + up * q.y) * tint.a * (1. + uNight * .9) * (1. + D * .009) * step(.001, on); vDm.y = on; vRest.xy = q; } }
+        vec3 transformed = gP; vWld = (modelMatrix * vec4(gP, 1.)).xyz;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG + fog + '\nfloat ga;').replace('#include <color_fragment>', /* glsl */`
+        if (vMat.y > 51.) { if (vDm.y < .001) discard; float a = vRest.x, b = abs(vRest.y), g = smoothstep(0., .12, a) * pow(1. - a, 1.5) * (1. - smoothstep(.35, 1., b)) * (.75 + .5 * exp(-pow((b - .38) * 4., 2.))); gl_FragColor = vec4(vTint * g * vDm.y * .34, 0.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          return; }
         if (vMat.y > 31.) { float r = dot(vRest.xy, vRest.xy); if (r > 1. || vDm.y < .001) discard; float g = pow(1. - sqrt(r), 2.6) * .75 + exp(-r * 60.) * 1.6; gl_FragColor = vec4(vTint * g * vDm.y * mix(.3, 1.3, uNight), 0.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           return; }
         vec2 b = min(vAuv, 1. - vAuv), fw = fwidth(vAuv); float px = min(b.x / max(fw.x, 1e-5), b.y / max(fw.y, 1e-5)), rim = 1. - smoothstep(.018, .032, min(b.x, b.y)); float cz = vDm.y < .75 ? 1. : smoothstep(.28, .5, vDm.x); vec2 pq = abs(vRest.z) > .5 && abs(normalize(cross(dFdx(vRest), dFdy(vRest))).x) < .5 ? vRest.xy : vRest.zy; vec4 t = texture2D(tRough, pq * 1.1);
-        float line = cz * max(t.a, texture2D(tRough, pq * 2.7 + .4).a * .7); diffuseColor.rgb = mix(vec3(.02, .035, .035), vec3(.72, .8, .8), cz * (.22 + line * .78)); ga = mix(vMat.w * .85 + .1, .34 + line * .6, cz); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.008), rim * (1. - cz)); ga = mix(ga, .97, rim); ga = mix(ga, .95, clamp(vCar.y * 1.2, 0., 1.)); ga = mix(ga, .75, vCar.z * .18 * t.g);`)
+        float line = cz * max(t.a, texture2D(tRough, pq * 2.7 + .4).a * .7); diffuseColor.rgb = mix(vec3(.02, .035, .035), vec3(.72, .8, .8), cz * (.12 + line * .88)); ga = mix(vMat.w * .85 + .1, .2 + line * .72, cz); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.008), rim * (1. - cz)); ga = mix(ga, .97, rim); ga = mix(ga, .95, clamp(vCar.y * 1.2, 0., 1.)); ga = mix(ga, .75, vCar.z * .18 * t.g);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.04, .3, cz * .8);').replace('#include <normal_fragment_maps>', 'if (cz > .5) normal = normalize(normal + (texture2D(tRough, pq * 2.3).rgb - .5) * .5);')
-        .replace('#include <opaque_fragment>', `outgoingLight = totalDiffuse * ga + totalSpecular * 1.35 + totalEmissiveRadiance; float fr = pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 5.); ga = clamp(ga + fr * .6, 0., 1.);\n${fog ? 'outgoingLight = haze(outgoingLight, vWld);' : ''}\ngl_FragColor = vec4(outgoingLight, ga);`); if (fog) s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', ''); };
+        .replace('#include <opaque_fragment>', `outgoingLight = totalDiffuse * ga + totalSpecular * 1.35 + totalEmissiveRadiance; float fr = pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 5.); ga = clamp(ga + fr * .6, 0., 1.);\n${fog ? 'outgoingLight = mix(outgoingLight, haze(outgoingLight, vWld), ga);' : ''}\ngl_FragColor = vec4(outgoingLight, ga);`); if (fog) s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', ''); };
     glass.customProgramCacheKey = () => 'road-glass' + !!fog;
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); depth.onBeforeCompile = s => vert(s); depth.customProgramCacheKey = () => 'road-depth';
     const A = this.mesh = new Multi(g, solid, max), B = this.glass = new Multi(g, glass, max); A.castShadow = A.receiveShadow = true; A.customDepthMaterial = depth; B.renderOrder = 3; this.sh = Multi.list(max); A.onBeforeShadow = () => A.use(this.sh); A.onBeforeRender = () => A.use(A.main); A.name = 'road-metal'; B.name = 'road-glass'; scene.add(A, B);
@@ -157,13 +165,13 @@ export class FleetView {
   settle() { if (!this.wait.length) return; this.collect(1e9); if (!this.jobs.size) { const w = this.wait; this.wait = []; for (const f of w) f(); } }
   ready() { return new Promise(f => { this.wait.push(f); this.settle(); this.pump(); }); }
 
-  set(slot, spec) {
+  set(slot, spec, soon = false) {
     const old = this.S[slot]; if (old) { for (const l of old.lod) if (l) this.release(l); for (const [id, j] of this.jobs) if (j.s === old) this.jobs.delete(id); this.queue = this.queue.filter(j => j.s !== old); this.S[slot] = null; } if (!spec) return;
     const C = spec.cage, n = C.m.length, links = C.links, k = links.length / 2, L0 = new Float32Array(k), p = C.p, c = [0, 0, 0]; for (let i = 0; i < k; i++) { const a = links[i * 2] * 3, b = links[i * 2 + 1] * 3; L0[i] = 1 / Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]); }
     for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) c[j] += p[i * 3 + j] / n; const wx = new Float32Array(n), wz = new Float32Array(n); let sx = 0, sz = 0, xz = 0; for (let i = 0; i < n; i++) { const x = p[i * 3] - c[0], z = p[i * 3 + 2]; sx += x * x; sz += z * z; xz += x * (p[i * 3 + 1] - c[1]); } for (let i = 0; i < n; i++) { wx[i] = (p[i * 3] - c[0]) / sx; wz[i] = p[i * 3 + 2] / sz; }
     const s = this.S[slot] = { slot, spec, n, k, L0, c, wx, wz, skew: xz / sx, lod: [null, null, null], want: [0, 0, 0], seen: 0, center: new Float32Array(3), rad: Math.hypot(spec.L, spec.H, spec.W) / 2 + .3, reach: 0, on: new Float32Array(spec.parts.length).fill(1), pn: new Float32Array(spec.panes.length).fill(1), free: new Map(), wheelsSet: false, lights: -1, soot: -1, people: [], q: [0, 0, 0, 1], o: [0, 0, 0], dmg: 0, bent: new Float32Array(n), plain: { look: spec.look, cage: { p: C.p, cells: C.cells, m: C.m }, seats: spec.seats, wheels: spec.wheels, panes: spec.panes.map(() => 0), lamps: spec.lamps } }; let a = 0; for (const e of spec.seats) s.people.push(e.who && a < 11 ? a++ : -1);
     const o = slot * CW * 4, D = this.cold; for (let i = 0; i < CW; i++) { D[o + i * 4] = D[o + i * 4 + 1] = D[o + i * 4 + 2] = 0; D[o + i * 4 + 3] = 1; } for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) D[o + (PANES + i) * 4 + j] = 1; D[o + 2] = spec.look.dirt || 0; D[o + 3] = (spec.id * .37) % 1; this.touch(slot);
-    build(s.plain, 0, this.M, this.G); this.store(s, 0, this.M.take(C, slot), this.G.take(C, slot)); this.pose(slot, C.p); this.top = Math.max(this.top, slot + 1);
+    if (soon && this.W.length) this.ask(s, 0); else { build(s.plain, 0, this.M, this.G); this.store(s, 0, this.M.take(C, slot), this.G.take(C, slot)); } this.pose(slot, C.p); this.top = Math.max(this.top, slot + 1);
   }
   touch(slot) { this.coldDirty[slot] = 1; this.anyCold = true; }
   release(l) { this.vp.give(l.v, l.nv); this.ip.give(l.i, l.ni); }
@@ -172,7 +180,7 @@ export class FleetView {
     if (v < 0) { if (!this.evict(q, s)) return false; return this.store(s, q, a, b); }
     let o = v; for (const m of [a, b]) { for (const k in this.A) { const t = this.A[k]; t.array.set(m[k], o * t.itemSize); } const A = this.ida.array, B = this.idb.array, d = m.ids; for (let j = 0, e = o * 4; j < m.n * 8; j += 8, e += 4) { A[e] = d[j]; A[e + 1] = d[j + 1]; A[e + 2] = d[j + 2]; A[e + 3] = d[j + 3]; B[e] = d[j + 4]; B[e + 1] = d[j + 5]; B[e + 2] = d[j + 6]; B[e + 3] = d[j + 7]; } o += m.n; }
     const I = this.geo.index.array; for (let j = 0; j < a.ni; j++) I[i + j] = a.index[j] + v; for (let j = 0; j < b.ni; j++) I[i + a.ni + j] = b.index[j] + v + a.n;
-    for (const k in this.geo.attributes) { const t = this.geo.attributes[k]; t.addUpdateRange(v * t.itemSize, nv * t.itemSize); t.needsUpdate = true; } this.geo.index.addUpdateRange(i, ni); this.geo.index.needsUpdate = true; this.fresh = true;
+    for (const k in this.geo.attributes) { const t = this.geo.attributes[k]; t.addUpdateRange(v * t.itemSize, nv * t.itemSize); t.needsUpdate = true; } this.geo.index.addUpdateRange(i, ni); this.geo.index.needsUpdate = true;
     if (s.lod[q]) this.release(s.lod[q]); s.lod[q] = { v, nv, i, ni, a: a.ni, b: b.ni, used: this.clock }; return true;
   }
   evict(q, keep) { // the finer mesh that was not shown for the longest time goes first
@@ -223,7 +231,7 @@ export class FleetView {
   }
 
   sync(camera, time) {
-    this.clock++; this.U.uT.value = time ?? performance.now() / 1000; this.U.uNight.value = this.night; const cp = this.U.uEye.value.setFromMatrixPosition(camera.matrixWorld), Q = this.Q, I = this.info; if (this.fresh) { this.fresh = false; }
+    this.clock++; this.U.uT.value = time ?? performance.now() / 1000; this.U.uNight.value = this.night; const cp = this.U.uEye.value.setFromMatrixPosition(camera.matrixWorld), Q = this.Q, I = this.info;
     tmpM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(tmpM); const zoom = camera.projectionMatrix.elements[5] / 1.9, L = this.order; L.length = 0; let slots = 0;
     for (let i = 0; i < this.top; i++) { const s = this.S[i]; if (!s) continue; slots++; const c = s.center, dx = c[0] - cp.x, dy = c[1] - cp.y, dz = c[2] - cp.z; s.d = Math.max(0, Math.sqrt(dx * dx + dy * dy + dz * dz) - s.spec.L * .42) / zoom; sphere.center.set(c[0], c[1], c[2]); sphere.radius = Math.max(s.rad, s.reach); s.vis = frustum.intersectsSphere(sphere); L.push(s); }
     L.sort((a, b) => a.d - b.d); const A = this.mesh.main, B = this.glass.main, H = this.sh; A.n = B.n = H.n = 0; let near = 0, mid = 0, far = 0, tris = 0, sh = 0, asked = 0;
@@ -248,4 +256,3 @@ function quat(a, b, c, d, e, f, g, h, i, o) { // columns x, y, z of a turning ma
   const t = a + e + i; let x, y, z, w; if (t > 0) { const s = Math.sqrt(t + 1) * 2; w = s / 4; x = (f - h) / s; y = (g - c) / s; z = (b - d) / s; } else if (a > e && a > i) { const s = Math.sqrt(1 + a - e - i) * 2; w = (f - h) / s; x = s / 4; y = (d + b) / s; z = (g + c) / s; } else if (e > i) { const s = Math.sqrt(1 + e - a - i) * 2; w = (g - c) / s; x = (d + b) / s; y = s / 4; z = (h + f) / s; } else { const s = Math.sqrt(1 + i - a - e) * 2; w = (b - d) / s; x = (g + c) / s; y = (h + f) / s; z = s / 4; }
   const l = 1 / (Math.sqrt(x * x + y * y + z * z + w * w) || 1); o[0] = x * l; o[1] = y * l; o[2] = z * l; o[3] = w * l; return o;
 }
-void tmpV; void tmpS; void tmpQ;

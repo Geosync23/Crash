@@ -21,7 +21,7 @@ const BENT = Array.from({ length: 25 }, (_, n) => Array.from({ length: n + 1 }, 
 
 export class Mesh {
   constructor(cap = 6000) { this.n = 0; this.ni = 0; this.cap = 0; this.icap = 0; this.grow(cap); this.igrow(cap * 4); this.o = [0, 0, 0]; this.turn = 0; this.sy = 1; this.reset(); }
-  reset() { this.bone = 0; this.pane = 0; this.k = 0; this.r = .6; this.ao = 1; this.dent = 0; this.buckle = 0; this.c = rgb('#888888'); this.wear = 0; return this; }
+  reset() { this.bone = 0; this.pane = 0; this.k = 0; this.r = .6; this.ao = 1; this.dent = 0; this.buckle = 0; this.still = 0; this.c = rgb('#888888'); this.wear = 0; return this; }
   clear() { this.n = this.ni = 0; this.o = [0, 0, 0]; this.turn = 0; return this.reset(); }
   grow(c) { const old = this.cap ? this : null; const f = (T, k, a) => { const b = new T(c * k); if (a) b.set(a); return b; }; this.pos = f(Float32Array, 3, old && this.pos); this.nrm = f(Int8Array, 4, old && this.nrm); this.color = f(Uint8Array, 4, old && this.color); this.meta = f(Uint8Array, 4, old && this.meta); this.aux = f(Uint8Array, 4, old && this.aux); this.uv = f(Uint16Array, 2, old && this.uv); this.cap = c; }
   igrow(c) { const b = new Uint32Array(c); if (this.icap) b.set(this.index); this.index = b; this.icap = c; }
@@ -33,7 +33,7 @@ export class Mesh {
     this.nrm[b] = nx * l * t; this.nrm[b + 1] = ny * l; this.nrm[b + 2] = nz * l * t; this.nrm[b + 3] = Math.min(127, this.wear * 127);
     this.color[b] = this.c[0]; this.color[b + 1] = this.c[1]; this.color[b + 2] = this.c[2]; this.color[b + 3] = this.r * 255;
     this.meta[b] = this.bone; this.meta[b + 1] = this.pane; this.meta[b + 2] = this.k; this.meta[b + 3] = this.ao * 255;
-    let d = this.dent; if (d > .02) d *= Math.max(0, noise(x * 2.1 + 9, y * 2.6, z * 2.1) * 2.4 - 1.05); this.aux[b] = d > 1 ? 255 : d * 255; this.aux[b + 1] = this.buckle * 255;
+    let d = this.dent; if (d > .02) d *= Math.max(0, noise(x * 2.1 + 9, y * 2.6, z * 2.1) * 2.4 - 1.05); this.aux[b] = d > 1 ? 255 : d * 255; this.aux[b + 1] = this.buckle * 255; this.aux[b + 2] = this.still * 255;
     this.uv[i * 2] = u * 65535; this.uv[i * 2 + 1] = w * 65535; return i;
   }
   t(a, b, c) { if (this.ni + 3 > this.icap) this.igrow(this.icap * 2); this.index[this.ni++] = a; this.index[this.ni++] = b; this.index[this.ni++] = c; }
@@ -69,11 +69,11 @@ export class Mesh {
       const g = [V(-x, -y, s * Z, -u, -u, s), V(x, -y, s * Z, u, -u, s), V(x, y, s * Z, u, u, s), V(-x, y, s * Z, -u, u, s)]; s > 0 ? this.q(g[0], g[1], g[2], g[3]) : this.q(g[0], g[3], g[2], g[1]); f.push({ a, e, g });
     }
     if (!u) return; const [p, m] = f, A = [p.a, m.a], E = [p.e, m.e], G = [p.g, m.g]; // 0 = plus side, 1 = minus side
-    this.seam(c, A, E, G);
+    this.seam(A, E, G);
   }
-  seam(c, A, E, G) { // edges and corners of a softened block; the winding is checked against the outside
+  seam(A, E, G) { // edges and corners of a softened block; the winding is checked against the outside
     const P = this.pos, N = this.nrm, tri = (a, b, d) => { const x = P[b * 3] - P[a * 3], y = P[b * 3 + 1] - P[a * 3 + 1], z = P[b * 3 + 2] - P[a * 3 + 2], u = P[d * 3] - P[a * 3], v = P[d * 3 + 1] - P[a * 3 + 1], w = P[d * 3 + 2] - P[a * 3 + 2]; const s = (y * w - z * v) * N[a * 4] + (z * u - x * w) * N[a * 4 + 1] + (x * v - y * u) * N[a * 4 + 2]; s >= 0 ? this.t(a, b, d) : this.t(a, d, b); }, Q = (a, b, d, e) => { tri(a, b, d); tri(a, d, e); };
-    void c; for (const s of [0, 1]) { // s: which x side
+    for (const s of [0, 1]) { // s: which x side
       const a = A[s]; // -y-z, +y-z, +y+z, -y+z
       const e = (t, z) => E[t][s ? (z ? 1 : 0) : (z ? 2 : 3)], g = (t, y) => G[t][s ? (y ? 3 : 0) : (y ? 2 : 1)];
       Q(a[1], a[2], e(0, 1), e(0, 0)); Q(a[0], a[3], e(1, 1), e(1, 0)); Q(a[2], a[3], g(0, 0), g(0, 1)); Q(a[1], a[0], g(1, 0), g(1, 1));
