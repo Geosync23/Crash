@@ -44,6 +44,7 @@ Then read [docs/decisions.md](docs/decisions.md), [docs/overview.md](docs/overvi
 | Failure for aircraft | `src/jet/failures.js` |
 | New aircraft | `src/jet/craft/light.js` as the pattern |
 | Pilots, landing | `src/jet/pilot.js`, `heli.js`, `site.js` |
+| After the crash: crews, tape, evacuation | `src/jet/rescue.js`, `rescue-late.js`, `rescue-tape.js`, `evac.js`, `ways-out.js`, `rescue-care.js`, `triage.js`; test with `docs/tools/evac.mjs` |
 | Maps, ground | `src/jet/maps.js`, `world.js`, `soil.js` |
 | Buildings, farms | `src/jet/building.js`, `barn.js` |
 | Replay files | `src/jet/tape.js`, `tape-file.js` |

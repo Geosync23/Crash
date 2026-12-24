@@ -45,7 +45,7 @@ export const later = Base => class Party extends Base {
 
   // ---- planning ----------------------------------------------------------------
   *plan() {
-    const M = this.M; for (const k of ['t0', 'x', 'z', 'r', 'wreck', 'sea', 'fire', 'hurt', 'grid', 'pg', 'shore']) this[k] = M[k]; this.cars = []; this.men = []; this.jets = []; this.hoses = []; this.cots = []; this.cones = []; this.blobs = []; this.marks = []; this.flashers = []; this.heli = null; this.n0 = 40 + this.wave * 7;
+    const M = this.M; for (const k of ['t0', 'x', 'z', 'r', 'wreck', 'sea', 'fire', 'hurt', 'grid', 'pg', 'shore']) this[k] = M[k]; this.cars = []; this.men = []; this.jets = []; this.hoses = []; this.cots = []; this.crews = []; this.cones = []; this.blobs = []; this.marks = []; this.flashers = []; this.heli = null; this.n0 = 40 + this.wave * 7;
     this.base = max(20, ...M.cars.map(c => c.path ? c.path.t1 : c.t1), ...M.late.filter(P => P !== this).flatMap(P => P.cars.map(c => c.path ? c.path.t1 : c.t1)));
     if (this.sea) yield* this.seaParty(); else if (this.grid && this.pg) { this.S = M.lateS ||= yield* this.gate(); this.from = { ...this.S, station: false }; if (this.wave) yield* this.pressParty(); else yield* this.helpParty(); } else if (this.wave) yield* this.pressHeli();
     if (!this.cars.length) return; this.first = min(...this.cars.map(c => c.path ? c.path.t0 : c.t0)); yield; yield* this.build(); this.up = true;
@@ -66,8 +66,8 @@ export const later = Base => class Party extends Base {
     // the first police car keeps the far end of the row for itself
     if (site) { taken.push(site.E, ...site.slots); /* nobody else parks there */ const v = yield* this.drive('police', this.lane(site, site.slots.length - 1), 0, { from: T0 }); if (v) { this.shut(site.g, ...v.end, VEH.police); g.block(v.end[0], v.end[1], 4.8); taken.push([v.end[0], v.end[1]]); yield* this.crewLine(v, site); } }
     // the second goes on to the wreck
-    { const s = (yield* this.slot(g, 'police', S, taken)) || (yield* this.slot(g, 'police', S, taken, 24)), v = s && (yield* this.drive('police', s.route, -2.4, { from: T0 })); if (v) { g.block(v.end[0], v.end[1], 4.8); this.shut(this.pg, ...v.end, VEH.police); taken.push([v.end[0], v.end[1]]); yield; yield* this.crewCordon(v); } }
-    const amb = this.size ? 2 : 1; for (let k = 0; k < amb; k++) { yield; const s = yield* this.slot(g, 'ambulance', S, taken, 13.5), v = s && (yield* this.drive('ambulance', s.route, 20 + k * 6, { from: TA + 5 + k * 7 })); if (!v) continue; g.block(v.end[0], v.end[1], 5.7); this.shut(this.pg, ...v.end, VEH.ambulance); taken.push([v.end[0], v.end[1]]); yield; yield* this.crewMedic(v, k); yield; this.crewBag(v, k); }
+    if (M.all > 10 || M.load > 3) { const s = (yield* this.slot(g, 'police', S, taken)) || (yield* this.slot(g, 'police', S, taken, 24)), v = s && (yield* this.drive('police', s.route, -2.4, { from: T0 })); if (v) { g.block(v.end[0], v.end[1], 4.8); this.shut(this.pg, ...v.end, VEH.police); taken.push([v.end[0], v.end[1]]); yield; yield* this.crewCordon(v); } }
+    const amb = min([1, 3, 4][this.size], floor((M.load + 3) / 8)); /* one for every eight who cannot walk, after the first */ for (let k = 0; k < amb; k++) { yield; const s = yield* this.slot(g, 'ambulance', S, taken, 13.5), v = s && (yield* this.drive('ambulance', s.route, 20 + k * 6, { from: TA + 5 + k * 7 })); if (!v) continue; g.block(v.end[0], v.end[1], 5.7); this.shut(this.pg, ...v.end, VEH.ambulance); taken.push([v.end[0], v.end[1]]); yield; yield* this.crewMedic(v, k); yield; if (M.need.hurt) this.crewBag(v, k); }
   }
   // ---- the row at the road ----
   // N vans and a police car, one behind the other, along the nearest road that has a view; off the road only if there is none

@@ -25,6 +25,7 @@ import { World, TILE } from './world.js';
 import { showFx } from './failures-fx.js';
 import { impact } from './surface-fx.js';
 import { Rescue } from './rescue.js';
+import { Toll } from './triage.js';
 import { Missiles, SAM } from './missiles.js';
 import { gaggle } from './geese.js';
 import { watch as watchSeats } from './seats.js';
@@ -400,12 +401,13 @@ function wrap() { const d = TILE; if (world.two && F.goal?.mode === 'land') retu
 
 // ---- interface ----------------------------------------------------------------------------
 /* emergency services: called once the wreck has settled; everything they do is a function of time, so replay can scrub it */
-let rescue = null;
-function callRescue() { if (tape.on || G.first < 0) return false; const [x, , z] = G.mid || F.pos; rescue ||= new Rescue({ scene, world }); rescue.later(Rescue.survey({ S, other, cargo, fires: G.fires, world, x, z, t: S.time })); return true; }
+let rescue = null, toll = null;
+function callRescue() { if (tape.on || G.first < 0) return false; const [x, , z] = G.mid || F.pos; rescue ||= new Rescue({ scene, world }); rescue.later(Rescue.survey({ S, J, craft, toll, other, cargo, fires: G.fires, world, x, z, t: S.time })); return true; }
 /* the form waits until the crews have arrived and had time to look busy */
 function paperwork() { const a = rescue.cars[0], t = a ? a.path ? a.path.t1 : a.t1 : 20; return Math.min(110, (Number.isFinite(t) ? t : 20) + 32); }
 function rescueTick(moved) {
   cargo.raw = tape.on; if (other?.cargo) other.cargo.raw = tape.on; rescue?.pause(tape.on); if (tape.on) return; /* nobody who came after the crash is in the recording */
+  if (G.help911 && G.first >= 0 && moved) { if (toll?.S !== S) toll = new Toll({ S, cargo }); if (!rescue?.evac?.up) toll.step(S.time); rescue?.people(moved, G.fires); }
   if (G.help911 && !tape.on && G.first >= 0 && !rescue?.active && !rescue?.job && !G.called && S.time > G.first + 4 && moved && (F.spd < 3 || S.time > G.first + 16) && !(other && other.F2 && other.F2.spd > 8 && S.time < G.first + 25)) { G.called = true; if (callRescue()) note('Emergency services are on their way.'); } if (rescue?.job && rescue.work(S.time - rescue.t0 > 1.5 ? 14 : 5) && rescue.active) tape.mark('rescue', 'Rescue called'); if (!rescue?.active) return; tape.crews = true; rescue.quiet = G.calm >= 1.5 ? (rescue.quiet || 0) + moved : 0; tape.still = rescue.quiet > 3; /* the crash is over: the recording ends here, and goes on if somebody wakes the wreck again */ rescue.step(moved, { fires: G.fires }); rescue.pose(S.time); }
 let hudT = 0, noteT; function note(s) { const n = $('note'); n.textContent = s; n.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => n.hidden = true, 2600); }
 const rate = () => G.tsUser === '0' ? 'Paused' : G.ts > .97 ? 'Real time' : `1/${Math.round(1 / Math.max(G.ts, .0025))} speed`, spd = v => G.unit === 'kt' ? `${Math.round(v * 1.944)} kt` : `${Math.round(v * 3.6)} km/h`;
@@ -513,6 +515,7 @@ function wireTape() {
   { const at = k => (...a) => { const c = world.city?.b[0]?.constructor.track; return c?.[k]?.(...a); }; tape.track('blocks', { save: at('save'), load: at('load'), reset: at('reset'), enter: at('enter'), pose: at('pose'), exit: at('exit') }); }
   { const at = k => (...a) => world.barns?.track[k]?.(...a); tape.track('barns', { save: at('save'), load: at('load'), reset: at('reset'), enter: at('enter'), pose: at('pose'), exit: at('exit') }); } /* farms, sheds, houses */
   tape.track('fans', fans.track);
+  { let kept = null; tape.track('ground', { reset: () => { kept = null; }, enter: loaded => { const q = world.soil; if (loaded || !q.live) return; q.last = -9; const e = q.tick(S.time); if (e >= 0) tape.event('soil', e); kept = q.active.slice(); }, exit: () => { if (kept) world.soil.active.set(kept); kept = null; } }); } /* what the soil was still doing when the replay was opened */
   tape.track('town', { save: () => world.city ? { halt: world.city.halt ?? null, site: G.site?.id ?? null, way: G.hitWay || 0 } : null, load: d => { if (world.city && d && Number.isFinite(d.halt)) world.city.alarm(d.halt); if (world.city && d && typeof d.site === 'string') { G.site = world.city.b.find(b => b.spec.id === d.site)?.spec || null; G.hitWay = Number.isFinite(d.way) ? d.way : 0; } }, reset: () => { } }); /* when the traffic pulled up */
   Object.defineProperty(tape.c, 'soil', { get: () => world.soil }); tape.does('mark', (...a) => world.mark(...a)).does('fell', (i, x, z, t) => { if (!(tape.loaded && !(tape.loaded.land >= 3)) && world.trees.tree(i)) world.trees.fell(i, x, z, t); }).does('soil', e => world.soil.play(e)); tape.onMarks = () => { ticks(); frames?.chips(); };
 }

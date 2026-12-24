@@ -76,7 +76,9 @@ Classic crews do none of this. They hold their line and lose in the end.
 
 - `Rescue.survey()` collects what the crews need to know: wreckage, fires, survivors.
 - `later()` and `work(ms)` plan over many pictures, a few milliseconds each: where to start (fire station within 950 m, else a road, else open ground), where to park, routes by A* over a cost grid (`rescue-route.js`), who walks where.
-- Two or three fire engines, one or two ambulances, a van with cones and tape, and last the assessor. At sea, lifeboats and a helicopter; the helicopter also comes on land when nothing on wheels gets through.
+- The size of the response follows the need: `survey()` asks `triage.js` how many are well, hurt or beyond help. There is always one fire engine, one ambulance, a van with cones and tape and the assessor; more fire engines for fires and crowds, more ambulances with everybody who has to be carried, only a few where nobody is left alive. Whoever is not sent leaves a gap in the convoy, so the others arrive exactly when they always did.
+- **Tape** (`rescue-tape.js`): the outline is the convex line round what lies together. Groups of pieces with less than 4 % of the wreck, or more than 26 m from the main heap, and lone pieces do not count. Posts stand 6.5 m outside it, move a little where the ground is taken, and leave a gap where nothing helps. Up to six people start at different places and share the line so that all finish at about the same time.
+- At sea, lifeboats and a helicopter; the helicopter also comes on land when nothing on wheels gets through.
 - `pose(t)` places everybody as a pure function of the time since the call.
 - `step()` runs live only: foam really takes fuel out of the fires.
 - The claim form waits until the crews have been at work for a while, 110 seconds after the call at the latest.
@@ -86,6 +88,15 @@ Classic crews do none of this. They hold their line and lose in the end.
 All vehicles and people are one mesh; `rescue-models.js` stores the place of every moving part in a small texture.
 
 Planning is done live. No replay shows the crews: entering one clears the scene, leaving it brings everybody back as they were (see [replay.md](replay.md)).
+
+### Those who were aboard
+
+`triage.js` watches the jolts every seat gets from the impact on (it only reads). `evac.js` starts when nearly all seats have been still for some seconds. `ways-out.js` then measures the wreck as it lies: where the cabin floor is, where the aisle is broken, which door frames kept their shape, whether there is room outside. Exits are doors, the overwing exits, open ends of a broken cabin, and, where a part has none, a hole the fire crew cut once they have arrived.
+
+- People are drawn by the cargo mesh as before; the simple one-piece passengers of the A320 get a light walking figure when they stand up.
+- Queues follow a strict order (row, aisle, exit), so nobody waits for somebody who waits for them. `docs/tools/evac.mjs` empties an undamaged aircraft without graphics and tells who is stuck: 79 people take about a minute by all doors, nearly two by a few.
+- The A320 has slides, at doors higher than 0.95 m, if she is upright and there is room. Jet and helicopter use their doors.
+- `rescue-care.js`: pairs of medics fetch those who cannot walk, through the same exits, the living first; those beyond help are covered and carried away last.
 
 Rule for later additions to this scene: add new arrivals after the existing ones and leave the existing times alone.
 
