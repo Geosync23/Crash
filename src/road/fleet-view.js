@@ -51,7 +51,7 @@ void bend() {
       if (A.w < .9) { vec4 b = hot(${FRAME + 1}, s); gP += rq(b, A.xyz + rq(Q, position) - position); gN = rq(b, rq(Q, n)); }
       float d = smoothstep(.05, .8, gDm) * (meta.z > 13.5 && meta.z < 14.5 ? .15 : 1.); gP += gN * aux.y * smoothstep(.06, .6, gDm) * .42;
       gDm = max(gDm, aux.x); d = max(d, aux.x * .75);
-      if (d > .01 && meta.z < 31.) { float r = ns(position * 5.3), k = 1. - abs(ns(position * 11.) * 2. - 1.); gP += gN * ((r - .58) * .16 + (k - .6) * .05) * d; }
+      if (d > .01 && meta.z < 31.) { float r = ns(position * 3.7), k = 1. - abs(ns(position * 7.5) * 2. - 1.); gP += gN * ((r - .56) * .17 + (k - .6) * .055) * d; }
     }
   }
   if (pn > 0) { gPane = cold(${PANES} + (pn - 1) / 4, s)[(pn - 1) % 4]; if (gPane < .25) hide = true; }
@@ -84,7 +84,7 @@ function roughSheet() { // R crumpled height, G soft noise, B scratches, A crack
   const nz = (x, y, c, s) => { const X = x * c / N, Y = y * c / N, i = Math.floor(X), j = Math.floor(Y), f = t => t * t * (3 - 2 * t), u = f(X - i), v = f(Y - j), g = (a, b) => h((a + c) % c, (b + c) % c, s); return L(L(g(i, j), g(i + 1, j), u), L(g(i, j + 1), g(i + 1, j + 1), u), v); };
   const cell = (x, y, c, s) => { const X = x * c / N, Y = y * c / N, i = Math.floor(X), j = Math.floor(Y); let a = 9, b = 9; for (let p = -1; p < 2; p++) for (let q = -1; q < 2; q++) { const u = (i + p + c) % c, v = (j + q + c) % c, e = Math.hypot(i + p + h(u, v, s) - X, j + q + h(u, v, s + 5) - Y); if (e < a) { b = a; a = e; } else if (e < b) b = e; } return b - a; };
   for (let y = 0, o = 0; y < N; y++) for (let x = 0; x < N; x++, o += 4) {
-    const r = c => 1 - Math.abs(nz(x, y, c, c) * 2 - 1), f = cell(x, y, 7, 3), fold = Math.min(1, f * 1.7); d[o] = 255 * (fold * .5 + r(6) * .3 + r(15) * .2); d[o + 1] = 255 * (nz(x, y, 5, 1) * .5 + nz(x, y, 13, 2) * .3 + nz(x, y, 41, 3) * .2);
+    const r = c => 1 - Math.abs(nz(x, y, c, c) * 2 - 1), f = cell(x, y, 7, 3), fold = Math.min(1, f * 1.7); d[o] = 255 * (fold * .62 + r(5) * .38); d[o + 1] = 255 * (nz(x, y, 5, 1) * .5 + nz(x, y, 13, 2) * .3 + nz(x, y, 41, 3) * .2);
     d[o + 2] = 255 * Math.max(0, nz(x + y * .15, y, 4, 9) * .35 + (1 - Math.abs(nz(x * .5, y * 1, 64, 7) * 2 - 1)) * .65); d[o + 3] = 255 * Math.max(1 - cell(x, y, 11, 11) / .07, (1 - cell(x, y, 27, 17) / .09) * .75, 0);
   }
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
@@ -108,7 +108,7 @@ export class FleetView {
       vert(s); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = gN;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG + fog + '\nvec4 rgh; float bare, wet; int kd;').replace('#include <color_fragment>', /* glsl */`
         kd = int(vMat.y + .5); vec2 pq = plane(vRest); float dm = clamp(vDm.x, 0., 1.), soot = vCar.y, dirt = vCar.z; vec3 c = vTint; rgh = texture2D(tRough, pq * .43); vec4 r2 = texture2D(tRough, pq * 1.9 + .3); bare = 0.; wet = 0.;
-        if (kd == 1) { float dm = max(0., dm - vDm.z); float scr = smoothstep(.55, .95, r2.b * .8 + dm * .75 - .1) * smoothstep(.1, .45, dm), chip = smoothstep(.62, .82, dm * .8 + rgh.g * .55); vec3 prim = mix(vec3(.3, .29, .27), vec3(.42, .43, .44), scr); bare = clamp(scr * .8 + chip, 0., 1.); c = mix(c, prim, bare * .85);
+        if (kd == 1) { float dm = max(0., dm - vDm.z); float edge = 1. - smoothstep(.02, .2, rgh.r), scr = smoothstep(.74, .98, r2.b * .72 + dm * .28 + edge * .22) * smoothstep(.12, .5, dm), chip = smoothstep(.66, .84, dm * .32 + rgh.g * .5 + edge * .24) * smoothstep(.35, .8, dm); vec3 prim = mix(vec3(.21, .2, .19), vec3(.4, .41, .42), scr); bare = clamp(scr * .8 + chip, 0., 1.); c = mix(c, prim, bare * .85);
           float ru = vMat.w; if (ru > .02) { float q = smoothstep(.1, .5, ru * (1.2 - vRest.y * 1.15) + (r2.g - .5) * 1.1 + (rgh.g - .55) * .9); c = mix(c, mix(vec3(.19, .07, .025), vec3(.33, .13, .045), r2.g), q); wet = q; } }
         else if (kd == 2) { vec4 t = texture2D(tSign, vAuv); c *= t.rgb; bare = smoothstep(.6, .9, dm * .8 + rgh.g * .5); c = mix(c, vec3(.4), bare * .7); }
         else if (kd == 15) { float g = texture2D(tRough, vec2(vRest.x * .35, (vRest.y + vRest.z) * 2.6)).g, h = texture2D(tRough, vec2(vRest.x * 1.1, (vRest.y + vRest.z) * 9.)).g; c *= .55 + g * .55 + h * .4; }
@@ -120,7 +120,7 @@ export class FleetView {
         if (kd == 3) c = mix(vec3(.62, .64, .65), vec3(.2, .21, .22), smoothstep(.1, .5, abs(fract(length(vAuv - .5) * 5.) - .5)) * .6); if (kd > 2 && kd < 9) c = mix(c, vec3(.03), smoothstep(.4, .75, dm)); if (kd == 1) c *= mix(.86, 1.12, clamp(dot(normalize(vNormal), normalize(vViewPosition)) * (gl_FrontFacing ? 1. : -1.), 0., 1.)); diffuseColor.rgb = c;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vMat.x, .92, wet * .85); roughnessFactor = mix(roughnessFactor, .42, bare); if (kd == 1) roughnessFactor = clamp(roughnessFactor + clamp(vDm.x, 0., 1.) * .16, .05, 1.); roughnessFactor = mix(roughnessFactor, .95, clamp(vCar.y * 1.4 - .2, 0., 1.));')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = kd == 16 ? .97 : kd == 17 ? .72 : kd == 3 ? .5 : bare * .6; metalnessFactor *= (1. - wet * .8) * (1. - clamp(vCar.y * 1.3, 0., .9));')
-        .replace('#include <normal_fragment_maps>', /* glsl */`{ float dm = clamp(vDm.x, 0., 1.), D = length(vViewPosition), near = clamp(1.6 - D * .03, 0., 1.); if (kd != 14 && dm > .03) { vec3 fn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); normal = normalize(mix(normal, fn, smoothstep(.12, .6, dm) * .55)); float h = rgh.r * .075 + texture2D(tRough, plane(vRest) * 1.25 + .17).r * .022; normal = bumped(-vViewPosition, normal, h * smoothstep(.02, .5, dm), near); }
+        .replace('#include <normal_fragment_maps>', /* glsl */`{ float dm = clamp(vDm.x, 0., 1.), D = length(vViewPosition), near = clamp(1.6 - D * .03, 0., 1.); if (kd != 14 && dm > .03) { vec3 fn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); normal = normalize(mix(normal, fn, smoothstep(.12, .6, dm) * .55)); float h = rgh.r * .07 + texture2D(tRough, plane(vRest) * 1.05 + .17).r * .012; normal = bumped(-vViewPosition, normal, h * smoothstep(.02, .5, dm), near); }
           if (kd == 9) { float h = clamp(abs(fract(vRest.x * 3.6) - .5) * 4. - .5, 0., 1.) * .035; normal = bumped(-vViewPosition, normal, h, clamp(1.4 - D * .02, 0., 1.)); }
           if (kd == 1) { normal = normalize(normal + (rgh.rgb - .5) * .004); } }`)
         .replace('#include <emissivemap_fragment>', /* glsl */`{ float L = vCar.x, ok = (1. - step(.5, vDm.x)) * (1. - step(.4, vCar.y)), blink = step(.5, fract(uT * 1.45 + vCar.w)), e = 0.; vec3 k = vTint; float r = length(vAuv - .5) * 2.;
@@ -131,13 +131,19 @@ export class FleetView {
     solid.customProgramCacheKey = () => 'road-solid' + !!fog;
     // glass and light
     const glass = this.glassM = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, roughness: .05, metalness: 0, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation }); glass.onBeforeCompile = s => {
-      vert(s); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = gN;').replace('#include <begin_vertex>', /* glsl */`
+      vert(s); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = gN;').replace('vec3 transformed = gP; vWld = (modelMatrix * vec4(gP, 1.)).xyz;', /* glsl */`
         if (meta.z > 31.) { float k = meta.z - 32., L = vCar.x, on = 0.; vec2 q = auv * 2. - 1.; float bl = step(.5, fract(uT * 1.45 + vCar.w));
+          if (k > 19.5) { vec4 b = hot(${FRAME + 1}, gSlot); vec3 f = rq(b, vec3(1., 0., 0.)), u = rq(b, vec3(0., 1., 0.)); on = mod(L, 2.) * uNight * smoothstep(.75, .95, u.y) * (1. - step(.5, gDm)) * (1. - step(.4, vCar.y)); f = normalize(vec3(f.x, 0., f.z)); float a = auv.x;
+            gP = vec3(gP.x, gP.y - position.y + .05, gP.z) + (f * mix(.15, 17., a) + vec3(-f.z, 0., f.x) * q.y * mix(.9, 4.2, a)) * step(.001, on); vDm.y = on; vRest.xy = vec2(a, q.y); } else {
           if (k < 3.5) on = mod(L, 2.); else if (k < 4.5) on = mod(floor(L / 2.), 2.) > .5 ? 1.3 : max(mod(floor(L / 64.), 2.), mod(L, 2.)) * .45; else if (k < 5.5) on = mod(floor(L / 4.), 2.) * bl; else if (k < 6.5) on = mod(floor(L / 8.), 2.) * bl; else if (k < 7.5) on = mod(floor(L / 16.), 2.); else on = mod(floor(L / 32.), 2.) * pow(.5 + .5 * sin(uT * 8. + position.z * 5.), 4.);
           on *= (1. - step(.5, gDm)) * (1. - step(.4, vCar.y)); vec3 e = uEye - gP; float D = length(e); e /= D; float face = k > 7.5 ? 1. : clamp(dot(e, gN) * 1.3 + .1, 0., 1.); on *= face;
-          vec3 rt = normalize(cross(vec3(0., 1., 0.), e)), up = cross(e, rt); gP += e * .12 + (rt * q.x + up * q.y) * tint.a * (1. + uNight * .9) * (1. + D * .009) * step(.001, on); vDm.y = on; vRest.xy = q; }
-        vec3 transformed = gP; vWld = (modelMatrix * vec4(gP, 1.)).xyz;`).replace('vec3 transformed = gP; vWld = (modelMatrix * vec4(gP, 1.)).xyz;', 'vec3 transformed = gP; vWld = (modelMatrix * vec4(gP, 1.)).xyz;');
+          vec3 rt = normalize(cross(vec3(0., 1., 0.), e)), up = cross(e, rt); gP += e * .12 + (rt * q.x + up * q.y) * tint.a * (1. + uNight * .9) * (1. + D * .009) * step(.001, on); vDm.y = on; vRest.xy = q; } }
+        vec3 transformed = gP; vWld = (modelMatrix * vec4(gP, 1.)).xyz;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG + fog + '\nfloat ga;').replace('#include <color_fragment>', /* glsl */`
+        if (vMat.y > 51.) { if (vDm.y < .001) discard; float a = vRest.x, b = abs(vRest.y), g = smoothstep(0., .12, a) * pow(1. - a, 1.5) * (1. - smoothstep(.35, 1., b)) * (.75 + .5 * exp(-pow((b - .38) * 4., 2.))); gl_FragColor = vec4(vTint * g * vDm.y * .34, 0.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          return; }
         if (vMat.y > 31.) { float r = dot(vRest.xy, vRest.xy); if (r > 1. || vDm.y < .001) discard; float g = pow(1. - sqrt(r), 2.6) * .75 + exp(-r * 60.) * 1.6; gl_FragColor = vec4(vTint * g * vDm.y * mix(.3, 1.3, uNight), 0.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
