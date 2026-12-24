@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { Studio } from '../cams/studio.js';
 import { Places } from '../cams/place.js';
+import { Grip } from '../cams/grip.js';
 import { trail } from '../cams/steady.js';
 import { wear, setHere } from '../cams/wear.js';
 import { STYLES, DIRECTORS, row, STYLED } from '../cams/list.js';
@@ -17,10 +18,12 @@ export const IDS = ['auto', 'orbit', 'place', 'chase', 'inside', 'ground', 'dron
 const VIEWS = { auto: DIRECTORS, chase: ['Standard', 'Close, low', 'High, far', 'Looking back'], inside: ['Driver', 'Dashcam', 'Passenger', 'Back seat'], ground: ['Passer-by', 'In its path', 'Hill'], drone: ['Follow', 'Along the queue'] };
 export const viewsOf = id => VIEWS[id] || [];
 export class Cams {
-  constructor(camera, controls, ctx) { this.c = camera; this.o = controls; this.ctx = ctx; this.focus = new V3(); this.at = new V3(); this.t = new V3(); this.cut = true; this.name = 'auto'; this.view = 0; this.look = { yaw: 0, pitch: 0 }; this.jolt = new V3(); this.track = true; this.host = new RoadHost(ctx); this.crew = new Studio(this.host); this.places = this.crew.places = new Places('road'); this.slow = 0; this.tag = ''; this.driver = null; this.cutNow = false; }
+  constructor(camera, controls, ctx) { this.c = camera; this.o = controls; this.ctx = ctx; this.focus = new V3(); this.at = new V3(); this.t = new V3(); this.cut = true; this.name = 'auto'; this.view = 0; this.look = { yaw: 0, pitch: 0 }; this.jolt = new V3(); this.track = true; this.host = new RoadHost(ctx); this.crew = new Studio(this.host); this.places = this.crew.places = new Places('road'); this.slow = 0; this.tag = ''; this.driver = null; this.cutNow = false; this.grip = new Grip(controls.domElement, { on: () => (this.name === 'auto' || STYLED.has(this.name)) && !ctx().touching, K: () => 1 }); }
   clear() { this.host.clear(); this.cut = true; }
+  /* a drag belongs to the hand on the director's picture */
+  get gripped() { return this.grip.x.on(); }
   get free() { return this.name === 'orbit' || this.name === 'place' && this.places.setting; }
-  get aboard() { return this.name === 'inside' || this.name === 'seat' || this.name === 'wreck' || this.name === 'place' && !this.free && this.places.cur?.on === 'ride'; }
+  get aboard() { return this.name === 'inside' || this.name === 'place' && !this.free && this.places.cur?.on === 'ride'; }
   set(n, view = 0) { const was = this.free; if (n !== this.name || view !== this.view) this.cut = true; this.name = n; this.view = view; this.look.yaw = this.look.pitch = 0; this.freeing(was); }
   /* the free camera takes over from where the lens is now, unless that is too far away or too close to turn around anything */
   freeing(was) { const on = this.free; this.o.enabled = on; if (this.name === 'place') this.setTrack(this.places.on === 'ride'); if (!on || was) return; this.o.target.copy(this.focus); const d = this.c.position.distanceTo(this.focus); if (d > 170 || d < 4) this.c.position.copy(this.focus).add(this.t.set(-22, 13, 20)); this.c.up.set(0, 1, 0); }
@@ -33,6 +36,9 @@ export class Cams {
   kindName() { return this.crew.kind; }
   hero(o = this.at) { const { S, hero: i } = this.ctx(), q = this.host.at(i); if (q) return o.set(q.x, q.y, q.z); /* as drawn, between two steps of the physics */ const x = S.scene?.x ?? 0; return o.set(x, 1, centre(x) + (S.scene?.side ?? 1) * laneD(1.5)); }
   update() {
+    const g = this.grip, h = this.host; g.before(this.c); this.shoot(); const i = this.crew.subject, on = (this.name === 'seat' || this.name === 'wreck') && !this.free; g.after(this.c, this.ctx().rt, { id: i, at: i => { const q = h.at(i); return q && [q.x, q.y, q.z]; }, inside: on, frame: i => { const F = h.frameOf(i); return F && new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(this.t.set(...F.x), new V3(...F.y), new V3(...F.z))).toArray(); }, ground: height, solid: p => h.inside(p, .5, 0) });
+  }
+  shoot() {
     const c = this.ctx(), { rt, real, S } = c, cam = this.c; cam.position.sub(this.jolt); this.jolt.set(0, 0, 0); this.slow = 0; this.tag = ''; this.driver = null; this.cutNow = false; this.wasFree = this.free;
     if (this.free) { this.follow(c, cam); this.cut = false; this.shake(c, .5); return; } this.was = null;
     if (this.cut) { this.crew.cut(); this.cut = false; } const f = { rt, real, now: c.now, speed: c.slow, aspect: cam.aspect, look: this.look }; let q = this.crew.frame(this.name, this.view, f); if (!q) { this.crew.cut(); q = this.crew.frame('chase', 0, f) || this.crew.frame('auto', 0, f); if (!q) return; }
