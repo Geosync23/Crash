@@ -9,9 +9,11 @@
    A stray is the difference between one picture and the straight line, in time, between the one before and the one after. A smooth
    sweep gives almost nothing however fast it is; anything above a pixel or so can be seen as a tremble. Cuts are left out. */
 const { hypot, abs, max, min, tan, PI, acos } = Math, q = (L, f) => L.length ? L.slice().sort((a, b) => a - b)[min(L.length - 1, L.length * f | 0)] : 0;
+/* the ship as drawn: the middle of her plates */
+const shipAt = X => { const { p, nn } = X.S; let a = 0, b = 0, c = 0, n = 0; for (let i = 0; i < nn; i += 40) { a += p[i * 3]; b += p[i * 3 + 1]; c += p[i * 3 + 2]; n++; } return [a / n, b / n, c / n]; };
 let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 export function run(X, id, view, { sec = 5, ts, skip = .6 } = {}) {
-  const C = X.camera || X.stage.camera, P = X.shown || (() => X.F ? X.F.pos : X.cams.shown()), L = []; X.setCam(id, view); if (ts) X.setTs(ts); seed = 7; X.G.noDraw = true; let t = 0;
+  const C = X.camera || X.stage.camera, P = X.shown || (() => X.F ? X.F.pos : X.M ? shipAt(X) : X.cams.shown()), L = []; X.setCam(id, view); if (ts) X.setTs(ts); seed = 7; X.G.noDraw = true; let t = 0;
   const draw = X.stage?.render; if (draw) X.stage.render = () => { };
   while (t < sec + skip) { const dt = .012 + .028 * rnd() ** 2; X.tick(dt); t += dt; if (t < skip) continue; C.updateMatrixWorld(); const p = P(), v = C.position.clone().set(p[0], p[1], p[2]), d = v.distanceTo(C.position), k = 500 / tan(C.fov * PI / 360); v.applyMatrix4(C.matrixWorldInverse); L.push({ t, x: v.x / -v.z * k, y: v.y / -v.z * k, d, q: C.quaternion.clone(), k, p: C.position.clone(), front: v.z < 0 }); }
   X.G.noDraw = false; if (draw) X.stage.render = draw; const A = [], B = [], D = []; let cuts = 0;

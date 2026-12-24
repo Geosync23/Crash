@@ -8,6 +8,7 @@
        track: () => {}                      tracking of the free camera on or off
        places, setHere: () => {}, placing: () => {}     see place.js; placing is called whenever something about it has changed
        vehicle: 'vehicle'                   what a camera can ride on here
+       more: id => [[key, name, on], ...], act: key => {}     switches only this mode has, beside the tracking of the free camera
        hidden: id => false })
      T.show()                               after anything has changed                                                       */
 import { row, STYLES, HINTS } from './list.js';
@@ -22,7 +23,7 @@ export class Tray {
     const b = (k, n, t) => `<button data-camgo="${k}"${t ? ` title="${t}"` : ''}><span>${n}</span><i></i></button>`, S = STYLES.filter(q => !x.styles || x.styles.includes(q.id)); el.classList.add('camtray');
     el.innerHTML = `<div class="c-pick"><div class="strip c-main c-views" role="group" aria-label="Views">${row(x.ids).map(([k, n]) => b(k, n)).join('')}</div><div class="strip c-main c-styles" role="group" aria-label="Styles">${S.map(q => b(q.id, q.name, q.hint)).join('')}</div></div><div class="strip c-more" role="group" aria-label="This camera"></div>`; this.more = el.querySelector('.c-more');
     el.addEventListener('click', e => {
-      const q = e.target.closest('button'); if (!q) return; const d = q.dataset, P = x.places; if (d.camgo) x.set(d.camgo); else if (d.view) x.set(x.get().cam, +d.view); else if (d.act === 'track') x.track(); else if (P) {
+      const q = e.target.closest('button'); if (!q) return; const d = q.dataset, P = x.places; if (d.camgo) x.set(d.camgo); else if (d.view) x.set(x.get().cam, +d.view); else if (d.act === 'track') x.track(); else if (d.own) x.act(d.own); else if (P) {
         if (d.act === 'set') { if (x.setHere() === false) return; } else if (d.slot) P.use(+d.slot); else if (d.act === 'new') { P.moving = undefined; P.begin(); } else if (d.act === 'move') P.move(); else if (d.act === 'cancel') { P.moving = undefined; P.setting = false; } else if (d.act === 'on') { P.on = P.on === 'ride' ? 'ground' : 'ride'; } else if (d.act === 'ptrack') P.change('track', !P.cur.track); else if (d.act === 'slow') P.change('slow', !P.cur.slow); else if (d.act === 'in') P.zoom(.8); else if (d.act === 'out') P.zoom(1.25); else if (d.act === 'forget') P.forget(); else return; x.placing?.(d.act || 'use'); this.show(); }
     }); this.show();
   }
@@ -30,7 +31,7 @@ export class Tray {
     const { x } = this, g = x.get(), L = x.views(g.cam) || [], P = x.places;
     for (const b of this.el.querySelectorAll('[data-camgo]')) { const id = b.dataset.camgo, on = id === g.cam, V = x.views(id) || [], was = b.getAttribute('aria-pressed') === 'true'; b.setAttribute('aria-pressed', on); b.hidden = !!x.hidden?.(id); const i = V.length > 1 ? V.map((_, k) => `<u${on && k === g.view ? ' class="on"' : ''}></u>`).join('') : ''; if (b.lastChild.innerHTML !== i) b.lastChild.innerHTML = i; if (on && !was) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     const t = (act, name, on, cls = '') => `<button data-act="${act}"${on === undefined ? '' : ` aria-pressed="${on}"`} class="${cls}">${name}</button>`; let h = '';
-    if (g.cam === 'orbit') h = t('track', g.track ? 'Tracking on' : 'Tracking off', !!g.track);
+    if (g.cam === 'orbit') h = t('track', g.track ? 'Tracking on' : 'Tracking off', !!g.track) + (x.more?.(g.cam) || []).map(([k, n, on]) => `<button data-own="${k}" aria-pressed="${!!on}">${n}</button>`).join('');
     else if (g.cam === 'place' && P) {
       const n = P.list.map((q, i) => `<button class="num" data-slot="${i}" aria-pressed="${!P.setting && i === P.at}" aria-label="Camera ${i + 1}, on the ${q.on === 'ride' ? x.vehicle : 'ground'}">${i + 1}</button>`).join('');
       if (P.setting) h = t('set', 'Set here', undefined, 'c-set') + t('on', P.on === 'ride' ? `On the ${x.vehicle}` : 'On the ground', P.on === 'ride') + (P.list.length ? t('cancel', 'Cancel') + '<span class="gap"></span>' + n : '<p>Fly to a good spot first.</p>');

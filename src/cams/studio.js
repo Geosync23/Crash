@@ -11,7 +11,7 @@
 
    host, everything in metres and seconds, positions as [x, y, z]:
      star()               id of what matters most just now, or -1
-     at(id)               { x, y, z, vx, vy, vz, hx, hz, len, high, group } or null; hx, hz is where its nose points
+     at(id)               { x, y, z, vx, vy, vz, hx, hz, len, high, group, show } or null; show: how much of it a close picture needs, if not all; hx, hz is where its nose points
      all()                ids of what is worth a look: wrecks first, then whatever moves near the action
      next(sec)            who will hit whom: see predict.js. In a replay it knows.
      past(sec)            what has happened in the last seconds: [{ t, x, y, z, e, a, b }], e the violence in m/s, oldest first
@@ -58,7 +58,7 @@ export class Studio {
 
   frame(id, view, f) {
     const c = this.c = f, o = this.out, key = id + ':' + (view | 0);
-    if (this.want || key !== this.key || abs(f.now - (this.was ?? f.now)) > 1.5) { this.key = key; this.s = {}; this.born = c.real; this.kind = ''; this.first = true; this.sideAt = -99; this.S = null; this.recent.length = 0; this.want = false; this.newShot('0'); if (this.glide) { this.jump = false; this.first = false; this.glide = false; } }
+    if (this.want || key !== this.key || abs(f.now - (this.was ?? f.now)) > 1.5 * max(1, f.speed)) { this.key = key; this.s = {}; this.born = c.real; this.kind = ''; this.first = true; this.sideAt = -99; this.S = null; this.recent.length = 0; this.want = false; this.newShot('0'); if (this.glide) { this.jump = false; this.first = false; this.glide = false; } }
     this.was = f.now; o.tag = ''; o.slow = 0; o.q = null; o.sharp = false; this.point = null;
     const q = id === 'auto' ? DIRECTING[view | 0].call(this, c) : STYLE[id]?.call(this, c, view | 0); if (!q) return null;
     o.cut = !!this.jump; this.jump = false; this.first = false;
@@ -112,7 +112,7 @@ export class Studio {
     const s = this.shot, k = KINDS[s.name], c = this.c, h = this.host, K = h.K, t = this.age; let P = s.at;
     if (k.ride) { const u0 = this.dir(q), e = 1 - exp(-c.rt * 1.1); s.u = [mix(s.u[0], u0[0], e), mix(s.u[1], u0[1], e)]; const l = hypot(...s.u) || 1; s.u = [s.u[0] / l, s.u[1] / l]; const dr = k.drift || [0, 0, 0]; let off = [s.off[0] + dr[0] * t, s.off[1] + dr[1] * t, s.off[2] + dr[2] * t]; if (k.orbit) { const a = k.orbit * t * s.sd, x = off[0], y = off[1]; off = [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a), off[2]]; } P = this.spot(q, off, s.u, s.sd, K); }
     else this.aside(q, s);
-    P = k.ride ? P : s.at; const d = dist(P, q.p), W = (wide || k.wide) * K, fov = lensFor(max(W, q.len * 1.25), d, c.aspect); const look = goal ? blend(q.p, goal, .5) : q.p.slice(); look[1] += q.high * .15;
+    P = k.ride ? P : s.at; const d = dist(P, q.p), W = (wide || k.wide) * K, fov = lensFor(max(W, (q.show ?? q.len) * 1.25), d, c.aspect); const look = goal ? blend(q.p, goal, .5) : q.p.slice(); look[1] += q.high * .15;
     this.lead(look, q, P, d, fov, room);
     return { pos: P, look, fov, roll: (k.tilt || 0) * s.sd, vel: k.ride ? this.carry(q) : null, stiff: stiff || (k.ride ? 2.4 : 1.5), turn: k.turn || 45, group: q.group, ride: k.ride, quick: k.wide < 20 ? 8 : 5 };
   }
@@ -134,7 +134,7 @@ export class Studio {
     if (c.real >= (this.fck || 0) || this.jump) {
       this.fck = c.real + .1; const at = q.see || q.look; for (const L of [0, .8, 1.8, 3.2, 5, 8, 12]) { up = L; const A = [P[0], P[1] + L, P[2]]; if (h.inside(A, pad, 0) || h.inside(A, pad, .35) || !q.ride && (h.inside(A, pad, .7) || h.inside(A, pad, 1.05))) continue; if (q.ride && h.ray(A, at, q.group ?? -9, 0) > .5) continue; break; } if (up === 12 && q.ride) up = 0; /* coming at us: rise in good time, and come down slowly */ this.up = up;
     }
-    if (this.jump) { this.lift.x = this.up; this.lift.v = 0; } else spring(this.lift, this.up, this.up > this.lift.x ? 5.5 : 1.2, c.rt); P[1] += this.lift.x; const g = h.ground(P[0], P[2]) + (q.floor ?? .45); if (P[1] < g) P[1] = g; return P;
+    if (this.jump) { this.lift.x = this.up; this.lift.v = 0; } else spring(this.lift, this.up, this.up > this.lift.x ? 5.5 : 1.2, c.rt); P[1] += this.lift.x; const g = h.ground(P[0], P[2]) + (q.floor ?? h.floor ?? .45); if (P[1] < g) P[1] = g; return P;
   }
   /* bolted to something: takes on its place at once and its attitude a moment later, which takes the sting out of a blow */
   bolt(q, cut) {

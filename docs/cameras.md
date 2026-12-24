@@ -6,17 +6,17 @@ One crew films every mode. `src/cams/` holds what they share: the list of camera
 
 | Camera | Highway | Aircraft | Ship | Cars | If missing, why |
 |---|---|---|---|---|---|
-| Director: Classic, Action, Wide | yes | own | see "Not yet" | see "Not yet" | |
-| Director: Impact; Impact, drone; Blame | yes | yes | see "Not yet" | see "Not yet" | |
+| Director: Classic, Action, Wide | yes | own | Classic own, the others yes | see "Not yet" | |
+| Director: Impact; Impact, drone; Blame | yes | yes | yes | see "Not yet" | |
 | Free, with tracking | yes | yes | yes | yes | |
-| Place | yes | yes | see "Not yet" | see "Not yet" | |
-| Chase | yes | yes | no | yes | |
+| Place | yes | yes | yes | see "Not yet" | |
+| Chase | yes | yes | yes | yes | |
 | From inside | Inside: driver, dashcam, passenger, back seat | Wing, Belly, Cabin, Window, Cockpit, Cargo hold | Flooding, Cutaway, Saloons, Cabins, Machinery, Bridge, Odd angles | Dummy | each has its own rooms |
 | Ground | yes | yes | no | see "Not yet" | at sea there is nothing to stand on |
 | Drone | follow; along the queue | yes | yes | see "Not yet" | |
-| Overhead | yes | yes | see "Not yet" | yes | |
+| Overhead | yes | yes | yes | yes | |
 | Rescue | yes | yes | yes | no | nobody comes to the test hall |
-| The nine styles | yes | own | see "Not yet" | see "Not yet" | |
+| The nine styles | yes | own | yes, Passengers through the eyes of the people aboard | see "Not yet" | |
 | X-ray | no | no | in Free | no | only the ship has something going on behind her plating |
 
 *Own*: made for a subject that comes from a mile up, in `src/jet/cams.js` and `src/jet/main.js`. Names and order are the same.
@@ -47,7 +47,7 @@ Choose *Place*, fly with the gestures of the free camera, press *Set here*. *On 
 | `predict.js` | who will hit whom, from positions, speeds and braking |
 | `kit.js`, `steady.js` | springs; following a moving target evenly; the even clock |
 | `list.js`, `tray.js`, `wear.js` | names and order; the tray; putting a shot onto a three.js camera |
-| `src/road/cam-host.js`, `src/jet/cam-host.js` | the highway and the aircraft as the crew sees them |
+| `src/road/`, `src/jet/`, `src/ship/cam-host.js` | highway, aircraft and ship as the crew sees them |
 
 A shot is found by trying a handful of places (`KINDS` in `studio.js`) at several moments of the next three seconds: is anything in the way, will something drive through it, is there clutter right in front of the lens? The cheapest wins.
 
@@ -55,6 +55,7 @@ A shot is found by trying a handful of places (`KINDS` in `studio.js`) at severa
 
 - **Ease offsets, not positions**, and when a target moves use `trail()`, `chase()` or `Turn`. The usual `x += (b - x) * (1 - exp(-k * dt))` trails behind by a distance that depends on the length of that very frame, and frames are never equally long.
 - **Film what is drawn.** Physics runs in fixed steps; bodies are drawn between two of them. A camera that follows the raw position trembles against them.
+- **Know how old a position is.** The ship's pose is worked out every twelfth step, up to 20 cm behind her plates; `between()` in `src/ship/main.js` makes up for it.
 - **Follow every picture**, also those in which physics made no step. In slow motion that is most of them.
 - **Carry a camera on the average of many points**, not on three that may vibrate.
 - **Hand out even time.** `Clock` smooths the frame times a browser reports.
