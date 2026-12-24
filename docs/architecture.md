@@ -61,7 +61,7 @@ Two classes are called `World`. The one in `src/physics.js` is the cars' soft-bo
 | `src/jet/basin.js`, `swell.js`, `ripples.js`, `flotsam.js` | Shared by both waters: one surface height, waves, live ripples round a crash, floating pieces |
 | `src/jet/airport.js`, `city.js`, `city-plan.js`, `town-shade.js` | The airfield and the town |
 | `src/jet/building.js`, `building-look.js`, `barn.js`, `rubble.js` | Things that collapse |
-| `src/jet/lean.js` | Fewer triangles on a phone: cargo, skin, small pieces |
+| `src/jet/herd.js`, `lean.js` | Fewer triangles on a phone: things aboard and the rescue; skin and small pieces of the aircraft |
 | `src/jet/debris.js`, `people.js`, `walls.js` | Loose pieces, cargo, passengers, and what keeps them inside |
 | `src/jet/rub.js` | Contact between pieces of one aircraft in the air |
 | `src/jet/charge.js` | Cargo charges |

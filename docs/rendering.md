@@ -116,25 +116,29 @@ __jet.R3.info.render.calls; __jet.R3.info.render.triangles
 
 after a picture has been drawn (see [development.md](development.md)). The counter is reset just before the composer runs, so it covers all passes of one picture, shadows included. For comparison, a crash of the jet in the farm valley at `q=low` showed 44 calls and about 600,000 triangles.
 
-### Aircraft on a phone
+### Fewer triangles on a phone
 
-`src/jet/lean.js` works below `q=high` only and chooses which triangles are sent; it never touches the simulation. Its top comment explains how. Measured at `q=phone`, 390 x 844, shadows included, one picture each:
+Two files choose which triangles are sent; neither touches a simulation. Both work below `q=high` only, and their top comments explain how.
 
-| Triangles | before | now | of that, rescue |
-|---|---|---|---|
-| Jet, cruise | 185,000 | 81,000 | |
-| Jet, 22 s after the crash | 649,000 | 299,000 | 98,000 |
-| A320, cruise | 494,000 | 130,000 | |
-| A320, in the cabin | 492,000 | 241,000 | |
-| A320, 12 s after the crash | 1,285,000 | 606,000 | 270,000 |
-| Dolphin, cruise | 186,000 | 82,000 | |
-| Dolphin, 8 s after the crash | 579,000 | 339,000 | 151,000 |
+- `src/jet/herd.js` for meshes that hold many things, each with its place in a texture: what is hidden or outside the picture is not sent, what is far away is sent in a coarser version, and only what reaches the shadow map throws a shadow. Used for the cargo of the aircraft and for the rescue (`new Kit(true)`) in the aircraft, train and highway modes. A mode has to set `tend.on` and call `tend(camera, height, sun)` before each picture. The ship does not, so its meshes are sent whole.
+- `src/jet/lean.js` for the aircraft: skin, rivets, scraps, clods, and the rules for what sits inside a closed hull.
 
-Crashes differ a little from run to run, so the crash rows are not the same accident to the last piece. Up to three draw calls are added while rivets, scraps or clods lie near the camera. Choosing takes about 0.1 ms a picture, 2 ms in the worst one after a cut.
+Measured at `q=phone`, 390 x 844, shadows and rescue included, one picture each:
 
-A new kind of thing aboard needs no work: its coarser versions are made from it. Keep its parts separate in `TYPES`, because corners are merged within a part only. Grass (`_inView` in `world.js`) is sent only for the part of the lawn the picture covers, in every mode and quality.
+| Triangles | before | now |
+|---|---|---|
+| Jet, cruise / after a crash | 185,000 / 649,000 | 82,000 / 181,000 |
+| A320, cruise / after a crash | 494,000 / 1,285,000 | 130,000 / 345,000 |
+| Dolphin, cruise / after a crash | 186,000 / 579,000 | 82,000 / 209,000 |
+| Commuter train, after a crash | 377,000 | 297,000 |
+| Bullet train in the mountains, after a crash | 400,000 | 322,000 |
+| Highway, with the rescue | 357,000 | 222,000 |
 
-List the dearest meshes of a picture with `docs/tools/triangles.js`.
+Aircraft crashes differ a little from run to run, so those rows are not the same accident to the last piece. Up to three draw calls are added while rivets, scraps or clods look large. Choosing takes 0.05 to 0.2 ms a picture, up to 5 ms in a single one after a cut in the A320.
+
+A new kind of thing needs no work: its coarser versions are made from it. Keep its parts separate in `TYPES`, because corners are merged within a part only. Grass (`_inView` in `world.js`) is sent only for the part of the lawn the picture covers, in every mode and quality.
+
+List the dearest meshes of a picture with `docs/tools/triangles.js`. Look for popping with `docs/tools/pop.js`: it moves the camera in small steps, draws each step as in the game and in full (`tend.full`), and reports the largest spot that changes at once. It should stay below about 150 pixels at 390 x 600.
 
 ## Known gaps
 

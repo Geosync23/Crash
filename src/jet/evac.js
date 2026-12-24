@@ -143,7 +143,7 @@ export class Evac {
 
   // ---- what there is to see ------------------------------------------------------------------------------------------------------------------
   *build() {
-    const K = this.K = new Kit(); for (const p of this.people) if (p.P.light) { const G = simple(p.c.type, p.i); p.bones = G.map(g => K.bone('p', g)); if (p.i % 8 === 7) yield; }
+    const K = this.K = new Kit(true); for (const p of this.people) if (p.P.light) { const G = simple(p.c.type, p.i); p.bones = G.map(g => K.bone('p', g)); if (p.i % 8 === 7) yield; }
     for (const e of this.exits) if (e.d && !e.why) this.leaf(e, K); yield; if (!K.n) { this.K = null; return; } yield* K.finish(this.scene, this.w); for (let i = 0; i < K.n; i++) K.hide(i); K.flush(0); K.mesh.visible = !this.hidden; this.tris = K.tris;
   }
   // the opening is a dark patch that follows the skin; the door itself swings away from it
