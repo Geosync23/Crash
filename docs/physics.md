@@ -38,6 +38,15 @@ Splitting adds nodes and beams; sheets never increase. A shell must be built wit
 
 `S.step()`: gravity; hand tools and guards; every 4th step air loads and a look at the ground; every 20th step after a crash a search for pieces that meet; the solver; contact with ground, solids, trees, farms, water and town; pieces pushing each other apart; movement; tearing.
 
+### Pieces that hit each other in the air
+
+`rub.js` (`S.rub`, aircraft only) looks after a wing, engine, tail or blade that has come off and meets the rest. It does nothing until two pieces of at least six sheets exist that are no longer joined by inner beams, and stops for good when the main body reaches the ground; from there `near()` and `repel()` do the work. An aircraft that comes down in one piece never uses it.
+
+- Every 8 steps it notes which corners are close to which sheets of another piece. In every step a corner is kept on its side of the sheet, with friction; the push goes both ways and the beams decide what dents or tears.
+- An edge that gets through between two corners **cuts**: it drags on the sheet, both weaken, and the sheet stops holding the corners. Without this rule pieces hooked into each other and stayed there.
+- Corners and sheets that were neighbours in the undamaged aircraft (the lips of the tear) are left alone.
+- `S.rub.blows`, `force`, `at` tell the game about a hard knock.
+
 ### Sleeping and waking
 
 After the first contact with the ground, `doze()` counts how long each node has been slow. The limit rises with time so that a wreck really comes to rest. Nodes counted beyond 15 are held still and beams between two sleeping nodes are skipped. A node that gets a push above the limit wakes. `S.asleep` is the number of sleeping nodes; the main loop stops stepping when more than 98.5 % sleep.
@@ -93,7 +102,7 @@ To compare the two versions: `new Shell(n, b, t, { js: true })` keeps the JavaSc
 
 **Soil** (`soil.js`) is a strip of 640 by 160 m in cells of 25 cm, laid along the crash when the aircraft is about to hit. Only one strip exists per crash, because the replay stores its changes. Wreckage that overloads the ground pushes cells down, the earth is heaped ahead and aside, and slopes that are too steep slump. Beyond the strip the ground is hard.
 
-**Water** (`water.js`) pushes back on every sheet that moves into it. At speed it is a wall, at a shallow angle a ski. Hulls float on the air inside; torn edges let the sea in, and it spreads from node to node.
+**Water** (`water.js`) pushes back on every sheet that moves into it. At speed it is a wall, at a shallow angle a ski. Hulls float on the air inside; torn edges let the sea in, and it spreads from node to node. Height of the water: `sea.height()`, waves and ripples together, looked up on a 2.5 m grid 60 times a second. `plough()` gives the water back what it gets: fast wet sheets are gathered in squares of 3.5 m, and each presses, drags and foams the live patch. Pieces slower than 3 m/s do not, or a wreck rocking on its own waves would keep them going for ever.
 
 ## Solid things
 
@@ -113,7 +122,17 @@ A limit keeps this affordable: when more than 1500 pieces are moving at once (65
 
 - `Bits` in `debris.js`: rivets, scraps, glass, claim forms, insulation, clods. Fixed numbers per kind, for example 10,000 rivets and 2,600 scraps. When a kind is used up no new one is made; none is ever removed.
 - `Cargo` in `debris.js`: seats, bags, galleys, engine cores, people. Each is a box with real corners, tied to three nodes until the structure around it opens. All of it is one draw call.
+- `walls.js` keeps loose things **inside**. Once a picture the whole way of each thing is swept against the moving sheets, so speed does not matter. Closed metal stops it, takes its momentum (never more than it had) and dents. It gets out where sheets have parted wider than the thing, or through a broken pane of the flight deck or the helicopter (`S.wide`). A thing let go in the middle of a picture starts from where its seat was at the beginning of it, and on the near side of crumpled skin. `c.thru` lets something through until that time (ejection seats). What is still fastened is not checked.
 - `people.js`: torso, head, arms and legs as separate boxes held by joints. In the seat only the limbs swing. Once loose the whole body tumbles, and sleeps when it lies still.
+
+### Afloat
+
+`flotsam.js` looks after loose things in the water. For a second or two a piece is a body: it splashes, bobs up, is braked and turns flat side up. Then it becomes a **raft**: its place is a slow path across the water, its height and tilt follow from the waves by formula. The bodies sleep meanwhile, so hundreds of pieces cost a few tenths of a millisecond. Eight times a second rafts drift, push each other off and keep clear of the hull.
+
+- Afloat: seats, luggage, cushions, tables, trim, people, paper, insulation, every third scrap. Seats and cases soak and settle a little over a minute.
+- Sinking: engines, wheels and gear, batteries, galleys, instruments; the list is `SINKS`.
+- Hull and wing sections float on the air in them and flood, as before.
+- `c.p` of a raft is the place where it settled; only the picture moves on from there.
 
 ## Geese, crews and presence
 
@@ -149,11 +168,14 @@ Values on this version (Node 22, x86-64 Linux), with the default 6 s after impac
 
 | Command | Impact after | Pieces | Checksum |
 |---|---|---|---|
-| `light wing 3` | 7.67 s | 484 | `eebd0790848e` |
+| `light wing 3` | 7.67 s | 518 | `a6a657918b63` |
 | `light dive 5` | 7.08 s | 397 | `f999bc3ea8bb` |
-| `a320 wing 3` | 8.55 s | 766 | `9c6c3757fb66` |
-| `dolphin blade 3` | 5.31 s | 388 | `3a0ebd3c37cb` |
+| `a320 wing 3` | 8.55 s | 1027 | `7646478ee390` |
+| `a320 dive 3` | 9.61 s | 663 | `2e640edd4423` |
+| `dolphin blade 3` | 5.45 s | 613 | `21ccbd9c118d` |
 | `light cruise 1 10` | none | 1 | `89fbd9eaf4fc` |
+
+The three runs in which something comes off in the air (`light wing`, `a320 wing`, `dolphin blade`) changed when pieces began to hit each other. With that contact switched off (`RUB=0` in front of the command) they still give the old values `eebd0790848e`, `9c6c3757fb66` and `3a0ebd3c37cb`; the other runs are the same either way.
 
 A change that is meant to be neutral must leave these untouched. If a change is meant to alter crashes, look at several seeds and update the table. Other processors or engine versions may round `Math.sin` and the like differently; compare before and after on the same machine.
 
@@ -161,4 +183,6 @@ In the game, crashes are not repeatable: every restart draws a new seed. Replays
 
 ## Known gaps
 
+- In a violent crash a few loose things are still squeezed through metal that folds from both sides (3 to 23 of about 100 to 170 that come out, against 90 to 130 before `walls.js`).
+- Sheets of one and the same piece do not collide with each other in the air.
 - There is no automated reference check for the cars or the ship, only for aircraft over flat soil. Water, buildings and trees are not covered.

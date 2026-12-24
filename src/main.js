@@ -1,3 +1,5 @@
+import { CarCams, IDS } from './car-cams.js';
+import { Clock, trail } from './cams/steady.js';
 import { Replay, crashSpeed, boomSpeed } from './replay.js';
 import { Frames } from './frames.js';
 import * as THREE from 'three';
@@ -39,7 +41,7 @@ const tests_ = () => G.town ? TOWN : TESTS;
 const PROPS = { wall: { name: 'Concrete wall', hx: .45, hz: 2.6, h: 1.5 }, pole: { name: 'Lamp post', hx: .16, hz: .16, h: 6 }, ramp: { name: 'Launch ramp', hx: 4, hz: 1.5, h: 1.3 } };
 
 const G = { mode: 'load', items: [], sel: -1, cars: [], views: [], glass: [], loose: [], ts: 1, tsUser: 'auto', cam: 'auto', real: 0, acc: 0, shake: 0, total: 0, shown: 0, unit: store.get('unit', 'mph'), belts: true, town: false, org: [0, 0], claims: [], test: 0, best: store.get('best', 0) };
-let street = null, rep, stage, W, sparks, smoke, chunks, controls, grid = new TriGrid(), overlay, focus = new THREE.Vector3(0, .6, 0);
+let cams = null, street = null, rep, stage, W, sparks, smoke, chunks, controls, grid = new TriGrid(), overlay, focus = new THREE.Vector3(0, .6, 0);
 const spd = v => Math.round(v * (G.unit === 'mph' ? MPH : KPH)), unitName = () => G.unit === 'mph' ? 'mph' : 'km/h';
 
 // ---- world <-> scene -------------------------------------------------------
@@ -87,7 +89,7 @@ let warmed = ''; function warm() {
 // ---- run -------------------------------------------------------------------
 function start() {
   if (!G.items.some(o => o.t === 'car' && o.v > 0)) { note('Every vehicle is parked. Give one some speed.'); return; }
-  G.items.forEach(o => { if (o.view) o.view.group.visible = true; }); build(); G.pred = predict(); G.propHit = !!G.pred && (G.items[G.pred.j]?.t !== 'car' || G.items[G.pred.i]?.t !== 'car'); G.mode = 'run'; G.sel = -1; overlay.group.visible = false; warm(); for (const q of G.cars) q.launch(); G.bent = 0; G.energy = kinetic(); stage.floorU.uGrid.value = 1; G.simT = 0; ui(); setCam(G.cam); setTs(G.tsUser);
+  G.items.forEach(o => { if (o.view) o.view.group.visible = true; }); build(); G.pred = predict(); G.propHit = !!G.pred && (G.items[G.pred.j]?.t !== 'car' || G.items[G.pred.i]?.t !== 'car'); G.mode = 'run'; G.sel = -1; overlay.group.visible = false; warm(); for (const q of G.cars) q.launch(); G.bent = 0; G.energy = kinetic(); stage.floorU.uGrid.value = 1; G.simT = 0; ui(); cams.restart(); setCam(G.cam, cams.view()); setTs(G.tsUser);
 }
 function back() { G.mode = 'setup'; build(); overlay.group.visible = true; stage.fin.uniforms.uBars.value = 0; controls.enabled = true; stage.camera.up.set(0, 1, 0); stage.camera.fov = 42; stage.camera.near = .1; stage.camera.updateProjectionMatrix(); refresh(); homeCam(); ui(); }
 function claim(q, name, price) { rep.event(() => feed(name, price)); q.claims.push([name, price]); G.claims.push(name); feed(name, price); }
@@ -164,14 +166,15 @@ function detonate() {
 }
 
 // ---- time and camera -------------------------------------------------------
-function timeScale() {
+function timeScale() { const a = pace(); return cams.slow && G.tsUser === 'auto' && G.mode === 'run' ? Math.min(a, cams.slow) : a; }
+function pace() {
   if (G.tsUser !== 'auto') return +G.tsUser;
   if (G.boomReal !== undefined) { const b = G.real - G.boomReal; if (b < 5) return boomSpeed(b); }
   if (G.first < 0) return G.near ? .06 : 1;
   return crashSpeed(G.real - G.firstReal);
 }
-const CAMS = [['auto', 'Director'], ['orbit', 'Free'], ['chase', 'Chase'], ['dummy', 'Dummy'], ['top', 'Overhead']];
-function setCam(m) { G.cam = m; controls.enabled = G.mode !== 'run' || m === 'orbit'; if (m === 'orbit') { controls.target.copy(focus); } if (m !== 'dummy') { stage.camera.fov = 42; stage.camera.near = .1; stage.camera.updateProjectionMatrix(); } if (G.mode === 'run') stage.fin.uniforms.uBars.value = 0; for (const b of document.querySelectorAll('[data-cam]')) b.setAttribute('aria-pressed', b.dataset.cam === m); }
+function setCam(m, n) { /* the camera in use, asked for again, shows its next view */
+  const L = cams.views(m).length; if (n !== undefined) G.view[m] = Math.max(0, Math.min(L - 1, n | 0)); else if (m === G.cam && L > 1) G.view[m] = (cams.view(m) + 1) % L; if (L > 1) store.set('views', G.view); if (m !== G.cam) cams.setTrack(m !== 'place' || cams.places.on === 'ride'); G.cam = m; G.cutCam = true; controls.enabled = G.mode !== 'run' || cams.free; if (cams.free) controls.target.copy(focus); stage.camera.fov = 42; stage.camera.near = .1; stage.camera.updateProjectionMatrix(); if (G.mode === 'run') stage.fin.uniforms.uBars.value = 0; cams.T?.show(); }
 function homeCam() { // stand behind the first moving vehicle and look down the course to the predicted contact
   const o = G.items.find(o => o.t === 'car' && o.v > 0) || G.items[0], P = G.pred || { x: G.org[0], z: G.org[1] }; if (!o) return; let dx = P.x - o.x, dz = P.z - o.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const k = innerWidth < innerHeight ? 1.5 : 1;
   stage.camera.position.set(o.x - dx * 6.2 * k + dz * 4.6 * k, 3.1 * k, o.z - dz * 6.2 * k - dx * 4.6 * k); controls.target.set(o.x + dx * 5, .3, o.z + dz * 5); controls.update();
@@ -180,10 +183,9 @@ G.focus_ = focus; const cp = new THREE.Vector3(), ct = new THREE.Vector3();
 function camera(rt, st) {
   const C = stage.camera; let w = 0; tmp.set(0, 0, 0); for (const q of G.cars) { const e = q.centre(), m = .15 + (q.hitAt >= 0 ? 1 : 0) + (q.speed > 0 ? .4 : 0); tmp.x += e[0] * m; tmp.y += e[1] * m; tmp.z += e[2] * m; w += m; } tmp.multiplyScalar(1 / Math.max(w, .01)); focus.lerp(tmp, G.mode === 'run' && !G.snap ? 1 - Math.exp(-rt * 4) : 1);
   if (G.mode !== 'run') { controls.update(); return; } const lead = G.cars.reduce((a, b) => b.speed > a.speed ? b : a), P = G.pred || { t: 1.2, x: G.org[0], z: G.org[1] }; let cut = false, sway = 1;
-  if (G.cam === 'orbit') { controls.target.lerp(focus, 1 - Math.exp(-rt * 2)); controls.update(); sway = .3; }
-  else if (G.cam === 'top') { cp.set(focus.x, 17, focus.z + .01); ct.copy(focus); cut = G.shot !== 90; G.shot = 90; }
-  else if (G.cam === 'chase') { const e = lead.centre(), f = [Math.cos(lead.yaw), -Math.sin(lead.yaw)]; cp.set(e[0] - f[0] * 6.6 + f[1] * 1.3, 2.1, e[2] - f[1] * 6.6 - f[0] * 1.3); ct.set(e[0] + f[0] * 2.5, .8, e[2] + f[1] * 2.5); cut = G.shot !== 91; G.shot = 91; }
-  else if (G.cam === 'dummy') { const d = lead.T.dummies[0].nodes, at = n => { const o = (n + lead.n0) * 3; return new THREE.Vector3(W.p[o], W.p[o + 1], W.p[o + 2]); }, h = at(d.hd), r = at(d.sr).sub(at(d.sl)).normalize(), u = h.clone().sub(at(d.sp)).normalize(), f = u.clone().cross(r); C.position.copy(h).addScaledVector(f, .14).addScaledVector(u, .06); C.up.copy(u).lerp(new THREE.Vector3(0, 1, 0), .4).normalize(); C.lookAt(h.x + f.x, h.y + f.y - .12, h.z + f.z); if (C.fov !== 82) { C.fov = 82; C.near = .03; C.updateProjectionMatrix(); } G.shot = 92; return; }
+  cams.host.tick(); if (cams.owns) { if (cams.run(rt, G.cutCam || G.snap)) { const e = cams.eyes; if (!e) { G.cutCam = false; G.shot = 99; shakes(C, rt, /^(top|news|over)$/.test(G.cam) ? 0 : .5); return; } } else { setCam('auto', 0); } } G.cutCam = false;
+  if (cams.free) { cams.fly(rt, focus); sway = .3; }
+  else if (cams.eyes) { const who = G.cars[cams.eyes[0]], d = who.T.dummies[cams.eyes[1]].nodes, at = n => { const o = (n + who.n0) * 3; return new THREE.Vector3(W.p[o], W.p[o + 1], W.p[o + 2]); }, h = at(d.hd), r = at(d.sr).sub(at(d.sl)).normalize(), u = h.clone().sub(at(d.sp)).normalize(), f = u.clone().cross(r); C.position.copy(h).addScaledVector(f, .14).addScaledVector(u, .06); C.up.copy(u).lerp(new THREE.Vector3(0, 1, 0), .4).normalize(); C.lookAt(h.x + f.x, h.y + f.y - .12, h.z + f.z); if (C.fov !== 82) { C.fov = 82; C.near = .03; C.updateProjectionMatrix(); } G.shot = 92; return; }
   else { // director
     const t = G.real - G.firstReal, f = [Math.cos(lead.yaw), -Math.sin(lead.yaw)], e = lead.centre(); let s; const wide = Math.max(1, 1.25 / C.aspect);
     if (G.first < 0) s = W.time < P.t - .3 ? 0 : 1; else if (G.boomReal !== undefined && G.real - G.boomReal < 5.6) s = 6; else s = t < 3.4 ? 1 : t < 6.6 ? 2 : t < 11 ? 3 : 4; cut = s !== G.shot; if (cut) { G.shot = s; G.shotT = G.real; } const k = G.real - G.shotT; let focus = G.focus_; if (G.town && G.first >= 0) { const star = G.cars.filter(q => q.hitAt >= 0).sort((a, b) => b.peakG - a.peakG)[0]; if (star) { const c = star.centre(), d = Math.hypot(c[0] - focus.x, c[2] - focus.z); if (d > 5) focus = (G.starAt ||= new THREE.Vector3()).set(c[0], c[1], c[2]); } }
@@ -193,16 +195,19 @@ function camera(rt, st) {
     else if (s === 6) { const a = -lead.yaw + 1.2 + k * .08; cp.set(G.boomP.x + Math.cos(a) * 12 * wide, 1.7 + k * .3, G.boomP.z + Math.sin(a) * 12 * wide); ct.set(G.boomP.x, 1.7, G.boomP.z); }
     else { const a = -lead.yaw + (s === 3 ? .75 : 2.3) + k * .07; const R = (s === 3 ? 8.8 : 8) * wide; cp.set(focus.x + Math.cos(a) * R, s === 3 ? 4.2 : 2.5, focus.z + Math.sin(a) * R); ct.set(focus.x, .5, focus.z); }
   }
-  if (G.town && G.cam !== 'top' && G.cam !== 'orbit') { const e = lead.centre(), v = lead.vel(), l = Math.hypot(v[0], v[2]); if (l > 6 && G.shot !== 1 || !G.way) G.way = [Math.cos(lead.yaw), -Math.sin(lead.yaw)]; const at = G.shot === 1 && G.first < 0 ? ct : tmp.set(e[0], e[1], e[2]), k = street.clear(cp, at, G.way); if (k === 2) ct.set(e[0], e[1] + .1, e[2]); if (k !== G.dodged) { G.dodged = k; cut = true; } }
-  if (G.cam !== 'orbit') { if (G.cam === 'top') C.up.set(0, 0, -1); else C.up.set(0, 1, 0); const z = cut || G.snap ? 1 : 1 - Math.exp(-rt * (G.shot === 0 || G.shot > 89 ? 14 : 7)); C.position.lerp(cp, z); G.look = G.look || new THREE.Vector3(); G.look.lerp(ct, z); C.lookAt(G.look); }
+  if (G.town && !cams.free) { const e = lead.centre(), v = lead.vel(), l = Math.hypot(v[0], v[2]); if (l > 6 && G.shot !== 1 || !G.way) G.way = [Math.cos(lead.yaw), -Math.sin(lead.yaw)]; const at = G.shot === 1 && G.first < 0 ? ct : tmp.set(e[0], e[1], e[2]), k = street.clear(cp, at, G.way); if (k === 2) ct.set(e[0], e[1] + .1, e[2]); if (k !== G.dodged) { G.dodged = k; cut = true; } }
+  if (!cams.free) { C.up.set(0, 1, 0); const z = cut || G.snap ? 1 : 1 - Math.exp(-rt * (G.shot === 0 || G.shot > 89 ? 14 : 7)); C.position.lerp(cp, z); G.look = G.look || new THREE.Vector3(); G.look.lerp(ct, z); C.lookAt(G.look); }
+  shakes(C, rt, sway);
+}
+function shakes(C, rt, sway) {
   const slo = G.mode === 'run' ? clamp(G.ts / .07, .15) : 1; G.shT = (G.shT || 0) + rt * slo; const s = G.shake * G.shake * .13 * sway * slo, t = G.shT * 31; C.position.x += Math.sin(t * 1.7) * s; C.position.y = Math.max(.18, C.position.y + Math.sin(t * 2.3 + 1) * s); C.rotateZ(Math.sin(t * 1.3 + 2) * s * .25);
 }
 
 // ---- main loop -------------------------------------------------------------
 let last = 0, slow = 0; const app = { on: true };
 export function active(on) { app.on = on; if (on && stage) stage.resize(); }
-function frame(now) {
-  requestAnimationFrame(frame); if (!app.on || G.moving) { last = now; return; } const rt = Math.min(.05, (now - last) / 1000 || .016); last = now; tick(rt); auto(rt);
+const clock = new Clock(); function frame(now) {
+  requestAnimationFrame(frame); if (!app.on || G.moving) { last = now; return; } const rt = Math.min(.05, (now - last) / 1000 || .016); last = now; tick(clock.even(rt)); auto(rt);
 }
 function auto(rt) { // drop render resolution if the machine cannot keep up
   if (G.locked) return; slow = lerp(slow, rt > .024 ? 1 : 0, .02); if (slow > .75 && stage.quality > .5) { stage.quality -= .2; slow = 0; stage.resize(); if (stage.quality < .65) stage.mirrorOn = false; }
@@ -223,7 +228,7 @@ export function tick(rt) {
   for (const g of G.glass) g.sync(lag); chunks.sync(lag); sparks.exposure(G.mode === 'run' ? G.ts : 1);
   G.views.forEach(v => { const q = v.car, L = v.uni.uLamp.value; L.y = G.mode === 'run' && q.hitAt >= 0 ? 1.2 : .3; L.z = q.hitAt >= 0 && Math.sin(G.real * 9) > 0 ? 1 : .12; if (G.mode === 'run') v.update(); });
   for (const [m, b] of G.loose) { const k = b.asleep || !W.fine ? 0 : lag; m.position.set(b.p[0] - b.v[0] * k, b.p[1] - b.v[1] * k, b.p[2] - b.v[2] * k); m.quaternion.set(b.q[0], b.q[1], b.q[2], b.q[3]); if (k) { spin.set(-b.w[0] * k / 2, -b.w[1] * k / 2, -b.w[2] * k / 2, 1).normalize(); m.quaternion.premultiply(spin); } }
-  if (!rep.on) G.shake *= Math.exp(-rt * 2.6); if (!rep.on) for (const f of stage.flash) f.intensity *= Math.exp(-rt * (f.intensity > 100 ? 3.2 : 7)); camera(rt, st); G.snap = false; W.restore(); smoke.step(rep.on ? 0 : st || (G.mode === 'run' ? 0 : rt), stage.camera.position);
+  if (!rep.on) G.shake *= Math.exp(-rt * 2.6); if (!rep.on) for (const f of stage.flash) f.intensity *= Math.exp(-rt * (f.intensity > 100 ? 3.2 : 7)); cams.grip.before(stage.camera); cams.slow = 0; camera(rt, st); cams.hold(rt); { const t = G.mode === 'run' ? cams.tag : '', e = $('camtag'); if (e.textContent !== t) { e.textContent = t; e.hidden = !t; } } G.snap = false; W.restore(); smoke.step(rep.on ? 0 : st || (G.mode === 'run' ? 0 : rt), stage.camera.position);
   const U = stage.fin.uniforms; U.uCA.value = lerp(U.uCA.value, .006 + G.shake * .018, .2); if (G.shock) { if (!rep.on) G.shock.t += st; tmp.copy(G.shock.p).project(stage.camera); U.uW.value.set(tmp.x / 2 + .5, tmp.y / 2 + .5, G.shock.t * 2.4, Math.max(0, 1 - G.shock.t * 2)); if (!rep.on && G.shock.t > .6) { G.shock = null; U.uW.value.z = -1; } } U.uBars.value = lerp(U.uBars.value, G.mode === 'run' && G.cam === 'auto' && G.first < 0 ? .07 : 0, .12);
   if (G.mode === 'run') hud(); else drawOverlay(); stage.render(G.real, focus);
 }
@@ -299,12 +304,12 @@ function ui() {
 function pickTs(v) { if (G.tsUser !== '0' || v === '0') { if (v === '0' && G.tsUser !== '0') G.lastTs = G.tsUser; return setTs(v); } G.lastTs = v; setTs('0'); }
 function setTs(v) { G.tsUser = v; for (const b of document.querySelectorAll('[data-ts]')) b.setAttribute('aria-pressed', b.dataset.ts === v || v === '0' && b.dataset.ts === G.lastTs); $('play').textContent = v === '0' ? 'Play' : 'Pause'; }
 function wire() {
-  const on = (id, f) => $(id).addEventListener('click', f); $('palette').innerHTML = Object.entries(CARS).map(([k, d]) => `<button data-add="${k}">${d.name}</button>`).join('') + Object.entries(PROPS).map(([k, d]) => `<button data-prop="${k}">${d.name}</button>`).join(''); $('cams').innerHTML = CAMS.map(([k, n]) => `<button data-cam="${k}" aria-pressed="${k === G.cam}">${n}</button>`).join('');
-  document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const s = b.dataset, o = G.items[G.sel]; if (s.place) goPlace(s.place); if (s.test) loadTest(+s.test); if (s.add) add(s.add); if (s.prop) add(s.prop, 1); if (s.cam) setCam(s.cam); if (s.ts) pickTs(s.ts); if (s.col && o) { o.color = s.col; o.view.setColor(s.col); inspector(); save(); } if (s.turn && o) { o.yaw -= s.turn * D; place(o); } if (b.id === 'del' && o) { G.items.splice(G.sel, 1); G.sel = -1; G.test = -1; tests(); build(); refresh(); inspector(); } });
+  const on = (id, f) => $(id).addEventListener('click', f); $('palette').innerHTML = Object.entries(CARS).map(([k, d]) => `<button data-add="${k}">${d.name}</button>`).join('') + Object.entries(PROPS).map(([k, d]) => `<button data-prop="${k}">${d.name}</button>`).join(''); cams.tray($('cams'), setCam); on('camb', () => { const o = !document.body.classList.toggle('nocams'); $('camb').setAttribute('aria-expanded', o); store.set('camtray', o); }); { const o = store.get('camtray', innerWidth > 900 && innerHeight > 500); document.body.classList.toggle('nocams', !o); $('camb').setAttribute('aria-expanded', o); }
+  document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const s = b.dataset, o = G.items[G.sel]; if (s.place) goPlace(s.place); if (s.test) loadTest(+s.test); if (s.add) add(s.add); if (s.prop) add(s.prop, 1); if (s.ts) pickTs(s.ts); if (s.col && o) { o.color = s.col; o.view.setColor(s.col); inspector(); save(); } if (s.turn && o) { o.yaw -= s.turn * D; place(o); } if (b.id === 'del' && o) { G.items.splice(G.sel, 1); G.sel = -1; G.test = -1; tests(); build(); refresh(); inspector(); } });
   $('inspect').addEventListener('input', e => { if (e.target.id !== 'sp') return; const o = G.items[G.sel]; o.v = +e.target.value; o.car.speed = o.v; $('spo').textContent = `${spd(o.v)} ${unitName()}`; refresh(); });
   on('go', start); on('again', () => { G.boomReal = undefined; start(); }); on('again2', () => { G.boomReal = undefined; start(); }); on('edit', back); on('edit2', back); on('boom', detonate); on('hide', () => { $('report').hidden = true; document.body.classList.remove('rep'); });
   on('belts', () => { G.belts = !G.belts; ui(); save(); }); on('unit', () => { G.unit = G.unit === 'mph' ? 'kph' : 'mph'; store.set('unit', G.unit); ui(); });
-  addEventListener('keydown', e => { if (!app.on) return; const bar = e.target.id === 'scrub'; if ((e.target.tagName === 'INPUT' && !bar) || e.metaKey || e.ctrlKey) return; const k = e.key.toLowerCase(); if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (G.mode === 'run') toggle(); else if (G.mode === 'setup') start(); } else if (k === 'r' && G.mode === 'run') { G.boomReal = undefined; start(); } else if (k === 'v') rep.on ? leave() : watch(); else if (rep.on && !bar && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); frames.step((k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 10 : 1)); } else if (k === 'escape' && G.mode === 'run') rep.on ? leave() : back(); else if (k === 'x') detonate(); else if ('12345'.includes(k) && G.mode === 'run') setCam(CAMS[k - 1][0]); else if ((k === 'delete' || k === 'backspace') && G.mode === 'setup' && $('del')) $('del').click(); });
+  addEventListener('keydown', e => { if (!app.on) return; const bar = e.target.id === 'scrub'; if ((e.target.tagName === 'INPUT' && !bar) || e.metaKey || e.ctrlKey) return; const k = e.key.toLowerCase(); if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (G.mode === 'run') toggle(); else if (G.mode === 'setup') start(); } else if (k === 'r' && G.mode === 'run') { G.boomReal = undefined; start(); } else if (k === 'v') rep.on ? leave() : watch(); else if (rep.on && !bar && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); frames.step((k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 10 : 1)); } else if (k === 'escape' && G.mode === 'run') rep.on ? leave() : back(); else if (k === 'x') detonate(); else if ('12345'.includes(k) && G.mode === 'run') setCam(['auto', 'orbit', 'chase', 'inside', 'over'][k - 1]); else if (k === 'c' && G.mode === 'run') { const m = IDS[(IDS.indexOf(G.cam) + 1) % IDS.length]; setCam(m, cams.view(m)); } else if (k === 't' && G.mode === 'run' && cams.free) cams.setTrack(!cams.track); else if ((k === 'delete' || k === 'backspace') && G.mode === 'setup' && $('del')) $('del').click(); });
   on('replay', watch); on('replay2', watch); on('live', leave); on('play', toggle); const e = $('scrub'); e.addEventListener('input', () => { rep.hold = true; rep.want = +e.value; }); for (const k of ['change', 'pointerup', 'blur']) e.addEventListener(k, () => { rep.hold = false; });
   frames = new Frames($('reel'), { t: () => rep.t, zero: () => Math.max(rep.T[0], rep.firstT), range: () => [rep.T[0], rep.end], live: () => rep.on, go: t => { rep.want = t; }, play: () => { if (G.tsUser === '0') toggle(); }, run: () => rep.T, place: t => (t - rep.T[0]) / Math.max(1e-3, rep.end - rep.T[0]), pause: () => { if (G.tsUser !== '0') toggle(); } });
   addEventListener('resize', () => app.on && stage.resize());
@@ -324,5 +329,6 @@ export async function boot() {
   rep = new Replay({ G, W, stage, sparks, smoke, chunks, onRewind: () => { $('feed').innerHTML = ''; } }); chunks.tap = (i, a, b, c) => rep.on || rep.ev.push([W.time, () => chunks.look(i, a, b, c)]);
   for (let i = 0; i < keys.length; i++) { msg.textContent = `Building ${CARS[keys[i]].name}`; bar.style.width = `${(i + .5) / keys.length * 100}%`; await paint(); template(keys[i], CARS[keys[i]]); } bar.style.width = '100%'; msg.textContent = 'Fuelling'; await paint();
   const s = store.get('scene', null); G.test = 0; G.items = TESTS[0][1](); if (s && Array.isArray(s.items) && s.items.length && s.items.every(o => (o.t === 'car' ? CARS : PROPS)[o.key])) { G.items = s.items.map(o => ({ ...o })); G.belts = s.belts !== false; G.test = s.test ?? -1; }
-  wire(); if (store.get('place', 'hall') === 'town') await goPlace('town', true); places(); tests(); build(); G.mode = 'setup'; refresh(); homeCam(); ui();  window.__tl = { get street() { return street; }, goPlace, get sel() { return G.sel; }, rep, watch, leave, G, W, stage, tick, start, back, loadTest, detonate, setCam, setTs, get smoke() { return smoke; }, sparks, chunks }; if (!new URLSearchParams(location.search).has('manual')) requestAnimationFrame(frame);
+  cams = new CarCams({ G, W, rep, stage, controls, focus, street: () => street }); Object.assign(G.view, store.get('views', {}));
+  wire(); if (store.get('place', 'hall') === 'town') await goPlace('town', true); places(); tests(); build(); G.mode = 'setup'; refresh(); homeCam(); ui();  window.__tl = { cams, get street() { return street; }, goPlace, get sel() { return G.sel; }, rep, watch, leave, G, W, stage, tick, start, back, loadTest, detonate, setCam, setTs, get smoke() { return smoke; }, sparks, chunks }; if (!new URLSearchParams(location.search).has('manual')) requestAnimationFrame(frame);
 }

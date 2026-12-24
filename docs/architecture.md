@@ -57,10 +57,13 @@ Two classes are called `World`. The one in `src/physics.js` is the cars' soft-bo
 | `src/jet/pilot.js`, `heli.js`, `site.js`, `gear.js`, `seats.js` | Crews, landing places, landing gear, who is still flying |
 | `src/jet/failures.js`, `failures-fx.js`, `fans.js`, `geese.js`, `missiles.js`, `blast-fx.js`, `intruder.js` | What goes wrong, and its effects |
 | `src/jet/scenarios.js` | Landings, take-offs, scenes with two aircraft |
-| `src/jet/world.js`, `maps.js`, `sky.js`, `soil.js`, `surface.js`, `surface-fx.js`, `wood.js`, `sea.js`, `water.js` | Landscape and what it does to an aircraft |
+| `src/jet/world.js`, `maps.js`, `sky.js`, `soil.js`, `surface.js`, `surface-fx.js`, `wood.js`, `sea.js`, `lake.js`, `water.js` | Landscape and what it does to an aircraft |
+| `src/jet/basin.js`, `swell.js`, `ripples.js`, `flotsam.js` | Shared by both waters: one surface height, waves, live ripples round a crash, floating pieces |
 | `src/jet/airport.js`, `city.js`, `city-plan.js`, `town-shade.js` | The airfield and the town |
 | `src/jet/building.js`, `building-look.js`, `barn.js`, `rubble.js` | Things that collapse |
-| `src/jet/debris.js`, `people.js` | Loose pieces, cargo, passengers |
+| `src/jet/debris.js`, `people.js`, `walls.js` | Loose pieces, cargo, passengers, and what keeps them inside |
+| `src/jet/rub.js` | Contact between pieces of one aircraft in the air |
+| `src/jet/charge.js` | Cargo charges |
 | `src/jet/rescue*.js` | Emergency services |
 | `src/jet/tape.js`, `tape-file.js` | Recorder, replay files, library |
 | `src/jet/cams.js`, `sight.js`, `follow.js` | Camera styles, line of sight, which piece to follow |

@@ -14,7 +14,7 @@ export class ShipHost {
   sent(take) { return this.get().ask(take); }
   at(i) {
     const { M, I, focus, part: d } = this.get(); if (i === 1) { const B = I?.bodies[0]; return B ? { id: 1, x: B.p[0], y: 6, z: B.p[2], vx: 0, vy: 0, vz: 0, hx: 1, hz: 0, len: 60, high: 14, show: 40, group: 1 } : null; }
-    const P = i === 0 ? M.parts[0] : i === 2 ? M.parts[1] : null; if (!P) return null; const m = P.pose.m, l = hypot(m[0], m[6]) || 1, two = M.parts.length > 1, w = i === 0 && !two; return { id: i, x: w ? focus.x : P.com[0] + d.x, y: max(-4, w ? focus.y : P.com[1] + 2), z: w ? focus.z : P.com[2] + d.z, vx: P.vel[0], vy: 0, vz: P.vel[2], hx: m[0] / l, hz: m[6] / l, len: two ? 34 : 64, high: 9, show: 30, group: 0 };
+    const P = i === 0 ? M.parts[0] : i === 2 ? M.parts[1] : null; if (!P) return null; const m = P.pose.m, l = hypot(m[0], m[6]) || 1, two = M.parts.length > 1, w = i === 0 && !two; return { id: i, x: w ? focus.x : P.com[0] + d.x, y: max(-4, w ? focus.y : P.com[1] + 2), z: w ? focus.z : P.com[2] + d.z, vx: P.vel[0], vy: 0, vz: P.vel[2], hx: m[0] / l, hz: m[6] / l, len: two ? 34 : 64, high: 9, show: 44, group: 0 };
   }
   all() { return this.get().M.parts.length > 1 ? [0, 2] : [0]; }
   next(sec) {

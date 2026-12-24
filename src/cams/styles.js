@@ -59,8 +59,8 @@ export const STYLE = {
   /* ---- a helicopter with a gyro mount, circling */
   news(c) {
     const h = this.host, K = h.K, s = this.s, q = who(this, 9, true); if (!q) return null; if (!this.shot.name) { this.newShot('news'); this.shot.name = 'news'; } const u = this.dir(q); s.a = (s.a ?? atan2(u[1], u[0]) + this.side * 1.9) + c.rt * .035 * (c.speed < .3 ? .5 : 1);
-    const R = 78 * K, H = 44 * K, P = [q.x + cos(s.a) * R, h.ground(q.x, q.z) + H, q.z + sin(s.a) * R], d = dist(P, q.p), beat = [50, 34, 70][floor(this.age / 9) % 3] * K + q.len; const look = [q.x + noise(c.real * .5, 3) * .008 * d, q.y + noise(c.real * .4, 8) * .005 * d, q.z + noise(c.real * .45, 6) * .008 * d], fov = lensFor(beat, d, c.aspect, 6, 60); this.lead(look, q, P, d, fov, .2);
-    this.out.tag = 'LIVE'; this.shot.cv ||= q.v.slice(); return { pos: P, look, fov, vel: this.carry(q), roll: .03 * sin(c.real * .21), stiff: .8, turn: 40, quick: 3, zoomer: .8, group: q.group, ride: 1, see: q.p, floor: 20 };
+    const R = min(78 * K, h.reach ?? 1e9), H = 44 * K, P = [q.x + cos(s.a) * R, h.ground(q.x, q.z) + H, q.z + sin(s.a) * R], d = dist(P, q.p), beat = [50, 34, 70][floor(this.age / 9) % 3] * K + q.len; const look = [q.x + noise(c.real * .5, 3) * .008 * d, q.y + noise(c.real * .4, 8) * .005 * d, q.z + noise(c.real * .45, 6) * .008 * d], fov = lensFor(beat, d, c.aspect, 6, 60); this.lead(look, q, P, d, fov, .2);
+    if (watch(this, q, P) > 1.1) { this.shot.bad = 0; s.a += 1.4; this.jump = true; } /* flies on to where it can see */ this.out.tag = 'LIVE'; this.shot.cv ||= q.v.slice(); return { pos: P, look, fov, vel: this.carry(q), roll: .03 * sin(c.real * .21), stiff: .8, turn: 40, quick: 3, zoomer: .8, group: q.group, ride: 1, see: q.p, floor: 20 };
   },
   /* ---- never more than three seconds, never level */
   action(c) { const q = DIRECTING[1].call(this, c); if (!q) return q; const s = this.s; if (this.jump) s.tilt = (s.tilt || 1) * -1; q.roll = .13 * (s.tilt || 1) + this.age * .008; return q; },

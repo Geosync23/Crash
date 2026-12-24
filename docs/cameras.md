@@ -4,20 +4,20 @@ One crew films every mode. `src/cams/` holds what they share: the list of camera
 
 ## Which camera is where
 
-| Camera | Highway | Aircraft | Ship | Cars | If missing, why |
-|---|---|---|---|---|---|
-| Director: Classic, Action, Wide | yes | own | Classic own, the others yes | see "Not yet" | |
-| Director: Impact; Impact, drone; Blame | yes | yes | yes | see "Not yet" | |
-| Free, with tracking | yes | yes | yes | yes | |
-| Place | yes | yes | yes | see "Not yet" | |
-| Chase | yes | yes | yes | yes | |
-| From inside | Inside: driver, dashcam, passenger, back seat | Wing, Belly, Cabin, Window, Cockpit, Cargo hold | Flooding, Cutaway, Saloons, Cabins, Machinery, Bridge, Odd angles | Dummy | each has its own rooms |
-| Ground | yes | yes | no | see "Not yet" | at sea there is nothing to stand on |
-| Drone | follow; along the queue | yes | yes | see "Not yet" | |
-| Overhead | yes | yes | yes | yes | |
-| Rescue | yes | yes | yes | no | nobody comes to the test hall |
-| The nine styles | yes | own | yes, Passengers through the eyes of the people aboard | see "Not yet" | |
-| X-ray | no | no | in Free | no | only the ship has something going on behind her plating |
+| Camera | Highway | Aircraft | Ship | Cars | Trains | If missing, why |
+|---|---|---|---|---|---|---|
+| Director: Classic, Action, Wide | yes | own | Classic own, the others yes | Classic own, the others yes | own | |
+| Director: Impact; Impact, drone; Blame | yes | yes | yes | yes | yes | |
+| Free, with tracking | yes | yes | yes | yes | yes | |
+| Place | yes | yes | yes | yes | yes | |
+| Chase | yes | yes | yes | yes | yes | |
+| From inside | Inside: driver, dashcam, passenger, back seat | Wing, Belly, Cabin, Window, Cockpit, Cargo hold | Flooding, Cutaway, Saloons, Cabins, Machinery, Bridge, Odd angles | Inside: driver, passengers | Cab, Inside, Window, Bogie | each has its own rooms |
+| Ground | yes | yes | no | yes | Passing, Low, Long lens; and Crossing | at sea there is nothing to stand on; Bystander has a boat |
+| Drone | follow; along the queue | yes | yes | yes | beside, ahead, behind, helicopter | |
+| Overhead | yes | yes | yes | yes | yes | |
+| Rescue | yes | yes | yes | no | no | nobody comes to the test hall; the trains' rescue is not there yet |
+| The nine styles | yes | own | yes, Passengers through the eyes of the people aboard | yes | yes | |
+| X-ray | no | no | in Free | no | no | only the ship has something going on behind her plating |
 
 *Own*: made for a subject that comes from a mile up, in `src/jet/cams.js` and `src/jet/main.js`. Names and order are the same.
 
@@ -30,7 +30,7 @@ One crew films every mode. `src/cams/` holds what they share: the list of camera
 
 ## Turning by hand
 
-While a director or a style is at work, a drag turns round the subject, or turns the head in a view from on board; pinch or wheel go nearer and farther. It stays that way until the next cut, which is held back while a finger is down and for 1.5 s after, for ten seconds at most. It works while paused and in the replay. In Touch mode the finger belongs to the tool. `src/cams/grip.js` does this on the finished picture, so directors need not know.
+While a director or a style is at work, a drag turns round the subject, or turns the head in a view from on board; pinch or wheel go nearer and farther. It stays that way until the next cut, which is held back while a finger is down and for 1.5 s after, for ten seconds at most. Choosing another camera ends it at once. It works while paused and in the replay. In Touch mode the finger belongs to the tool. `src/cams/grip.js` does this on the finished picture, so directors need not know.
 
 ## Place
 
@@ -47,7 +47,7 @@ Choose *Place*, fly with the gestures of the free camera, press *Set here*. *On 
 | `predict.js` | who will hit whom, from positions, speeds and braking |
 | `kit.js`, `steady.js` | springs; following a moving target evenly; the even clock |
 | `list.js`, `tray.js`, `wear.js` | names and order; the tray; putting a shot onto a three.js camera |
-| `src/road/`, `src/jet/`, `src/ship/cam-host.js` | highway, aircraft and ship as the crew sees them |
+| `src/road/`, `src/jet/`, `src/ship/`, `src/train/cam-host.js`, `src/car-cams.js` | highway, aircraft, ship, trains and cars as the crew sees them |
 
 A shot is found by trying a handful of places (`KINDS` in `studio.js`) at several moments of the next three seconds: is anything in the way, will something drive through it, is there clutter right in front of the lens? The cheapest wins.
 
@@ -80,5 +80,10 @@ node docs/tools/pacing.mjs          # what the even clock does for a screen that
 
 - Long lens and Passer-by are hidden in up to a quarter of the time when trucks queue in front of them.
 - Blame needs about a second to glide to the next one, during which its subject is outside the picture.
-- An aircraft that breaks up does not fall where it was going to: Impact corrects its aim all the way down, and now and then a tree gets in the way.
+- An aircraft that breaks up does not fall where it was going to: Impact corrects its aim all the way down and is a little off for up to a tenth of the time.
+- While a cutaway of the ship is shown, turning by hand is off: the sea is opened for one direction only.
+- In Downtown a tree can stand in front of a tripod; only houses, posts and the elevated line are looked at.
+- In a tunnel the trains' own cameras take over from the crew: there is only the bore to stand in.
+- Trackside cabinets of the railway are thin and a sampled sight line steps over them. Where the world offers `solids.cut` the cameras use it; without it they keep 2.2 m above the ground.
+- The relay hut beside the level crossing is known to `src/train/spots.js` by the same formula as in `line-look.js`. Move one, move both.
 - Not judged on a real phone yet.

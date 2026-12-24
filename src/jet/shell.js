@@ -40,9 +40,9 @@ export class Shell {
     const Z = this.slp, rest = this.crashed; if (rest && this.tick % 40 === 0) this.doze(); for (let i = 0, n = this.nn; i < n; i++) { const o = i * 3; if (rest && Z[i] > 15) { if (v[o] * v[o] + v[o + 1] * v[o + 1] + v[o + 2] * v[o + 2] > .02 * (this.lax || 1)) Z[i] = 0; else { v[o] = v[o + 1] = v[o + 2] = 0; continue; } } v[o + 1] -= g; }
     if (this.hand) this.hand(H); if (this.guard && (this.tick & 3) === 0) this.guard();
     if ((this.tick & 3) === 0) { this.aero(H * 4); this.probe(); if (this.crashed && this.tick % (this.asleep > this.nn * .8 ? 60 : 20) === 0) this.near(); }
-    this.solve(); this.contact(); if (this.ground && this.ground.solids) this.ground.solids.contact(this); if (this.ground && this.ground.wood) this.ground.wood.contact(this); if (this.ground && this.ground.barns) this.ground.barns.contact(this); if (this.ground && this.ground.water) this.ground.water.contact(this); if (this.ground && this.ground.city) this.ground.city.contact(this); if (this.pn && this.tick & 1) this.repel();
+    this.solve(); this.contact(); if (this.ground && this.ground.solids) this.ground.solids.contact(this); if (this.ground && this.ground.wood) this.ground.wood.contact(this); if (this.ground && this.ground.barns) this.ground.barns.contact(this); if (this.ground && this.ground.water) this.ground.water.contact(this); if (this.ground && this.ground.city) this.ground.city.contact(this); if (this.pn && this.tick & 1) this.repel(); if (this.rub) this.rub.step();
     for (let i = 0, n = this.nn * 3; i < n; i++) p[i] += v[i] * H;
-    if (this.fail.length) this.tear(); if (this.tears !== this.cutAt && this.tick % 24 === 0) this.sever();
+    if (this.fail.length) this.tear(); if (this.tears !== this.cutAt && this.tick % 24 === 0) { this.sever(); if (this.rub) this.rub.sort(); }
   }
   solve() {
     const { p, v, w, ba, bb, L, L0, k, c, fy, fb, on, bt, riv, rivN, cool, dmg, nb, tick, slp } = this; let work = 0; const h = this.h;
