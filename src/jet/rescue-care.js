@@ -21,7 +21,7 @@ export class Care {
   }
   // the nearest one who can be reached now; the living first
   choose(q) {
-    const E = this.E; let b = null, c = 1e9; for (const p of this.list) { if (p.st !== 'down' || p.by || p.skip > this.now) continue; let e = null; if (p.sec >= 0) { if (!E.clear(p.sec)) continue; const X = E.exits.filter(x => x.sec === p.sec && x.open && !x.why); if (!X.length) continue; const at = x => x.d ? x.d.x : E.ways.sta[x.k].x; e = X.reduce((a, x) => abs(at(x) - p.cx) + (x.lock ? 9 : 0) + x.h * 1.5 < abs(at(a) - p.cx) + (a.lock ? 9 : 0) + a.h * 1.5 ? x : a); } const v = hypot(p.x - q.home[0], p.z - q.home[1]) + (p.how === 'lost' ? 200 : 0) + (e ? 15 : 0); if (v < c) { c = v; b = [p, e]; } } return b;
+    const E = this.E; let b = null, c = 1e9; for (const p of this.list) { if (p.st !== 'down' || p.by || p.skip > this.now || this.teams.some(o => o !== q && o.p && (o.st === 'go' || o.st === 'tend' || o.st === 'lift') && hypot(o.p.x - p.x, o.p.z - p.z) < 3.4)) continue; /* not on top of the colleagues */ let e = null; if (p.sec >= 0) { if (!E.clear(p.sec)) continue; const X = E.exits.filter(x => x.sec === p.sec && x.open && !x.why); if (!X.length) continue; const at = x => x.d ? x.d.x : E.ways.sta[x.k].x; e = X.reduce((a, x) => abs(at(x) - p.cx) + (x.lock ? 9 : 0) + x.h * 1.5 < abs(at(a) - p.cx) + (a.lock ? 9 : 0) + a.h * 1.5 ? x : a); } const v = hypot(p.x - q.home[0], p.z - q.home[1]) + (p.how === 'lost' ? 200 : 0) + (e ? 15 : 0); if (v < c) { c = v; b = [p, e]; } } return b;
   }
   route(q, p, e) {
     const G = this.R.pg, E = this.E, T = e ? e.line[e.line.length - 1] : [p.x, 0, p.z], r = G?.route(...q.home, T[0], T[2]); if (!r) return null; const L = [[q.home[0], null, q.home[1]], ...r.map(a => [a[0], null, a[1]])]; q.gate = 1e9;

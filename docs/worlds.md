@@ -81,7 +81,7 @@ Classic crews do none of this. They hold their line and lose in the end.
 - At sea, lifeboats and a helicopter; the helicopter also comes on land when nothing on wheels gets through.
 - `pose(t)` places everybody as a pure function of the time since the call.
 - `step()` runs live only: foam really takes fuel out of the fires.
-- The claim form waits until the crews have been at work for a while, 110 seconds after the call at the latest.
+- The claim form waits until the press has been there for 17 seconds, 155 seconds after the call at the latest (`formAt`). It used to come before them, which is why nobody ever saw them.
 
 `rescue-late.js` adds two later parties, each with its own mesh and its own slow planning: more ambulances and two police cars, then news vans, reporters held back by officers, and investigators with markers. The first party's vehicles, times and random numbers are never touched by it.
 
@@ -96,6 +96,8 @@ Planning is done live. No replay shows the crews: entering one clears the scene,
 - People are drawn by the cargo mesh as before; the simple one-piece passengers of the A320 get a light walking figure when they stand up.
 - Queues follow a strict order (row, aisle, exit), so nobody waits for somebody who waits for them. `docs/tools/evac.mjs` empties an undamaged aircraft without graphics and tells who is stuck: 79 people take about a minute by all doors, nearly two by a few.
 - The A320 has slides, at doors higher than 0.95 m, if she is upright and there is room. Jet and helicopter use their doors.
+- Over water the slides lie flat as rafts, tied to the sill: people sit down in two rows from the far end, swimmers climb aboard, and those without a raft tread water until a boat comes. `Ways.drift()` keeps all of it with a wreck that moves.
+- `rescue-view.js` directs the rescue camera's first view: exits in use, stretchers, the tape, the crowd, and the press and the investigators as soon as they have come.
 - `rescue-care.js`: pairs of medics fetch those who cannot walk, through the same exits, the living first; those beyond help are covered and carried away last.
 
 Rule for later additions to this scene: add new arrivals after the existing ones and leave the existing times alone.
