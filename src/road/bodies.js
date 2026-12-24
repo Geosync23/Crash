@@ -111,13 +111,18 @@ export function body(t, R) {
   const xA = hl - bon, xRF = xA - t.rf * rake, xC = -hl + boot, xRR = Math.min(xRF - .35, xC + t.rr * R.in(.88, 1.12));
   const overF = heavy ? (t.sub === 'school' ? .95 : R.in(2.3, 2.65)) : t.sub === 'microbus' ? .72 : Math.min(r + .5, Math.max(r + .33, L * R.in(.17, .195))), overR = heavy ? R.in(2.6, 3.2) : t.rear === 'bed' ? L * R.in(.2, .22) : Math.max(r + .24, L * R.in(.17, .205));
   const xF = hl - overF, xR = -hl + overR, yR = H - crown - .015, two = R.yes(t.two || 0), pal = t.kind === 'coupe' && R.yes(.55) || t.sub === 'hot' ? LOUD : PAINT[era];
-  const lamp = t.lamps || R.of(E.lamps), belt = R.in(-.02, .03);
+  let lamp = t.lamps || R.of(E.lamps); if (lamp === 'popup' && !(t.kind === 'coupe' || t.sub === 'hot')) lamp = 'square'; const belt = R.in(-.02, .03);
   const d = { L, W, n, noseLen, tailLen: heavy ? .35 : Math.min(R.in(.35, .62), Math.max(.3, noseLen)), sill, chin: sill - (t.clad || heavy ? 0 : .02), skirt: sill + (t.kind === 'coupe' ? .06 : .03), r, archR: r * (heavy ? 1.14 : 1.14) + .025, xF, xR,
     prof, crown, bow: heavy ? .05 : E.bow * R.in(.8, 1.2), bulge: t.bulge || (t.prof === 'flat' ? .012 : R.in(.022, .045)), waist: t.prof === 'flat' || heavy ? .008 : R.in(.02, .05),
     H: [[hl, hood], [hl - bon * .3, lerp(hood, cowl, .42)], [hl - bon * .72, lerp(hood, cowl, .84)], [xA, cowl], [lerp(xA, xC, .5), lerp(cowl, tail, .45) + belt], [xC, tail], [-hl, tail - (t.rear === 'deck' ? R.in(-.02, .06) : 0)]],
     xA, xRF, xC, xRR, yRF: yR - R.in(0, .02), yRR: yR - (t.rear === 'deck' || t.sub === 'fast' ? R.in(.0, .05) : R.in(-.01, .02)), roofUp: t.prof === 'flat' || heavy ? .01 : R.in(.02, .06), zR: W / 2 * (t.prof === 'flat' || heavy ? .955 : t.kind === 'suv' || t.kind === 'pickup' ? R.in(.76, .84) : R.in(.68, .76)), roofTaper: t.prof === 'flat' || heavy ? .01 : R.in(.04, .1),
     flare: heavy ? 0 : f(E.flare) + (t.wide ? .07 : 0), flareBox: !!(t.wide || R.yes(t.box ?? E.box ?? 0) && !heavy), power: R.yes(.7) ? t.power || 0 : 0 };
   if (t.sub === 'fast' || t.sub === 'gt') d.xRR = Math.min(xRF - .5, xC + t.rr * R.in(.9, 1.2));
+  // the wings must cover the wheels: lift the bonnet and belt line where an arch would cut through
+  for (const x of [xF, xR]) for (let k = 0; k < 6; k++) {
+    const need = r + d.archR + (heavy ? .1 : .055), rows = d.H; let i = 0; while (i < rows.length - 2 && rows[i + 1][0] > x) i++;
+    const a = rows[i], b = rows[i + 1], t = clamp((a[0] - x) / (a[0] - b[0])), lack = need - lerp(a[1], b[1], t); if (lack <= .002) break; a[1] += lack * (1.05 - t * .5); b[1] += lack * (.55 + t * .5);
+  }
   // openings in the cabin side, as fractions from windscreen to rear glass
   const cab = xA - xC, S = x => clamp((xA - x) / cab), front = xF - d.archR - .06, door0 = Math.min(xA + .02, front), n2 = t.doors;
   let xB = heavy ? xA - 1.2 : t.sub === 'limo' ? xA - 1.25 : n2 === 4 ? lerp(Math.max(xRF, xRR), Math.min(xRF, xRR), t.rows > 2 ? .24 : .34) : Math.max(xA - 1.35, xC + .12);
@@ -128,7 +133,7 @@ export function body(t, R) {
   return { sub: t.sub, kind: t.kind, era, rear: t.rear, doors: n2, rows: t.rows, decks: t.decks || 1, body: d, door0, xB, xD2, xD1: t.sub === 'limo' ? xD2 + 1.05 : xB, S0: S(door0),
     paint: R.of(pal), paint2: R.of(two ? ['#f1ede0', '#e9e4d4', '#1b1c1e', R.of(PAINT[era])] : ['#1b1c1e']), two: two ? (t.sub === 'longbed' ? 'band' : t.sub === 'microbus' ? 'lower' : R.of(['roof', 'roof', 'lower'])) : '',
     flake: R.yes(.5) ? R.in(.1, .6) : 0, gloss: clamp(1 - dents * .6), chrome: R.yes(t.chrome ?? E.chrome), lamp, grille: t.grille || R.of(E.grille), tails: R.of(E.tails), bumper: E.bumper === 'chrome' && !R.yes(t.chrome ?? .85) ? 'plastic' : E.bumper,
-    rim: heavy ? 'truck' : t.kind === 'van' && R.yes(.6) ? R.of(['steel', 'cap']) : t.sub === 'jacked' || t.sub === 'boxer' ? R.of(['steel', 'spoke5', 'dish']) : R.of(E.rim), rimColor: R.of(['#c9ccd0', '#c9ccd0', '#9a9da0', '#2c2e31', '#b59a5a', '#e8e8e4']), aspect: R.in(.55, .72),
+    rim: heavy ? 'truck' : t.kind === 'van' && R.yes(.6) ? R.of(['steel', 'cap']) : t.sub === 'jacked' || t.sub === 'boxer' ? R.of(['steel', 'spoke5', 'dish']) : R.of(E.rim), rimColor: R.of(['#c9ccd0', '#c9ccd0', '#9a9da0', '#2c2e31', '#b59a5a', '#e8e8e4']), aspect: era === 's70' || era === 's80' ? R.in(.56, .64) : era === 's90' ? R.in(.6, .68) : R.in(.68, .78),
     wing: R.yes(t.wing || 0) ? R.of(t.sub === 'hot' ? ['lip', 'roof'] : ['lip', 'duck', 'tall']) : '', stripe: R.yes(t.stripe || 0) ? R.of(t.kind === 'minibus' ? ['side'] : ['twin', 'side', 'single', 'side']) : '', stripeColor: R.of(['#f1f1ee', '#17181a', '#d3121a', '#ffd400', '#2368ff']),
     rails: R.yes(t.rails || 0), rack: R.yes(t.rack || 0), roofbox: R.yes(t.roofbox || 0), clad: R.yes(t.clad || 0), wood: t.wood && R.yes(.85) || false, spare: R.yes(t.spare || 0), open: !!t.open, roll: R.yes(.4), taxi: R.yes(t.taxi || 0), hearse: !!t.hearse, ice: !!t.ice, limo: !!t.limo, fin: t.fin && R.yes(t.fin) ? .1 : 0, wide: !!t.wide,
     windows: t.windows || 0, cargo: t.rear === 'cargo', antenna: R.yes(.5), exhaust: R.of([1, 1, 2, 2, 4]), slope: R.in(-.35, .35), mirror: R.of([0, 1]), tint: t.limo ? .75 : R.yes(.18) ? .6 : R.in(.12, .3), dirt: R.yes(.4) ? R.in(.3, 1) : R.in(0, .25), dents, rust: era === 's70' || era === 's80' ? Math.max(0, R.in(-.5, .9)) : 0, odd: R() < dents * .35 ? R.of(['doorFR', 'doorFL', 'bonnet', 'wingFR', 'boot']) : '', oddColor: R.of(['#8a8d90', '#3a3d40', R.of(PAINT.s80), R.of(PAINT.s90)]),

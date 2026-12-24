@@ -15,7 +15,7 @@
 import { lattice, weigh, four, nearest } from './cage.js';
 
 /* surface kinds understood by the shader */
-export const MAT = { PLAIN: 0, PAINT: 1, SIGN: 2, HEAD: 3, TAIL: 4, INDL: 5, INDR: 6, REV: 7, BEACON: 8, CORR: 9, SKIN: 10, GLASS: 11, TYRE: 12, GLOW: 13, INSIDE: 14, WOOD: 15, CHROME: 16, METAL: 17, NEON: 18 };
+export const MAT = { PLAIN: 0, PAINT: 1, SIGN: 2, HEAD: 3, TAIL: 4, INDL: 5, INDR: 6, REV: 7, BEACON: 8, CORR: 9, SKIN: 10, GLASS: 11, TYRE: 12, GLOW: 13, INSIDE: 14, WOOD: 15, CHROME: 16, METAL: 17, NEON: 18, GRID: 19 };
 export const bodyMass = 75;
 
 export class Kit {

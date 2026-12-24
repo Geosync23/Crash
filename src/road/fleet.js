@@ -115,7 +115,8 @@ export function makeFleet(seed = 1, { quality = 'high' } = {}) {
   const memo = new Map(), R0 = n => rng((seed * 7919 + n * 104729 ^ n << 13) >>> 0);
   const stamp = (v, n) => { v.id = n; if (v.tows) v.tows.id = n; return v; };
   const roll = (n, want, sub) => {
-    const R = R0(n + (want ? 5e6 : 0)); for (let k = 0; k < 4; k++) R();
+    let salt = 0; for (const ch of (want || '') + (sub || '')) salt = salt * 31 + ch.charCodeAt(0) | 0;
+    const R = R0(n + (salt & 0xffffff)); for (let k = 0; k < 4; k++) R();
     let m = want && !sub ? (want === 'semi' || want === 'trailer' ? 'semi' : want === 'box' ? 'truck' : want === 'bike' ? 'bike' : want === 'tow' ? 'tow' : 'car') : sub ? 'car' : R.pick(MIX, e => e[1])[0];
     if (m === 'semi') return semi(R, sub);
     if (m === 'truck') return truck(R, sub);
@@ -133,7 +134,7 @@ export function makeFleet(seed = 1, { quality = 'high' } = {}) {
     seed, quality, types: TYPES.map(t => t.sub),
     spec: n => get(n), of: (kind, n = 0) => get(n, kind),
     sub: (sub, n = 0) => (TYPES.some(t => t.sub === sub) ? get(n, 'car', sub) : null),
-    trailer: (type, n = 0) => semi(R0(n + 9e6), type), truck: (type, n = 0) => truck(R0(n + 8e6), type), bike: (type, n = 0) => bike(R0(n + 7e6), type), towed: (type, n = 0) => towed(R0(n + 6e6), type),
+    trailer: (type, n = 0) => semi(R0(n * 97 + 9e6 + (type || '').length * 1013 + (type || 'a').charCodeAt(0) * 7), type), truck: (type, n = 0) => truck(R0(n * 97 + 8e6 + (type || '').length * 1013 + (type || 'a').charCodeAt(0) * 7), type), bike: (type, n = 0) => bike(R0(n * 97 + 7e6 + (type || '').length * 1013 + (type || 'a').charCodeAt(0) * 7), type), towed: (type, n = 0) => towed(R0(n * 97 + 6e6 + (type || '').length * 1013 + (type || 'a').charCodeAt(0) * 7), type),
     view: (scene, haze, o = {}) => { if (!View) throw new Error('The drawing part needs a page'); return new View(scene, haze, { quality, ...o }); },
   };
 }

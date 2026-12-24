@@ -49,7 +49,7 @@ export function fit(K, look, R, o = {}) {
   if (!look.open) {
     if (!cab && look.rear !== 'cargo') glass('rear', 'Rear window', S.rear, -.86, .86, .08, .88, 150, look.rear === 'hatch' || look.rear === 'bus' ? ids.lid : 0);
     if (look.rear === 'cargo' && !look.ice) for (const [s, n] of [[1, 'R'], [-1, 'L']]) glass('lid' + n, 'Rear door glass', (q, t) => S.rear(s * q, t), .1, .8, .1, .55, 110, ids['lid' + n]);
-    const W = look.win = [], pil = big ? .05 : .035, cl = d.xA - d.xC, last = 1 - Math.min(.14, .1 / cl + (look.rear === 'deck' ? .05 : .015));
+    const W = look.win = [], cl = d.xA - d.xC, pil = (big ? .13 : .095) / cl, last = 1 - Math.min(.14, .1 / cl + (look.rear === 'deck' ? .05 : .015));
     if (look.kind === 'bus' || look.windows) {
       const from = look.kind === 'bus' ? 0 : look.xB, n = look.windows - (look.kind === 'bus' ? 0 : 1), s0 = sB(from);
       if (look.kind !== 'bus') W.push([sB(look.door0) + .02, s0 - pil / 2, 'doorF', 0]);
