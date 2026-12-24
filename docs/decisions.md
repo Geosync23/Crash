@@ -21,6 +21,7 @@ The order in which the causes were found, each by measuring, not by guessing:
 2. **Work in one frame.** Rescue planning took 380 ms at once. Long work is now a generator with a time budget per frame.
 3. **Soft bodies where nothing bends.** The ship computed every node of its steel 600 times a second while sailing. As long as nothing bends or touches, a hull moves as one rigid body; soft again just before it matters. Train cars follow the same idea; highway vehicles are on rails until something happens.
 4. **Drawing what nobody sees.** Furniture and people were 218,000 triangles, twice with shadows, also from outside. Merged meshes are sorted (outside, people, large, small) and drawn up to a limit that depends on distance; only outside parts cast shadows; people have a light version.
+   The aircraft had the same fault in another place: every popped rivet was drawn with 44 triangles, up to 300,000 in one picture, each of them two pixels wide. Nobody had suspected rivets; a list of all meshes by triangles (`docs/tools/triangles.js`) showed it at once.
 5. **Transforms every frame.** The sea is computed 15 times a second per wave patch, staggered, and blended; the difference is at most 2 mm.
 6. **Jerks.** When a device cannot keep up, time runs evenly slower (`pace`) instead of stopping and jumping.
 7. **Resolution** is lowered only when the graphics chip is the limit.
@@ -57,6 +58,13 @@ Changes 3 to 5 took the ship from "running pretty poorly" to "pretty smooth" on 
 ## Humour and tone
 
 The frame is an insurance claim: running total, feed of dry entries, a form with a stamp. The joke is always on paperwork and equipment, never on people being hurt. Animals get away. Survivors are "collected"; the texts keep to property and paperwork.
+
+## After the crash
+
+- **The scene is live, the replay is the crash.** The crews were once part of the replay; what stayed visible by mistake looked like a fault, and minutes of clean-up made the crash a dot on the timeline.
+- **Feature there, nobody saw it.** The press had worked for two versions, but the claim form covered it and no camera turned to it. Check when and where a player looks, not only whether something exists.
+- **A strict order beats distance rules.** Queues in which everybody stops for whoever is close lock up. Row, aisle, exit, and always the one nearer to being out first: no cycles, no deadlock.
+- **People are drawn elsewhere, not moved.** The simulated bodies stay where the crash left them, so nothing afterwards can alter the physics or the tape.
 
 ## Testing without a graphics card
 

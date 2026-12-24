@@ -14,6 +14,9 @@ export class TrainHost {
   get T() { return this.c.train(); }
   get now() { return this.c.clock(); }
   star() { return max(0, this.T.cars.indexOf(this.c.hero())); }
+  /* what the crews at the scene are worth seeing for: jet/rescue-view.js, 0 crews, 1 press line, 2 investigators. cams.js goes round it until the view is clear */
+  helpShot(k = 0) { const r = this.c.rescue?.(), t = this.T.time; return r?.active ? r.view(k, t) || (k ? r.view(0, t) : null) : null; }
+  help() { const r = this.c.rescue?.(); return r?.active ? r.focus() : null; }
   sent(take) { return this.x.ask(take); }
   body(i) { return i >= 500 ? this.T.others[i - 500] : this.T.cars[i]; }
   at(i) {

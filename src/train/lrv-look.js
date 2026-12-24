@@ -5,7 +5,7 @@ import { sheet, rough, GLASS, VOID } from './car-paint.js';
 import { SPEC, LAY, PROF, nose } from './fleet-lrv.js';
 import { light, type, holder, panes, noseGlass, shape, ends, bent, ring, sideOf, STAND, outside, box, cyl, pad, pill, glow, col, COL as C } from './look-kit.js';
 
-const F = LAY.floor, sun = '#f6b91f', chalk = '#f3f1e9', ink = '#14282d', teal = '#1f7f86', coral = '#ef5a45', plum = '#6d3a5d', mint = '#9fd8c4', zAt = sideOf(PROF), R = Math.random;
+const F = LAY.floor, sun = '#f6b91f', chalk = '#f3f1e9', ink = '#14282d', teal = '#1f7f86', coral = '#ef5a45', plum = '#6d3a5d', mint = '#9fd8c4', zAt = sideOf(PROF), R = () => Math.random() /* looked up each time, so that a build can be repeated from a number */;
 const DOTS = [teal, coral, chalk, plum, mint], NAME = 'DAWDLE LINE';
 
 /* windows: middle and half width */

@@ -31,6 +31,10 @@ Sections today: Flight, All failures, Place, Mid-air collision, Touch tools, Rep
 
 The tray is the same in every mode that uses `src/cams/tray.js`: views in the first row, styles in the second, and below them what the chosen camera can be told. The names of its views stand there; tapping the camera again goes to the next one. The choice is stored. Which camera exists where, and why one is missing: [cameras.md](cameras.md).
 
+After a crash with a rescue, *Claim form* is a button next to *Fly again* and *Watch replay* until the scene has calmed down; then the form opens by itself.
+
+The Rescue camera has three views: Crews (goes by itself to whatever is happening), Press line, Investigators.
+
 In Free, a double tap glides to a spot on the ground. In inside views, dragging turns the head. While a director or style is at work, a drag turns the picture and pinch or wheel zooms, until the next cut.
 
 ### Touch mode

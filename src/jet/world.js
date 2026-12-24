@@ -416,8 +416,8 @@ const GRV = /* glsl */`
 #define TX(s,u) textureLod(s,u,0.)
 #include <common>
 #include <shadowmap_pars_vertex>
-uniform vec4 uGr; uniform int uN; uniform float uFade; out vec3 vW,vC,vN; out float vA; ${COMMON}${LAND}${PAINT}
-void main(){ int i=gl_InstanceID%uN, j=gl_InstanceID/uN; ivec2 c=ivec2(uGr.xy)+ivec2(i,j); ivec2 hc=ivec2((c.x%12800+12800)%12800,(c.y%12800+12800)%12800); vec2 r=h22(hc), r2=h22(hc+51); vec2 o=(vec2(c)+r)*.32; gl_Position=vec4(2.,2.,2.,1.);
+uniform vec4 uGr; uniform int uN,uW; uniform float uFade; out vec3 vW,vC,vN; out float vA; ${COMMON}${LAND}${PAINT}
+void main(){ int i=gl_InstanceID%uW, j=gl_InstanceID/uW; ivec2 c=ivec2(uGr.xy)+ivec2(i,j); ivec2 hc=ivec2((c.x%12800+12800)%12800,(c.y%12800+12800)%12800); vec2 r=h22(hc), r2=h22(hc+51); vec2 o=(vec2(c)+r)*.32; gl_Position=vec4(2.,2.,2.,1.);
   vec2 dv=o-cameraPosition.xz; float dist=length(dv); float ed=1.-smoothstep(.45,1.,length(o-uGr.zw)/(float(uN)*.16)); if(ed<=.0||dist<.35) return; lay(o);
   vec4 g=ground(o), n2=textureLod(uNoise,o*(180./4096.),0.), n3=textureLod(uNoise,o*(23./4096.),0.); float dy=0., y=height(o); vec2 wi=vec2(.12,0.); Land l=land(o,y,.99,g.w,wi,wi.yx,n2,n2,n3);
   float hh=l.grass*(.55+.75*r2.x)*(.7+.6*n2.g); vec2 pu=paintUV(o); if(inPaint(pu)){ vec4 a=textureLod(uPaintT,pu,0.); vec2 dg=textureLod(uDig,pu,0.).rg; y+=dg.r; dy=dg.r; hh*=1.-smoothstep(.12,.3,max(dg.g,a.g*.8)); }
@@ -753,7 +753,14 @@ export class World {
   _buildGrass() {
     const n = this.gN = (this.q >= .7 ? 104 : 72) * (this.opts.grass || 1) | 0, P = [], B = [], I = []; for (let k = 0; k < 3; k++) { const b = P.length / 3; for (const [x, y] of [[-1, 0], [1, 0], [-.75, .55], [.75, .55], [0, 1]]) { P.push(x, y, 0); B.push(k, 0); } I.push(b, b + 1, b + 3, b, b + 3, b + 2, b + 2, b + 3, b + 4); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aB', new THREE.Float32BufferAttribute(B, 2)); g.setIndex(I);
-    const u = Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.lights), this.U, { uGr: { value: new THREE.Vector4() }, uN: { value: n }, uFade: { value: 1 } }); const m = this.grass = new THREE.Mesh(instanced(g, {}, n * n), SM({ vertexShader: GRV, fragmentShader: GRF, uniforms: u, lights: true, side: THREE.DoubleSide })); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 6; this.group.add(m);
+    const u = Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.lights), this.U, { uGr: { value: new THREE.Vector4() }, uN: { value: n }, uW: { value: n }, uFade: { value: 1 } }); const m = this.grass = new THREE.Mesh(instanced(g, {}, n * n), SM({ vertexShader: GRV, fragmentShader: GRF, uniforms: u, lights: true, side: THREE.DoubleSide })); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 6; this.group.add(m);
+  }
+
+  /* only the blades that stand in the picture: the part of the square round the camera that the four edges of the view, laid on the ground, enclose */
+  _inView(cam, G, u, n) {
+    const far = n * .32 + 12, e = cam.matrixWorld.elements, ty = Math.tan(cam.fov * Math.PI / 360) / cam.zoom, tx = ty * cam.aspect, x = cam.position.x, z = cam.position.z, o = u.uGr.value; let x0 = x, x1 = x, z0 = z, z1 = z;
+    for (const a of [-tx, tx]) for (const b of [-ty, ty]) { const X = x + (e[0] * a + e[4] * b - e[8]) * far, Z = z + (e[2] * a + e[6] * b - e[10]) * far; x0 = Math.min(x0, X); x1 = Math.max(x1, X); z0 = Math.min(z0, Z); z1 = Math.max(z1, Z); }
+    const lim = (v, a) => Math.max(0, Math.min(n, Math.floor(v / .32) - a)), i0 = lim(x0 - .8, o.x), i1 = lim(x1 + 1.1, o.x), j0 = lim(z0 - .8, o.y), j1 = lim(z1 + 1.1, o.y); u.uW.value = Math.max(1, i1 - i0); G.geometry.instanceCount = (i1 - i0) * (j1 - j0); if (!G.geometry.instanceCount) G.visible = false; o.x += i0; o.y += j0;
   }
 
   _buildPaint() {
@@ -780,7 +787,7 @@ export class World {
     let ch = this.shDirty; this.shDirty = null; for (const [k, f] of this.felled) { const d = t >= f[1]; if (d !== f[2]) { f[2] = d; this.hid[k] = d ? 255 : this.mark0[k]; (ch ||= []).push(k); this.tx.hid.needsUpdate = true; } } if (ch) this._reshade(ch);
     this._trees(cam, cx, cy, cz); this.airport?.update(cam); this.city?.update(cam, t); this._shadow(focus || cam.position);
     // grass only when the camera is low
-    const ag = cy - this.height(cx, cz), G = this.grass; G.visible = ag < 11 && MAPN !== 1; if (G.visible) { const d = cam.getWorldDirection(this.fwd), l = Math.hypot(d.x, d.z) || 1, n = this.gN, off = n * .16 * .78 * Math.min(1, l * 1.2), gx = cx + d.x / l * off, gz = cz + d.z / l * off, u = G.material.uniforms; u.uGr.value.set(Math.round(gx / .32) - n / 2, Math.round(gz / .32) - n / 2, gx, gz); u.uFade.value = 1 - ss(6, 11, ag); }
+    const ag = cy - this.height(cx, cz), G = this.grass; G.visible = ag < 11 && MAPN !== 1; if (G.visible) { const d = cam.getWorldDirection(this.fwd), l = Math.hypot(d.x, d.z) || 1, n = this.gN, off = n * .16 * .78 * Math.min(1, l * 1.2), gx = cx + d.x / l * off, gz = cz + d.z / l * off, u = G.material.uniforms; u.uGr.value.set(Math.round(gx / .32) - n / 2, Math.round(gz / .32) - n / 2, gx, gz); this._inView(cam, G, u, n); u.uFade.value = 1 - ss(6, 11, ag); }
     if (this.sea) this.sea.update(cam, t, dt, focus); this.own?.update(cam, t, dt, focus);
   }
   _trees(cam, cx, cy, cz) {

@@ -21,6 +21,8 @@ One crew films every mode. `src/cams/` holds what they share: the list of camera
 
 *Own*: made for a subject that comes from a mile up, in `src/jet/cams.js` and `src/jet/main.js`. Names and order are the same.
 
+The Rescue view has a director of its own, `src/jet/rescue-view.js`, used by the aircraft and the highway; the trains use it too, through `Cams.helpers` in `src/train/cams.js`. A mode offers it as `helpShot()` in its host; `styles.js` films the vehicles until it has something to show. Twice a second it checks that no wreckage has drifted within 2.5 m of the lens or in front of the subject, and it stays on the crews' side of a wall if the world says where one stands (`cut(ax, az, bx, bz)`).
+
 ## The directors
 
 - **Classic** (highway) is wide enough to understand. It follows the front of the chain reaction: the hardest of what is about to happen and what has just happened, preferring what is near. A shot lasts 3 to 5 s and ends on a blow if it can. The camera stays on one side of the road unless the other is much better. The subject keeps to the middle third with room in front of it.
@@ -85,5 +87,6 @@ node docs/tools/pacing.mjs          # what the even clock does for a screen that
 - In Downtown a tree can stand in front of a tripod; only houses, posts and the elevated line are looked at.
 - In a tunnel the trains' own cameras take over from the crew: there is only the bore to stand in.
 - Trackside cabinets of the railway are thin and a sampled sight line steps over them. Where the world offers `solids.cut` the cameras use it; without it they keep 2.2 m above the ground.
+- Blame starts on a side with a clear view, and when something comes between it walks round to the nearest clear one. It never cuts, so for a second or two the wreck can be hidden.
 - The relay hut beside the level crossing is known to `src/train/spots.js` by the same formula as in `line-look.js`. Move one, move both.
 - Not judged on a real phone yet.

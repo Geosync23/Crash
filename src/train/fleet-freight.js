@@ -33,12 +33,14 @@ const DRAW = [ /* weight in the lottery, what comes out */
 export const TRAIN = {
   id: 'freight', name: 'Freight', top: 25, notch: [0, .25, .5, 1, 1.75], price: 3.4e5, power: .75, brake: .8, few: 9,
   get cars() { return 12 + (Math.random() * 5 | 0); },
+  /* only what this train needs is painted */
+  ready(L) { for (const k in SPEC) delete SPEC[k]; for (const [k] of L) specOf(k); },
   consist(n) {
     n = Math.max(4, Math.min(28, n)); const locos = n > 13 ? 2 : 1, L = Array.from({ length: locos }, () => ['loco', 1]), left = n - locos - 1; let odd = pick(ODD), last = 'x', total = DRAW.reduce((a, b) => a + b[0], 0); const mid = [];
     while (mid.length < left) { let q = Math.random() * total, i = 0; while (q > DRAW[i][0]) q -= DRAW[i++][0]; const k = DRAW[i][1](); if (k.split(':')[0] === last || mid.filter(m => m === k).length > 1 + left / 8) continue; last = k.split(':')[0]; mid.push(k); }
     /* always something absurd, always coal or gravel, and in long trains a second oddity */
     mid[Math.min(left - 1, 1 + (Math.random() * Math.min(5, left - 1) | 0))] = 'flat:' + odd; if (!mid.includes('hopper')) mid[left > 2 ? 0 : left - 1] = 'hopper'; /* and a tank, of the kind that burns, or a leak would be dull */ if (!mid.includes('tank:tonic')) { const t = mid.findIndex(m => m.startsWith('tank')), i = t >= 0 ? t : mid.findLastIndex(m => m !== 'hopper' && m !== 'flat:' + odd); if (i >= 0) mid[i] = 'tank:tonic'; } if (left > 14) mid[left - 3] = 'flat:' + pick(ODD.filter(o => o !== odd));
     for (const k of mid) L.push([k, Math.random() < .5 ? 1 : -1]); L.push(['hut', -1]);
-    for (const k in SPEC) delete SPEC[k]; for (const [k] of L) specOf(k); /* only what this train needs is painted */ return L;
+    this.ready(L); return L;
   },
 };

@@ -1,6 +1,6 @@
 /* Where the camera stands. Views are worked out in the frame of the train; the ones bolted to a car sit on three of its floor points, so they
    ride along whatever becomes of it.
-     new Cams({ camera, ctl, G, world: () => World, train: () => Train, line: () => Track, tape: () => TrainTape, solid(x, y, z), spots, spot(s, kinds) })
+     new Cams({ camera, ctl, G, world: () => World, train: () => Train, line: () => Track, tape: () => TrainTape, solid(x, y, z), spots, spot(s, kinds), crew_: () => [{ c, load }], rescue: () => TrainRescue | null })
        .run(rt)   places the camera; reads G.cam, G.view[id], G.cut      .focus: Vector3, what the shot is about
    VIEWS[id]: names of the views of a camera, tapped through */
 import * as THREE from 'three';
@@ -13,8 +13,8 @@ import { wear, setHere } from '../cams/wear.js';
 import { trail } from '../cams/steady.js';
 import { DIRECTORS, STYLED, row } from '../cams/list.js';
 const V3 = THREE.Vector3, { min, max, abs, hypot, sin, cos, exp, atan2 } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t;
-export const CAMS = row(['auto', 'orbit', 'place', 'chase', 'cab', 'inside', 'window', 'bogie', 'cross', 'ground', 'drone', 'over']);
-export const VIEWS = { auto: DIRECTORS, chase: ['Standard', 'Close, low', 'High, far', 'Looking back'], cab: ['Driver', 'Behind him'], inside: ['Front car', 'Second car', 'Middle car', 'Last car'], window: ['Right', 'Left', 'Last car'], bogie: ['Front', 'Rear', 'Under the floor'], cross: ['Road', 'Low', 'High'], ground: ['Passing', 'Low', 'Long lens'], drone: ['Beside', 'Ahead', 'Behind', 'Helicopter'] };
+export const CAMS = row(['auto', 'orbit', 'place', 'chase', 'cab', 'inside', 'window', 'bogie', 'cross', 'ground', 'drone', 'over', 'rescue']);
+export const VIEWS = { auto: DIRECTORS, chase: ['Standard', 'Close, low', 'High, far', 'Looking back'], cab: ['Driver', 'Behind him'], inside: ['Front car', 'Second car', 'Middle car', 'Last car'], window: ['Right', 'Left', 'Last car'], bogie: ['Front', 'Rear', 'Under the floor'], cross: ['Road', 'Low', 'High'], ground: ['Passing', 'Low', 'Long lens'], drone: ['Beside', 'Ahead', 'Behind', 'Helicopter'], rescue: ['Crews', 'Press line', 'Investigators'] };
 /* seats: eye and look in the car's own frame */
 /* on an upright phone the cab camera leans forward: metres for the driver's place and the one behind */
 const UPRIGHT = { Locomotive: [.95, 1.75] };
@@ -45,8 +45,15 @@ export class Cams {
       if (y - r < L.land.sample(L.land.grids().V, x, z)) return true; }
     if (this.solid(x, y, z)) return true; if (r) for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) if (this.solid(x + a, y, z + b)) return true; return false;
   }
-  /* a seat in a car that has ended up in the rock shows nothing: from then on that view stands outside */
-  sees(key, hit) { const c = this.camera.position; if (!hit) this.blind = ''; else if (this.blind !== key && this.hid(c.x, c.y, c.z)) { this.blind = key; this.G.cut = true; } return this.blind !== key; }
+  /* is torn metal, or something that has come loose, closer than r to this place? own: the car one is sitting in, looked at more closely */
+  among(x, y, z, r, own) {
+    const r2 = r * r; for (const c of own ? [own] : [...this.train().cars, ...this.train().others]) { const X = x - c.c[0], Y = y - c.c[1], Z = z - c.c[2], S = c.S; if (abs(X) + abs(Z) > 60 || !(c.soft || c.shape || c.free)) continue; let P = S.p, a = x, b = y, d = z, n = S.nn; if (!c.soft) { const m = c.m; P = c.ref; a = m[0] * X + m[3] * Y + m[6] * Z + c.k[0]; b = m[1] * X + m[4] * Y + m[7] * Z + c.k[1]; d = m[2] * X + m[5] * Y + m[8] * Z + c.k[2]; } for (let i = 0; i < n * 3; i += own ? 3 : 6) { const u = P[i] - a, v = P[i + 1] - b, w = P[i + 2] - d; if (u * u + v * v + w * w < r2) return true; } }
+    if (!own) for (const { load } of this.crew_?.() || []) if (load.loose) for (const q of load.items) if (q.on && !q.up && !q.sp) { const u = q.p[0] - x, v = q.p[1] - y, w = q.p[2] - z, R = r * .5 + q.r; if (u * u + v * v + w * w < R * R) return true; } return false;
+  }
+  /* wreckage round the lens or right in front of it */
+  buried(p, at) { if (this.among(p.x, p.y, p.z, 1.5)) return true; const d = p.distanceTo(at) || 1; for (const k of [1.6, 3.2, 5]) if (k < d * .5 && this.among(lerp(p.x, at.x, k / d), lerp(p.y, at.y, k / d), lerp(p.z, at.z, k / d), .55 + k * .12)) return true; return false; }
+  /* a seat in a car that has ended up in the rock, or in one that has folded round it, shows nothing: from then on that view stands outside */
+  sees(key, hit) { const c = this.camera.position, own = this.mc && this.train().cars.find(q => q.J === this.mc); if (!hit) this.blind = ''; else if (this.blind !== key && (this.hid(c.x, c.y, c.z) || own?.soft && this.among(c.x, c.y, c.z, .42, own))) { this.blind = key; this.G.cut = true; } return this.blind !== key; }
   /* last word on every place: a camera that would stand in something comes nearer to what it looks at until it is in the open */
   free(p, at, least = 0) { if (!this.hid(p.x, p.y, p.z, .3)) return false; const d = p.distanceTo(at), q = this.fq ||= new V3(); for (let k = d - .5; k > least; k -= .5) { q.copy(p).sub(at).multiplyScalar(k / d).add(at); if (!this.hid(q.x, q.y, q.z, .3)) { p.copy(q); return true; } } return true; }
   /* inside a tunnel there is only the tunnel: a place in the bore ahead of the train or behind it; after a crash wherever there is room between the cars */
@@ -81,7 +88,7 @@ export class Cams {
     wear(camera, s, this.x); { const q = crew.S; /* rock the crew could not get out of: nearer to the train, along the same line of sight */ if (q && !s.q && this.free(camera.position, this.y.set(q.x, q.y + 1, q.z), 5)) { if ((this.stuck = (this.stuck || 0) + rt) > .5) { this.crewCut = true; this.stuck = 0; } } else this.stuck = 0; } camera.near = s.sharp ? .08 : .2; this.slow = s.slow; this.tag = s.tag; this.shot = 'crew'; G.cut = false; return true;
   }
   film(rt) {
-    const { camera, G, focus, p, look } = this, T = this.train(), t = this.t; camera.position.sub(this.jolt); this.jolt.set(0, 0, 0); this.follow(rt); this.heading(); this.bolted = false; const now = this.clock(), hit = T.first >= 0 && now >= T.first, id = G.cam, v = G.view[id] || 0, L = this.line(), s = T.lead.s, sp = T.v; let fov = 45, stiff = 7, key = id + v, park = false; const at = this.f.copy(focus);
+    const { camera, G, focus, p, look } = this, T = this.train(), t = this.t; camera.position.sub(this.jolt); this.jolt.set(0, 0, 0); this.follow(rt); this.heading(); this.bolted = false; if (this.helpers(rt)) return; const now = this.clock(), hit = T.first >= 0 && now >= T.first, id = G.cam, v = G.view[id] || 0, L = this.line(), s = T.lead.s, sp = T.v; let fov = 45, stiff = 7, key = id + v, park = false; const at = this.f.copy(focus);
     if (this.free_) { this.orbit(rt); return this.shake(rt, .15); } if (this.crewed_ && this.crewShot(rt)) return this.shake(rt, /^(top|news|over)$/.test(id) ? 0 : .5);
     if (id === 'cab') { this.bolt(rt, T.cars[0], SEAT.cab[v], key); if (this.sees(key, hit)) return this.shake(rt, .5); }
     if (id === 'inside') { const n = T.cars.length, c = T.cars[[0, 1, n >> 1, n - 1][v]]; this.bolt(rt, c, SEAT.inside, key); if (this.sees(key, hit)) return this.shake(rt, .5); }
@@ -90,6 +97,7 @@ export class Cams {
     if (this.bolted) { this.bolted = false; p.copy(this.wreck(key + 'blind', 0)); fov = 50; park = true; }
     else if (id === 'cross') { const c = L.crossing, q = this.spots.find(z => z.id === ['crossing', 'crossing3', 'crossing2'][v]) || this.spots.find(z => z.kind === 'crossing'); if (q) p.set(...q.p); else this.by(c.s - 14, 9, 2, p); const dd = hypot(focus.x - c.p[0], focus.z - c.p[2]); at.set(c.p[0], c.p[1] + 1.6, c.p[2]); if (dd < 170) at.lerp(focus, clamp(1.4 - dd / 170) * .75); fov = q ? q.fov : 50; park = true; }
     else if (id === 'ground') { if (!hit) { const q = this.place(s + sp * 1.2, v); key += '.' + q.id; p.set(...q.p); fov = v === 2 ? clamp(1100 / p.distanceTo(focus), 9, 36) : v === 1 ? 62 : clamp(700 / p.distanceTo(focus), 24, 56); } else { p.copy(this.wreck(key, v)); fov = v === 2 ? 22 : 48; } park = true; }
+    else if (id === 'rescue') { p.copy(this.wreck(key, 0)); fov = 50; park = true; }
     else if (id === 'drone' && v < 3) { const w = G.real * .05; if (v === 0) this.rel(4 + 10 * sin(w), 7 + 2 * sin(w * 1.7), 24, p); else if (v === 1) this.rel(34, 6, 7 * sin(w), p); else this.rel(-32, 9, 8 * cos(w), p); fov = 48; stiff = 4; }
     else if (id === 'drone' || id === 'chase' || id === 'over' || id === 'place' || STYLED.has(id)) { const w = G.real * .045; p.set(focus.x + cos(w) * 95, focus.y + 62, focus.z + sin(w) * 95); fov = 30; stiff = 2.5; }
     else { [fov, stiff, key, park] = this.direct(min(v, 2), p, at, hit, now, s, sp, rt); if (this.bolted) { if (this.sees(key, hit)) return this.shake(rt, .6); this.bolted = false; p.copy(this.wreck(key + 'blind', 0)); fov = 50; park = true; } }
@@ -98,6 +106,17 @@ export class Cams {
     if (w) { const n = id === 'auto' ? this.n : v, c = this.bore(key + 'bore', n, hit, p); if (!hit) { const e = c === T.cars[0] ? 8 : -8; at.set(c.c[0] + c.m[0] * c.dir * e, c.c[1] + .3, c.c[2] + c.m[6] * c.dir * e); } fov = 62; stiff = 14; key += 'bore'; park = hit; }
     else { if (!park) this.swing(p, at, rt); this.free(p, at, 6); }
     this.set(key, p, at, fov, stiff, park, rt); this.shake(rt, park ? .8 : .5);
+  }
+  /* ---- the people who come to help: their own camera, and now and then the director's when the wreck lies still. The rescue says what is worth
+     seeing (jet/rescue-view.js); here the camera goes round it until nothing is in the way */
+  helpers(rt) {
+    const { G } = this, R = this.rescue?.(), T = this.train(), own = G.cam === 'rescue'; if (!R?.active || this.tape().on) { this.help = null; return false; } const s = T.time - R.t0; if (!own && !(G.cam === 'auto' && T.calm > 1 && s > 1 && s % 27 < 14)) { if (this.help) { this.help = null; G.cut = true; this.at = -99; } return false; }
+    const k = own ? G.view.rescue || 0 : 0; let v = this.host.helpShot(k); if (!v) { /* still on the road: beside the first of them, looking to where they are going */ const f = this.host.help(), x = R.x - f[0], z = R.z - f[2], l = hypot(x, z) || 1; if (!Number.isFinite(f[0]) || !own && s < 4) return false; v = l < 45 ? null : { p: [f[0] - x / l * 13 - z / l * 5, f[1] + 3.4, f[2] - z / l * 13 + x / l * 5], t: [f[0] + x / l * 8, f[1], f[2] + z / l * 8], fov: 50, id: 'road' }; if (!v) return false; }
+    const { p, camera } = this, t = this.t.set(...v.t), H = this.help ||= {}, id = k + String(v.id), cut = H.id !== id || G.cut; { const n = this.line().near(t.x, t.y, t.z, undefined, this.hq ||= {}), w = this.tunnel(n.s, 2) && abs(n.side) < 9 && n.up < 9; if (w) { this.help = null; return false; } }
+    const turn = (a, m, h, o) => { const x = v.p[0] - v.t[0], z = v.p[2] - v.t[2], c = cos(a) * m, n = sin(a) * m; o.set(v.t[0] + x * c - z * n, v.p[1] + h, v.t[2] + x * n + z * c); o.y = max(o.y, R.w.height(o.x, o.z) + 1.3); return o; };
+    if (cut || G.real - H.at > 1.2) { H.at = G.real; const cost = q => { const T3 = [t.x, t.y, t.z], P = [q.x, q.y, q.z]; let c = this.veil(q, t); if (this.host.inside(P, .6)) c += 40; if (this.buried(q, t)) c += 30; const u = this.world().solids?.cut?.(P, T3); if (u >= 0 && u < .9) c += u < .4 ? 9 : 4; for (const o of [R, ...R.late]) { for (const w of o.cars || []) if (!w.hid && w.x !== undefined) { const X = q.x - w.x, Z = q.z - w.z, d = hypot(X, Z); if (d < 5) c += 25; else for (const e of [.25, .5, .75]) if (hypot(lerp(q.x, t.x, e) - w.x, lerp(q.z, t.z, e) - w.z) < 2.4 && lerp(q.y, t.y, e) < w.y + 3.2) c += 5; } } return c; };
+      const now = cut ? 1e9 : cost(turn(H.a, H.m, H.h, this.x)); if (now > 6) { let b = 1e9, best = [0, 1, 0]; for (const h of [0, 2.2, 6]) { if (b < 4) break; for (const m of [1, .7, 1.35]) for (const a of [0, .45, -.45, .95, -.95, 1.6, -1.6, 2.4, -2.4, 3.1]) { const c = cost(turn(a, m, h, this.x)) + abs(a) * 1.1 + abs(m - 1) * 3 + h * .7; if (c < b) { b = c; best = [a, m, h]; } } } if (cut || b < now - 5) { [H.a, H.m, H.h] = best; H.jump = !cut; } } }
+    H.id = id; turn(H.a, H.m, H.h, p); if (cut || H.jump) { H.jump = false; camera.position.copy(p); } else camera.position.lerp(p, 1 - exp(-rt * 4)); camera.up.set(0, 1, 0); camera.lookAt(t); camera.fov = (v.fov || 50) * (camera.aspect < 1 ? 1.12 : 1); camera.near = .2; camera.updateProjectionMatrix(); this.focus.copy(t); this.look.copy(t); this.last.copy(t); this.shot = 'help' + id; G.cut = false; return true;
   }
   /* where to stand for a passing train: a prepared spot for as long as it sees the train, else beside the line */
   place(s, v) {
@@ -112,7 +131,7 @@ export class Cams {
     const e = G.cut ? 1 : 1 - exp(-rt * 2.2); S.a += (S.wa - S.a) * e; S.k += (S.wk - S.k) * e; turn(S.a, S.k, this.x); p.copy(this.x);
   }
   /* a standpoint near the wreck: tried all round, best view kept */
-  wreck(key, v) { if (this.stand?.key === key && !this.G.cut) return this.stand.p; const c = this.focus, V = this.hero().V, lead = new V3(c.x + V[0] * 1.6, c.y, c.z + V[2] * 1.6), r0 = [17, 10, 46][v] * clamp(.9 / this.camera.aspect, 1, 1.35), h0 = [2.6, 1.4, 8][v]; let best = null, bs = 1e9; for (let k = 0; k < 16; k++) for (const r of [r0, r0 * 1.5]) for (const h of [h0, h0 * 2.4]) { const a = k / 16 * 6.283 + this.n, p = new V3(lead.x + cos(a) * r, 0, lead.z + sin(a) * r); p.y = max(this.world().height(p.x, p.z), c.y - 2.5) + h; let q = this.veil(p, c) * 2 + this.veil(p, lead) + r * .02 + h * .06 - .8 * abs(sin(a - this.a)) - (cos(a - this.a) > .2 ? .7 : 0); if (this.hid(p.x, p.y, p.z, .4)) q += 60; if (this.timber(p.x, p.y, p.z)) q += 25; for (const b of this.train().cars) { const d = hypot(b.c[0] - p.x, b.c[2] - p.z); const u = abs((p.x - b.c[0]) * b.m[0] + (p.z - b.c[2]) * b.m[6]), y = abs((p.x - b.c[0]) * b.m[2] + (p.z - b.c[2]) * b.m[8]); if (u < 12.5 && y < 4) q += 16; else if (d < 12) q += .8; } if (q < bs) { bs = q; best = p; } } this.stand = { key, p: best }; return best; }
+  wreck(key, v) { if (this.stand?.key === key && !this.G.cut) return this.stand.p; const c = this.focus, V = this.hero().V, lead = new V3(c.x + V[0] * 1.6, c.y, c.z + V[2] * 1.6), r0 = [17, 10, 46][v] * clamp(.9 / this.camera.aspect, 1, 1.35), h0 = [2.6, 1.4, 8][v]; const all = []; for (let k = 0; k < 16; k++) for (const r of [r0, r0 * 1.5]) for (const h of [h0, h0 * 2.4]) { const a = k / 16 * 6.283 + this.n, p = new V3(lead.x + cos(a) * r, 0, lead.z + sin(a) * r); p.y = max(this.world().height(p.x, p.z), c.y - 2.5) + h; let q = this.veil(p, c) * 2 + this.veil(p, lead) + r * .02 + h * .06 - .8 * abs(sin(a - this.a)) - (cos(a - this.a) > .2 ? .7 : 0); if (this.hid(p.x, p.y, p.z, .4)) q += 60; if (this.timber(p.x, p.y, p.z)) q += 25; for (const b of this.train().cars) { const d = hypot(b.c[0] - p.x, b.c[2] - p.z); const u = abs((p.x - b.c[0]) * b.m[0] + (p.z - b.c[2]) * b.m[6]), y = abs((p.x - b.c[0]) * b.m[2] + (p.z - b.c[2]) * b.m[8]); if (u < 12.5 && y < 4) q += 16; else if (d < 12) q += .8; } all.push([q, p]); } /* the best of them that does not stand in the wreckage itself */ all.sort((a, b) => a[0] - b[0]); const best = (all.slice(0, 24).find(q => !this.buried(q[1], c)) || all[0])[1]; this.stand = { key, p: best }; return best; }
   /* is there still space to stand at the seat's end of this car? */
   roomy(c) { const { J, S } = c, P = c.soft ? S.p : c.ref, h = J.NA >> 1; for (const i of [J.NR * .8 | 0, J.NR * .6 | 0, J.NR >> 1]) { const a = J.ring[i][0] * 3, b = J.ring[i][h] * 3, q = J.ring[i][h >> 1] * 3, r = J.ring[i][J.NA - (h >> 1)] * 3; if (hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]) < 2.3 || hypot(P[q] - P[r], P[q + 1] - P[r + 1], P[q + 2] - P[r + 2]) < 2.2) return false; } return true; }
   direct(v, p, at, hit, now, s, sp, rt) {

@@ -49,7 +49,7 @@ Two names are close to the real world: the buttons "A320" and "Dolphin" are name
 - **Buildings** carry their own weight. Knock out enough columns and the floors above come down.
 - **People** sit in their seats, belted in, with arms and legs that swing. If the seat goes, they go with it.
 - **Crews** fly, and if asked to, they really try: they pick a runway or a field, lower the wheels and brake.
-- **Rescue** arrives after a crash: fire engines, ambulances, a van with cones, and an assessor in a very small car.
+- **Rescue** arrives after a crash: fire engines, ambulances, a van with cones, and an assessor in a very small car. How many depends on how many need help. Survivors leave by the doors, on slides or rafts where the aircraft has them; the press comes when the work is done.
 
 ## Words used in these documents
 

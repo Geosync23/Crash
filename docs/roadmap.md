@@ -21,7 +21,7 @@ None of this is in the version described here.
 - A low graphics mode in the menu
 - Saving cars' and ship's replays to files
 - The bottom bar and trays for cars and ship
-- Rescue crews in the cars' Downtown and in saved replays
+- Rescue crews in the cars' Downtown
 
 ## Known limitations
 
@@ -33,7 +33,6 @@ None of this is in the version described here.
 | Aircraft | Replay files stop working when the structure of that aircraft changes |
 | Aircraft | One strip of 640 by 160 m can be dug per crash; beyond it the ground is hard |
 | Aircraft | Terminal and tower do not break |
-| Aircraft | Rescue crews are missing from replays opened from a file |
 | Cars | Lamp posts and trees in Downtown do not break when a car hits them |
 | Cars | At most six vehicles and six obstacles |
 | Ship | A line in `ship-sim.js` is partly commented out by accident; see the gap in [physics.md](physics.md) |

@@ -7,7 +7,7 @@ import { SPEC, LAY, PROF, nose } from './fleet-bullet.js';
 import { light, type, holder, panes, shape, ends, STAND, outside, bent, ring, sideOf, box, cyl, pad, pill, glow, col, COL as C } from './look-kit.js';
 
 const F = LAY.floor, pearl = '#eceeec', night = '#0f1a26', violet = '#2b2a63', deep = '#1d1c47', coral = '#ff5b3a', grey = '#8f979b', bone = '#e4dfd2';
-const NAME = 'PREMATURE EXPRESS', R = Math.random;
+const NAME = 'PREMATURE EXPRESS', R = () => Math.random() /* looked up each time, so that a build can be repeated from a number */;
 
 /* ---- windows: middle and half width ---- */
 const row = (a, b, n, w) => Array.from({ length: n }, (_, i) => [a + (b - a) * i / (n - 1), w]);

@@ -7,6 +7,8 @@ import { centre, slope, height, EDGE, WALL, END, RAMPS } from './lay.js';
 import { forecast } from '../cams/predict.js';
 const { abs, min, max, hypot, sqrt, floor, cos, sin, atan } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const LANE = 1, BODY = 2, FIXED = 4, THIN = new Set(['lamp', 'leg']);
+/* does a standing piece of the sound barrier lie between two points of the ground? */
+export const walled = (S, ax, az, bx, bz) => { if (!S.wallStands) return false; for (const s of [-1, 1]) { const f = (x, z) => (z - centre(x)) * s - WALL, a = f(ax, az), b = f(bx, bz); if (a * b >= 0) continue; const u = a / (a - b); if (S.wallStands(ax + (bx - ax) * u, s)) return true; } return false; };
 export class RoadHost {
   constructor(get) { this.get = get; this.K = 1; this.doc = [125, 95, 70, 50]; this.phone = [24, 18, 34, 44]; this.hill = [48, 62, 80]; this.clear(); }
   clear() { this.fT = -9; this.F = []; this.B = null; this.mid = undefined; this.Lt = NaN; }
@@ -40,6 +42,9 @@ export class RoadHost {
     B.n = n; return forecast(B, sec);
   }
   past(sec) { const { S, tape } = this.get(), now = tape.on ? tape.t : S.time, L = tape.bangs, out = []; for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; if (q.t > now) continue; if (q.t < now - max(sec, 0) || out.length > 60) break; out.push({ t: q.t, x: q.x, y: q.y, z: q.z, e: min(q.dv, 20), a: q.i, b: q.b ?? -1 }); } return out.reverse(); }
+  /* the crews' own director (jet/rescue-view.js), as soon as there is something to direct; until then the vehicles on their way */
+  helpShot() { const { rescue: r, S } = this.get(); return r?.active ? r.view(0, S.time) : null; }
+  walled(a, b) { return walled(this.get().S, a[0], a[2], b[0], b[2]); }
   help() { const r = this.get().rescue; return r?.active ? r.focus() : null; }
   /* ---- the land */
   ground(x, z) { return height(x, z); }

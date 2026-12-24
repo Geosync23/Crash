@@ -99,8 +99,17 @@ function blame(c) {
     if (h.sent?.(true)) to = h.star(); if (to >= 0 && to !== s.id && h.at(to)) { s.id = to; s.since = c.real; } }
   if (!this.shot.name) { this.newShot('blame'); this.shot.name = 'blame'; }
   q = this.aim(s.id, 3); const u = this.dir(q), side = this.side, K = h.K, slow = soft(1 - q.speed / 8); s.w = (s.w || 0) + c.rt * .05 * c.speed;
-  /* nothing to see from here: walk round until there is */ if (c.real >= (s.look || 0)) { s.look = c.real + .2; const w = h.ray(this.m.p, [q.x, q.y + q.high * .4, q.z], q.group, 0); s.blind = w > .5 ? min(2, (s.blind || 0) + .2) : max(0, (s.blind || 0) - .4); } s.go = (s.go || 0) + ((s.blind > .7 ? .55 : 0) - (s.go || 0)) * (1 - exp(-c.rt * 2)); s.w += s.go * c.rt;
-  const R = (12 + q.len * .7 + 3 * slow) * (c.aspect < 1 ? 1.25 : 1), a0 = atan2(u[1], u[0]) + PI - .62 * side; s.a = s.a === undefined ? a0 : s.a + clamp(near(a0 - s.a), -.5, .5) * (1 - exp(-c.rt * .8)); const a = s.a + s.w * side, y = (4.4 + q.high * .7 + 1.6 * slow) * (K < 1.5 ? 1 : sqrt(K)), g = h.ground(q.x, q.z), P = [q.x + cos(a) * R, g + y + max(0, q.y - q.high * .6 - g - 1.2 * K), q.z + sin(a) * R];
+  const R = (12 + q.len * .7 + 3 * slow) * (c.aspect < 1 ? 1.25 : 1), a0 = atan2(u[1], u[0]) + PI - .62 * side, first = s.a === undefined;
+  s.a = first ? a0 : s.a + clamp(near(a0 - s.a), -.5, .5) * (1 - exp(-c.rt * .8));
+  const y = (4.4 + q.high * .7 + 1.6 * slow) * (K < 1.5 ? 1 : sqrt(K));
+  const spot = w => { const a = s.a + w * side, x = q.x + cos(a) * R, z = q.z + sin(a) * R, g = h.ground(q.x, q.z); return [x, g + y + max(0, q.y - q.high * .6 - g - 1.2 * K), z]; };
+  /* nothing to see from here: start on a side with a clear view, and later walk round to the nearest one */
+  const goal = [q.x, q.y + q.high * .4, q.z], far = o => { let w = abs(o) * .2; const A = spot(s.w + o); for (const t of [0, .7]) w += h.ray([A[0] + q.v[0] * t, A[1], A[2] + q.v[2] * t], [goal[0] + q.v[0] * t, goal[1], goal[2] + q.v[2] * t], q.group, t); return w + (h.inside(A, 1.2, 0) ? 1 : 0); };
+  const best = () => { let b = 1e9, r = 0; for (const o of [0, .4, -.4, .8, -.8, 1.3, -1.3, 1.9, -1.9, 2.6]) { const w = far(o); if (w < b) { b = w; r = o; } if (b < abs(o) * .2 + .01) break; } return r; };
+  if (first) { s.w += best(); s.to = 0; }
+  if (c.real >= (s.look || 0)) { s.look = c.real + .2; const w = h.ray(this.m.p, goal, q.group, 0); s.blind = w > .5 ? min(2, (s.blind || 0) + .2) : max(0, (s.blind || 0) - .4); if (s.blind > .5 && abs(s.to || 0) < .05) s.to = best(); }
+  { const v = clamp((s.to || 0) * 1.6, -.9, .9); s.go = (s.go || 0) + (v - (s.go || 0)) * (1 - exp(-c.rt * 3)); s.w += s.go * c.rt; s.to = (s.to || 0) - s.go * c.rt; }
+  const P = spot(s.w);
   const look = [q.x, q.y + q.high * .2, q.z], d = dist(P, q.p); this.lead(look, q, P, d, 52, .18); this.shot.cv ||= q.v.slice(); return { pos: P, look, fov: c.aspect < 1 ? 62 : 52, vel: this.carry(q), stiff: 1.9, turn: 95, quick: 6.5, group: q.group, ride: 1, see: q.p, pad: 1.7 };
 }
 

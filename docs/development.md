@@ -24,8 +24,11 @@ npm install --no-save three@0.180.0 @fontsource-variable/archivo@5.3.1
 |---|---|
 | `docs/tools/check.mjs` | does every module parse? |
 | `docs/tools/headless.mjs` | fly and crash an aircraft without graphics, print a report and a checksum |
+| `docs/tools/evac.mjs` | empty an undamaged aircraft without graphics: how long, how close, who is stuck |
 | `docs/tools/charge.mjs` | the same with everything loose aboard: sets off cargo charges or a failure, counts what came out through closed metal, watches energy and times |
 | `docs/tools/shot.mjs` | drive the real game in Chromium without a graphics card, take pictures, profile |
+| `docs/tools/triangles.js` | runs inside the page: draw calls and triangles of one picture, with the dearest meshes, shadows apart |
+| `docs/tools/pop.js` | runs inside the page of an aircraft: a slow camera move, drawn as in the game and in full, to find anything that jumps |
 | `docs/tools/ship-rescue.mjs` | sink the ship without graphics and count whom the rescue service fetches |
 | `docs/tools/solver.mjs` | compare or rebuild the WebAssembly solvers |
 
@@ -79,6 +82,7 @@ __jet.setTs('1'); __jet.fail('fire'); step(8); __jet.tick(1e-5);   // the last c
 
 - `tick(rt)` takes real seconds; the time scale turns them into simulated seconds. Set it with `setTs('1')` when counting.
 - `G.noDraw` skips the drawing in aircraft and ship. For the cars replace `__tl.stage.render` for the time being.
+- `SEED=3` in front of `shot.mjs` gives the same flight every time, and the same accident up to the moment of impact. Afterwards two runs drift apart slightly.
 - `G.locked = true` stops the loop from dropping steps on a slow machine. The aircraft set it in manual mode; for the cars set it yourself. `shot.mjs` does.
 - With 3D smoke, set `__jet.vol.wait = 0` before a picture, or the smoke grid may be an old one.
 - `G.first >= 0` (aircraft, cars) and `M.hit >= 0` (ship) mean that the crash has begun.

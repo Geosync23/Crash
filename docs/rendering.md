@@ -18,6 +18,7 @@ In the aircraft and ship modes the bloom shader is patched so that one broken pi
 
 - Node positions, damage and soot go into one small float texture; which nodes a sheet has, and which edges are torn, into another. Both are uploaded when they change.
 - Each sheet carries its own piece of the true curved surface. The vertex shader bends it with the three nodes, so the hull is smooth while whole and creased once bent.
+- Windows are cut where the distance to the edge of the pane changes sign. That distance, in metres, is in the alpha channel of the relief picture (`src/jet/craft/glass.js`), so the outline is smooth however small the paint is; cutting where the painted glass begins gave notches on a phone. A new aircraft calls `etch()` at the end of `atlas()`. The trains still cut by the painted picture.
 - The fragment shader cuts torn edges ragged and shows bare metal there. Seen from inside it draws ribs, primer or cabin panels.
 - Paint comes from two canvas textures made at load time by the craft's `atlas()`: colour, and relief, roughness and metal. A window is a spot with very low roughness in that texture and is cut out, so one looks through.
 - The ship's planks, rivets and windows are computed in the shader; only lettering is a texture.
@@ -29,8 +30,9 @@ Cars work differently: each vertex is bound to a cell of eight nodes, looked up 
 | What | How |
 |---|---|
 | Seats, bags, people | one mesh; each vertex looks up the place of its item in a texture |
-| Rivets, scraps, glass, clods | one instanced mesh per kind |
-| Rescue vehicles and crews | one mesh with "bones" in a texture |
+| Rivets, scraps, glass, clods | one instanced mesh per kind; on a phone a plain shape, plus one small mesh each for the few rivets, scraps and clods near the camera |
+| Rescue vehicles and crews | one mesh with "bones" in a texture, for each of the three parties; coarser people below high quality |
+| Evacuation | one such mesh for doors, stairs and the light walking figures (30,000 triangles in the A320), one for all slides; everybody else walks in the cargo mesh |
 | A building | one mesh; every part it can lose is an element with its own place |
 | The sleeping town | one mesh for all buildings; damaged and nearby ones get their own |
 | Trees | instanced models nearby, pictures from an atlas further away |
@@ -114,6 +116,30 @@ __jet.R3.info.render.calls; __jet.R3.info.render.triangles
 ```
 
 after a picture has been drawn (see [development.md](development.md)). The counter is reset just before the composer runs, so it covers all passes of one picture, shadows included. For comparison, a crash of the jet in the farm valley at `q=low` showed 44 calls and about 600,000 triangles.
+
+### Fewer triangles on a phone
+
+Two files choose which triangles are sent; neither touches a simulation. Both work below `q=high` only, and their top comments explain how.
+
+- `src/jet/herd.js` for meshes that hold many things, each with its place in a texture: what is hidden or outside the picture is not sent, what is far away is sent in a coarser version, and only what reaches the shadow map throws a shadow. Used for the cargo of the aircraft and for the rescue (`new Kit(true)`) in the aircraft, train and highway modes. A mode has to set `tend.on` and call `tend(camera, height, sun)` before each picture. The ship does not, so its meshes are sent whole.
+- `src/jet/lean.js` for the aircraft: skin, rivets, scraps, clods, and the rules for what sits inside a closed hull.
+
+Measured at `q=phone`, 390 x 844, shadows and rescue included, one picture each:
+
+| Triangles | before | now |
+|---|---|---|
+| Jet, cruise / after a crash | 185,000 / 649,000 | 82,000 / 181,000 |
+| A320, cruise / after a crash | 494,000 / 1,285,000 | 130,000 / 345,000 |
+| Dolphin, cruise / after a crash | 186,000 / 579,000 | 82,000 / 209,000 |
+| Commuter train, after a crash | 377,000 | 297,000 |
+| Bullet train in the mountains, after a crash | 400,000 | 322,000 |
+| Highway, with the rescue | 357,000 | 222,000 |
+
+Aircraft crashes differ a little from run to run, so those rows are not the same accident to the last piece. Up to three draw calls are added while rivets, scraps or clods look large. Choosing takes 0.05 to 0.2 ms a picture, up to 5 ms in a single one after a cut in the A320.
+
+A new kind of thing needs no work: its coarser versions are made from it. Keep its parts separate in `TYPES`, because corners are merged within a part only. Grass (`_inView` in `world.js`) is sent only for the part of the lawn the picture covers, in every mode and quality.
+
+List the dearest meshes of a picture with `docs/tools/triangles.js`. Look for popping with `docs/tools/pop.js`: it moves the camera in small steps, draws each step as in the game and in full (`tend.full`), and reports the largest spot that changes at once. It should stay below about 150 pixels at 390 x 600.
 
 ## Known gaps
 

@@ -11,7 +11,7 @@
 import { Load } from './load.js';
 import { TYPES } from '../jet/debris.js';
 import { shed } from './wagons.js';
-const { hypot, min, max, abs, sqrt, floor } = Math, R = Math.random, rr = (a, b) => a + (b - a) * R();
+const { hypot, min, max, abs, sqrt, floor } = Math, R = () => Math.random() /* looked up each time, so that a build can be repeated from a number */, rr = (a, b) => a + (b - a) * R();
 const turn = (q, x, y, z, o) => { const a = 2 * (q[1] * z - q[2] * y), b = 2 * (q[2] * x - q[0] * z), c = 2 * (q[0] * y - q[1] * x); o[0] = x + q[3] * a + q[1] * c - q[2] * b; o[1] = y + q[3] * b + q[2] * a - q[0] * c; o[2] = z + q[3] * c + q[0] * b - q[1] * a; return o; };
 const A = [0, 0, 0], B = [0, 0, 0], N = [0, 1, 0], M = 1023, hash = (x, y, z) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & M;
 

@@ -61,10 +61,12 @@ Two classes are called `World`. The one in `src/physics.js` is the cars' soft-bo
 | `src/jet/basin.js`, `swell.js`, `ripples.js`, `flotsam.js` | Shared by both waters: one surface height, waves, live ripples round a crash, floating pieces |
 | `src/jet/airport.js`, `city.js`, `city-plan.js`, `town-shade.js` | The airfield and the town |
 | `src/jet/building.js`, `building-look.js`, `barn.js`, `rubble.js` | Things that collapse |
+| `src/jet/herd.js`, `lean.js` | Fewer triangles on a phone: things aboard and the rescue; skin and small pieces of the aircraft |
 | `src/jet/debris.js`, `people.js`, `walls.js` | Loose pieces, cargo, passengers, and what keeps them inside |
 | `src/jet/rub.js` | Contact between pieces of one aircraft in the air |
 | `src/jet/charge.js` | Cargo charges |
-| `src/jet/rescue*.js` | Emergency services |
+| `src/jet/rescue*.js` | Emergency services: `rescue.js` first crews, `rescue-late.js` police, press, investigators, `rescue-tape.js`, `rescue-care.js` medics, `rescue-view.js` camera |
+| `src/jet/evac.js`, `ways-out.js`, `triage.js` | The people aboard after a crash: who is well, where the exits are, how they leave |
 | `src/jet/tape.js`, `tape-file.js` | Recorder, replay files, library |
 | `src/jet/cams.js`, `sight.js`, `follow.js` | Camera styles, line of sight, which piece to follow |
 | `src/jet/deck.js`, `panel.js`, `stick.js`, `touch.js`, `tune.js` | Bottom bar, menu, flying controls, touch damage, physics settings |
