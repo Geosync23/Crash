@@ -1,6 +1,6 @@
 /* A camera you put where you like. Four places for each mode, kept between visits.
 
-     const L = new Places(name)            L.list  up to four: { on, p, d, up, fov, track, slow }
+     const L = new Places(name, on)          L.list  up to four: { on, p, d, up, fov, track, slow }
      L.at          number of the one in use, or -1        L.setting   true while the person is still flying it into position
      L.begin()     start putting up another one           L.set(host, id, p, d, fov)   "Set here"
      L.use(n)   L.change(key, value)   L.zoom(k)   L.forget()
@@ -10,7 +10,7 @@ import { hypot, clamp, add, dist, spring } from './kit.js';
 import { mounted } from './styles.js';
 export const MOST = 4;
 export class Places {
-  constructor(name) { this.key = 'tl-places-' + name; let L = []; try { L = JSON.parse(localStorage.getItem(this.key)) || []; } catch { } this.list = (Array.isArray(L) ? L : []).filter(q => q && [q.p, q.d].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) && q.fov > 1 && q.fov < 120).slice(0, MOST); this.at = this.list.length ? 0 : -1; this.setting = !this.list.length; this.on = 'ground'; }
+  constructor(name, on = 'ground') { this.key = 'tl-places-' + name; let L = []; try { L = JSON.parse(localStorage.getItem(this.key)) || []; } catch { } this.list = (Array.isArray(L) ? L : []).filter(q => q && [q.p, q.d].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) && q.fov > 1 && q.fov < 120).slice(0, MOST); this.at = this.list.length ? 0 : -1; this.setting = !this.list.length; this.on = on; }
   get cur() { return this.list[this.at]; }
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.list)); } catch { } }
   begin() { this.setting = true; }

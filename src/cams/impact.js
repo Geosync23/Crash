@@ -53,7 +53,7 @@ function target(S, c, ab) {
 function place(S, g, c, ab) {
   const h = S.host, A = h.at(g.a), B = h.at(g.b), K = h.K, f = A && B ? (hypot(A.vx, A.vz) > hypot(B.vx, B.vz) ? A : B) : A || B; if (!f) return null; const u = atan2(f.vz, f.vx), big = max(A?.len || 0, B?.len || 0), P0 = [g.x, g.y + .5, g.z]; let best = null, bs = 1e9;
   for (const [a, r0, y] of ab ? ABOVE : CLOSE) for (const sd of [S.side, -S.side]) {
-    const r = r0 * K + (ab ? big * .8 : max(0, big - 5 * K) * .45), x = g.x + cos(u + a * sd) * r, z = g.z + sin(u + a * sd) * r, P = [x, max(h.ground(x, z), ab ? -99 : g.y - 3) + (ab ? y * K + big * .5 : y), z]; let w = (ab ? 0 : max(0, y - 1.5) * .3) + (sd !== S.side ? .8 : 0) + S.rnd() * .4; if (h.far?.(P)) w += 30;
+    const r = r0 * K * (h.room || 1) + (ab ? big * .8 : max(0, big - 5 * K) * .45), x = g.x + cos(u + a * sd) * r, z = g.z + sin(u + a * sd) * r, P = [x, max(h.ground(x, z), g.y - 3) + (ab ? y * K + big * .5 : y), z]; let w = (ab ? 0 : max(0, y - 1.5) * .3) + (sd !== S.side ? .8 : 0) + S.rnd() * .4; if (h.far?.(P)) w += 30;
     for (const k of [0, .3, .6, .85, 1, 1.25, 1.5]) if (h.inside(P, ab ? 2 : 1.3, g.t * k)) w += k > 1.1 ? 3 : 6; for (const k of [.35, .75, 1]) w += h.ray(P, k < 1 && f ? add([f.x, f.y + f.high * .3, f.z], [f.vx, 0, f.vz], g.t * k) : P0, f.group, g.t * k) * (k === 1 ? 6 : 1.4); w += S.clutter(P, P0, g.t, f.group) * 1.2; if (w < bs) { bs = w; best = P; }
   }
   return { P: best, w: bs, f: hypot(A?.vx || 0, A?.vz || 0) > hypot(B?.vx || 0, B?.vz || 0) || !B ? g.a : g.b };
@@ -95,16 +95,17 @@ function blame(c) {
   if (stay > 1.6) { let to = -1;
     for (const p of h.past(1.1)) if (p.t > (s.t0 ?? -9) && (p.a === s.id || p.b === s.id)) { const o = p.a === s.id ? p.b : p.a, O = o >= 0 && h.at(o); if (O && hypot(O.vx, O.vz) > v + .5) { to = o; s.t0 = p.t; } }
     if (to < 0 && v < 2.5 && stay > 3) { let b = 1e9; for (const p of [...h.next(3), ...h.past(1.5)]) { const d = hypot(p.x - q.x, p.z - q.z), id = [p.a, p.b].map(i => [i, i >= 0 && h.at(i)]).filter(i => i[1]).sort((x, y) => hypot(y[1].vx, y[1].vz) - hypot(x[1].vx, x[1].vz))[0]; if (id && id[0] !== s.id && d < b && d < 36 * h.K && hypot(id[1].vx, id[1].vz) > 4) { b = d; to = id[0]; } } }
+    if (to < 0 && v < 2.5 && stay > 3) { let b = 7; for (const i of h.all()) { const o = i !== s.id && h.at(i), w = o ? hypot(o.vx, o.vz) - hypot(o.x - q.x, o.z - q.z) / (9 * h.K) : 0; if (w > b) { b = w; to = i; } } }
     if (h.sent?.(true)) to = h.star(); if (to >= 0 && to !== s.id && h.at(to)) { s.id = to; s.since = c.real; } }
   if (!this.shot.name) { this.newShot('blame'); this.shot.name = 'blame'; }
   q = this.aim(s.id, 3); const u = this.dir(q), side = this.side, K = h.K, slow = soft(1 - q.speed / 8); s.w = (s.w || 0) + c.rt * .05 * c.speed;
-  const R = (12 + q.len * .7 + 3 * slow) * (c.aspect < 1 ? 1.25 : 1), a0 = atan2(u[1], u[0]) + PI - .62 * side; s.a = s.a === undefined ? a0 : s.a + clamp(near(a0 - s.a), -.5, .5) * (1 - exp(-c.rt * .8)); const a = s.a + s.w * side, y = (4.4 + q.high * .7 + 1.6 * slow) * (K < 1.5 ? 1 : sqrt(K)), P = [q.x + cos(a) * R, h.ground(q.x, q.z) + y, q.z + sin(a) * R]; if (q.y > P[1] + 6) P[1] = q.y + y * .5;
+  const R = (12 + q.len * .7 + 3 * slow) * (c.aspect < 1 ? 1.25 : 1), a0 = atan2(u[1], u[0]) + PI - .62 * side; s.a = s.a === undefined ? a0 : s.a + clamp(near(a0 - s.a), -.5, .5) * (1 - exp(-c.rt * .8)); const a = s.a + s.w * side, y = (4.4 + q.high * .7 + 1.6 * slow) * (K < 1.5 ? 1 : sqrt(K)), g = h.ground(q.x, q.z), P = [q.x + cos(a) * R, g + y + max(0, q.y - q.high * .6 - g - 1.2 * K), q.z + sin(a) * R];
   const look = [q.x, q.y + q.high * .2, q.z], d = dist(P, q.p); this.lead(look, q, P, d, 52, .18); this.shot.cv ||= q.v.slice(); return { pos: P, look, fov: c.aspect < 1 ? 62 : 52, vel: this.carry(q), stiff: 1.9, turn: 95, quick: 6.5, group: q.group, ride: 1, see: q.p, pad: 1.7 };
 }
 
 /* what there is to see while nothing happens: a slow three-quarter view, shared by the two above */
 export function calm(c, ab) {
-  if (!this.shot.name) { const b = story(this, c), id = b ? b.id : this.host.star(); this.jump = true; const q = this.aim(id); if (!q) return null; this.begin(q, ab ? ['crane', 'high'] : ['fly', 'high', 'bank']); this.s.id = id; }
+  if (!this.shot.name) { const b = story(this, c), id = b ? b.id : this.host.star(); this.jump = true; const q = this.aim(id); if (!q) return null; this.begin(q, this.host.quiet || (ab ? ['crane', 'high'] : ['fly', 'high', 'bank'])); this.s.id = id; }
   else if (this.kind === 'close' || this.kind === 'above' || this.age > 8) { this.shot = {}; return calm.call(this, c, ab); }
   if (!this.host.at(this.s.id)) this.s.id = this.host.star(); const q = this.aim(this.s.id); return q && this.hold(q);
 }

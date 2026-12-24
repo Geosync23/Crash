@@ -5,12 +5,7 @@
 // len, aspect, height(x, z), plants(x, z, r), blocked(L, x, z, tx, tz), solid(x, y, z), S, J, cargo, other, smash, cut }.
 // The subject moves at 90 m/s and frames are never equally long, so nothing here chases it: a camera is either fixed to the
 // ground, or fixed to the subject plus an offset, and only offsets are eased. That is what keeps the picture steady.
-export const STYLES = [
-  { id: 'doc', name: 'Long lens', hint: 'A patient documentary crew, a very long way off.' }, { id: 'phone', name: 'Bystander', hint: 'Somebody with a phone and no training.' },
-  { id: 'news', name: 'News chopper', hint: 'Circling. Always circling.' }, { id: 'action', name: 'Action film', hint: 'Low, close, tilted and in a hurry.' },
-  { id: 'cctv', name: 'Security', hint: 'Bolted to a pole. Does not care.' }, { id: 'wreck', name: 'Wreck cam', hint: 'Bolted to a part. The part may leave.' },
-  { id: 'seat', name: 'Passengers', hint: 'From seat to seat, then out with the luggage.' }, { id: 'top', name: 'Investigator', hint: 'Straight down, north up, no opinion.' },
-  { id: 'take', name: 'One take', hint: 'A single shot from cruise to claim.' }];
+import { STYLES } from '../cams/list.js'; export { STYLES };
 const { sin, cos, tan, atan, atan2, hypot, abs, min, max, exp, PI, floor, sqrt } = Math, D = PI / 180, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, mix = (a, b, t) => a + (b - a) * t, soft = t => { t = clamp(t); return t * t * (3 - 2 * t); }, near = a => atan2(sin(a), cos(a));
 const wob = (t, k) => (sin(t * 1.31 + k) + .6 * sin(t * 2.17 + k * 2.3) + .4 * sin(t * 3.73 + k * 4.1)) / 2;
 let s = {}; const out = { pos: [0, 0, 0], look: [0, 0, 0], up: [0, 1, 0], fov: 45, cut: false, tag: '', seat: undefined, view: undefined, clear: false, fits: false, key: '' };

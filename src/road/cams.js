@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { Studio } from '../cams/studio.js';
 import { Places } from '../cams/place.js';
+import { wear, setHere } from '../cams/wear.js';
 import { STYLES, DIRECTORS, row, STYLED } from '../cams/list.js';
 import { centre, height, laneD } from './lay.js';
 import { RoadHost } from './cam-host.js';
@@ -23,7 +24,7 @@ export class Cams {
   /* the free camera takes over from where the lens is now, unless that is too far away or too close to turn around anything */
   freeing(was) { const on = this.free; this.o.enabled = on; if (this.name === 'place') this.setTrack(this.places.on === 'ride'); if (!on || was) return; this.o.target.copy(this.focus); const d = this.c.position.distanceTo(this.focus); if (d > 170 || d < 4) this.c.position.copy(this.focus).add(this.t.set(-22, 13, 20)); this.c.up.set(0, 1, 0); }
   placing() { const was = this.wasFree; this.cut = true; this.freeing(was && this.free); this.wasFree = this.free; }
-  setHere() { const c = this.c, d = c.getWorldDirection(this.t); const ok = this.places.set(this.host, this.ctx().hero, c.position.toArray(), d.toArray(), c.fov); if (ok) { this.o.enabled = false; this.cut = true; } return ok; }
+  setHere() { const ok = setHere(this.c, this.places, this.host, this.ctx().hero, this.t); if (ok) { this.o.enabled = false; this.cut = true; } return ok; }
   setTrack(on) { this.track = on; this.o.enablePan = !on; this.o.maxDistance = on ? 260 : 700; }
   subject() { return this.free ? this.ctx().hero : this.crew.point || this.crew.subject; }
   kindName() { return this.crew.kind; }
@@ -32,7 +33,7 @@ export class Cams {
     const c = this.ctx(), { rt, real, S } = c, cam = this.c; cam.position.sub(this.jolt); this.jolt.set(0, 0, 0); this.slow = 0; this.tag = ''; this.driver = null; this.cutNow = false; this.wasFree = this.free;
     if (this.free) { this.follow(c, cam); this.cut = false; this.shake(c, .5); return; } this.was = null;
     if (this.cut) { this.crew.cut(); this.cut = false; } const f = { rt, real, now: c.now, speed: c.slow, aspect: cam.aspect, look: this.look }; let q = this.crew.frame(this.name, this.view, f); if (!q) { this.crew.cut(); q = this.crew.frame('chase', 0, f) || this.crew.frame('auto', 0, f); if (!q) return; }
-    this.slow = q.slow; this.tag = q.tag; this.cutNow = q.cut; cam.position.set(...q.p); if (q.q) cam.quaternion.set(...q.q); else { cam.up.set(...q.u); cam.lookAt(this.t.set(q.p[0] + q.d[0], q.p[1] + q.d[1], q.p[2] + q.d[2])); if (q.r) cam.rotateZ(q.r); } if (q.q && (this.name === 'inside' || this.name === 'seat')) this.driver = [q.who, q.seat?.n ?? -1]; cam.fov = q.f; cam.updateProjectionMatrix();
+    this.slow = q.slow; this.tag = q.tag; this.cutNow = q.cut; wear(cam, q, this.t); if (q.q && (this.name === 'inside' || this.name === 'seat')) this.driver = [q.who, q.seat?.n ?? -1];
     const s = this.crew.S; if (s) { const k = q.cut ? 1 : 1 - exp(-rt * (this.focus.distanceTo(this.t.set(s.x, s.y, s.z)) > 60 ? 20 : 7)); this.focus.lerp(this.t.set(s.x, s.y, s.z), k); if (this.name === 'drone' && this.view === 1) this.focus.set(q.p[0] + q.d[0] * 24, 0, q.p[2] + q.d[2] * 24); } this.shake(c, this.name === 'top' || this.name === 'news' || this.name === 'over' ? 0 : q.q ? .7 : .8);
   }
   /* have everything thought through once before it matters, so that the first cut in earnest does not stutter */
