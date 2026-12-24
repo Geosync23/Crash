@@ -30,7 +30,7 @@ export class World {
   }
   reset() {
     this.nn = 0; this.nb = 0; this.nt = 0; this.parts = []; this.wheels = []; this.statics = []; this.bodies = [];
-    this.time = 0; this.tick = 0; this.due = 0; this.per = 4; this.pn = 0; this.broken = []; this.ev = []; this.impact = 0; this.impactAt = [0, 0, 0]; this.impactMax = 0;
+    this.time = 0; this.tick = 0; this.due = 0; this.per = 4; this.pn = 0; this.town = null; this.broken = []; this.ev = []; this.impact = 0; this.impactAt = [0, 0, 0]; this.impactMax = 0;
     this.plastic = 0; this.dmg.fill(0);
   }
   addPart(o) { const q = { car: null, n0: this.nn, n1: this.nn, t0: this.nt, t1: this.nt, loose: -1, box: [0, 0, 0, 0, 0, 0], vel: [0, 0, 0], ...o }; q.id = this.parts.length; this.parts.push(q); return q; }
@@ -65,6 +65,7 @@ export class World {
     this.solveBeams(h);
     this.solveGround(h);
     if (this.statics.length) this.solveStatics(h);
+    if (this.town) this.town.contact(this);
     if (this.pn) this.solvePairs(h);
     const cd = this.calm ? .985 : 1; for (let i = 0, n = nn * 3; i < n; i++) p[i] += (v[i] *= cd) * h;
     this.moveBodies();

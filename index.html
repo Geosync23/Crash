@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Total Loss crash lab</title>
-<meta name="claude:search" content="Total Loss is a 3D crash simulator game with real-time soft-body physics. Fly, land or sabotage a private jet, an airliner or a helicopter over farmland, mountains, the ocean or a small city whose buildings collapse: engine fires, lost wings, goose strikes, missiles, runway and mid-air collisions, damage by hand, with rescue crews and saved replays. Place cars, walls and ramps in a test hall and watch metal crumple and glass shatter, or steam an expedition ship into an iceberg and watch it flood and sink, then read the pink insurance claim form.">
+<meta name="claude:search" content="Total Loss is a 3D crash simulator game with real-time soft-body physics. Fly, land or sabotage a private jet, an airliner or a helicopter over farmland, mountains, the ocean or a small city whose buildings collapse: engine fires, lost wings, goose strikes, missiles, runway and mid-air collisions, damage by hand, with rescue crews and saved replays. Crash cars in a test hall or through the shop fronts of a small city and watch metal crumple and glass shatter, or steam an expedition ship into an iceberg and watch it flood and sink, then read the pink insurance claim form.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap">
@@ -19,7 +19,7 @@
 <div id="setup" hidden>
   <aside id="inspect" class="sheet" hidden></aside>
   <div class="dock">
-    <div class="lists"><div class="strip" id="tests" role="group" aria-label="Test set-ups"></div><div class="strip add" id="palette" role="group" aria-label="Add to the floor"></div></div>
+    <div class="lists"><div class="strip place" role="group" aria-label="Place"><button data-place="hall" aria-pressed="true">Test hall</button><button data-place="town">Downtown</button></div><div class="strip" id="tests" role="group" aria-label="Test set-ups"></div><div class="strip add" id="palette" role="group" aria-label="Add to the floor"></div></div>
     <div class="go"><div><output id="when"></output><button id="belts" aria-pressed="true">Seat belts on</button></div><button id="go">Start</button></div>
   </div>
 </div>

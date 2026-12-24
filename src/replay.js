@@ -48,12 +48,12 @@ export class Replay {
 
   // ---- entering and leaving --------------------------------------------------
   enter() {
-    const { W, G, sparks, smoke } = this.c; const n = W.nn; this.force = true; this.tick(); this.frags(W.time, true); this.on = true;
+    const { W, G, sparks, smoke } = this.c; const n = W.nn; this.force = true; this.tick(); this.frags(W.time, true); this.on = true; this.c.G.town && this.town?.enter();
     this.live = { p: W.p.slice(0, n * 3), dmg: W.dmg.slice(0, n), time: W.time, wh: this.wheels().map(w => [w.ang, w.r, w.on]), cars: G.cars.map((q, i) => ({ bags: q.bags, hitAt: q.hitAt, pane: q.paneState.slice(), att: q.attOn.slice(), soot: G.views[i].uni.uSoot.value })), bodies: W.bodies.map(b => [b.p.slice(), b.q.slice()]), fr: this.sets().map(F => [F.p.slice(), F.q.slice(), F.on.slice(), F.awake]), sp: [sparks.p.slice(), sparks.v.slice(), sparks.l.slice(), sparks.i], sm: smoke.P, G: { first: G.first, firstReal: G.firstReal, boomReal: G.boomReal, boomP: G.boomP, shock: G.shock, shake: G.shake, ts: G.ts, tsUser: G.tsUser, real: G.real } };
     smoke.P = []; this.firstT = G.first; this.N = this.sets().reduce((a, F) => a + F.n, 0); this.base = new Float32Array(this.N * 7); this.at = new Int32Array(this.N); this.t = 1e9; this.want = Math.max(this.T[0], this.firstT >= 0 ? this.firstT - .8 : 0); this.hold = false;
   }
   exit() { // finish the tape, then put back the exact live state
-    this.discrete(1e9); const { W, G, sparks, smoke } = this.c, L = this.live; W.p.set(L.p); W.dmg.set(L.dmg); W.time = L.time; this.wheels().forEach((w, i) => { [w.ang, w.r, w.on] = L.wh[i]; }); G.cars.forEach((q, i) => { const c = L.cars[i]; q.bags = c.bags; q.hitAt = c.hitAt; q.paneState.set(c.pane); q.attOn.set(c.att); G.views[i].uni.uSoot.value = c.soot; });
+    this.discrete(1e9); const { W, G, sparks, smoke } = this.c, L = this.live; G.town && this.town?.exit(); W.p.set(L.p); W.dmg.set(L.dmg); W.time = L.time; this.wheels().forEach((w, i) => { [w.ang, w.r, w.on] = L.wh[i]; }); G.cars.forEach((q, i) => { const c = L.cars[i]; q.bags = c.bags; q.hitAt = c.hitAt; q.paneState.set(c.pane); q.attOn.set(c.att); G.views[i].uni.uSoot.value = c.soot; });
     W.bodies.forEach((b, i) => { b.p = L.bodies[i][0]; b.q = L.bodies[i][1]; }); this.sets().forEach((F, i) => { const [p, q, on, aw] = L.fr[i]; F.p.set(p); F.q.set(q); F.on.set(on); F.awake = aw; }); this.dirty(); sparks.p.set(L.sp[0]); sparks.v.set(L.sp[1]); sparks.l.set(L.sp[2]); sparks.i = L.sp[3]; sparks.step(0); smoke.P = L.sm;
     const d = G.real - L.G.real; Object.assign(G, L.G, { real: G.real, firstReal: L.G.firstReal + d, boomReal: L.G.boomReal === undefined ? undefined : L.G.boomReal + d, shot: -1 }); this.live = null; this.on = false;
   }
@@ -69,7 +69,7 @@ export class Replay {
   seek(t, jump, rt) {
     const { W, G, sparks, smoke, stage } = this.c, back = t < this.t, far = back || Math.abs(t - this.t) > .3, dt = far ? 0 : t - this.t; if (back) this.rewind(); this.discrete(t);
     if (far) { sparks.clear(); smoke.clear(); this.iS = this.sp.after(t - PAST); this.iM = this.sm.findIndex(e => e[0] >= t - PAST); if (this.iM < 0) this.iM = this.sm.length; for (let s = Math.max(this.T[0], t - PAST); s < t - 1e-6;) { const e = Math.min(1 / 40, t - s); s += e; this.births(s); sparks.step(e); smoke.advance(e); } } else { this.births(t); if (dt) { sparks.step(dt); smoke.advance(dt); } }
-    this.t = W.time = t; this.pose(t); this.pieces(t); this.numbers(t);
+    this.t = W.time = t; this.pose(t); G.town && this.town?.pose(t, back); this.pieces(t); this.numbers(t);
     G.cars.forEach((q, i) => { const h = this.live.cars[i].hitAt; q.hitAt = h >= 0 && t >= h ? h : -1; }); // what the director needs to know
     const F = this.firstT, hit = F >= 0 && t >= F; if (hit && (G.first < 0 || jump)) G.firstReal = G.real - (jump ? crashReal(t - F) : 0); else if (!G.ts) G.firstReal += rt; G.first = hit ? F : -1;
     const b = this.booms.filter(b => b.t <= t).pop(); if (!b) G.boomReal = undefined; else if (b !== this.boomNow || jump) G.boomReal = G.real - boomReal(t - b.t); else if (!G.ts) G.boomReal += rt; this.boomNow = b; if (b) G.boomP = b.p; G.shock = b && t - b.t < .6 ? { t: t - b.t, p: b.p } : null; if (!G.shock) stage.fin.uniforms.uW.value.z = -1; return dt;

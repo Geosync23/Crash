@@ -22,10 +22,12 @@ export const LOOK = {
 };
 LOOK.airport = LOOK.valley; LOOK.city = { sun: dir(12.5, 152), sunC: [1, .62, .38], power: 5.6, land: 2.45, sky: [.29, .31, .48], bounce: [.17, .12, .10], fog: [.52, .42, .48], haze: [1 / 6500, 1 / 420, 6000, 7900], pal: [[.045, .070, .25], [.075, .10, .27], [.17, .17, .39], [.42, .29, .38], [.56, .39, .49], [1.20, .62, .33], [1, .50, .24]],
   cloud: [[1.15, .62, .38], [.20, .20, .33], [.28, .30, .54], [.17, .10, .09], [.95, .56, .50]], clear: .03, off: [140300, 77100], disc: [1, .60, .34], core: [1, .80, .56], wisp: [1, .62, .46], low: [300, 18], under: [.12, .11, .12], dirt: [.135, .083, .048], vol: [[3.4, 2.2, 1.4], [.60, .62, .86]] };
+LOOK.street = LOOK.city;
 const lane = (x, z) => ss(245, 290, Math.abs(wrap(z))), ISLETS = [[1500, 640, 120, 7], [1660, 760, 70, 5], [-1450, 820, 150, 14], [-700, 1250, 90, 6], [650, 1420, 200, 30], [2000, -900, 110, 9], [1870, 330, 46, 3]];
 export const DEF = {
   city: { n: 3, town: () => plan({}), air: () => layout({ id: 'city', x: 0, z: -560, elev: 5, keep: lane }) },
   valley: { n: 0 },
+  street: { n: 3, town: () => plan({ x: 0, z: -44, elev: 0 }), air: () => layout({ id: 'city', x: -450, z: -644, elev: 1, keep: lane }) }, /* the same town for the cars, with its main crossing at the origin; not on the flying menu */
   airport: { n: 0, air: () => layout({ id: 'airport', x: 0, z: -560, elev: 5, keep: lane }) },
   alps: { n: 1, air: () => layout({ id: 'alps', x: 0, z: -560, elev: 6, keep: lane }), erode: 130000,
     // one great wall north of the field, lower ranges to the south, both part of the same massif because the tile wraps
