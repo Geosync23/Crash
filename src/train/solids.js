@@ -41,6 +41,14 @@ export class RailSolids extends Solids {
     return false;
   }
   mouth(i) { const s = i * this.L.h; for (const w of this.L.works) if (w.kind === 'tunnel' && s >= w.s0 - 1 && s <= w.s1 + 1) { const a = s - w.s0, b = w.s1 - s; return a < b ? { d: max(.05, a), e: -1 } : { d: max(.05, b), e: 1 }; } return null; }
+  /* does the straight line from a to b (three numbers each) pass a standing box, however thin? pad: metres added all round. For cameras: a row of points
+     along the line would miss a cabinet. Returns how far along, 0..1, or -1 */
+  cut(a, b, pad = .15) {
+    const X = min(a[0], b[0]) - 4, U = max(a[0], b[0]) + 4, Z = min(a[2], b[2]) - 4, W = max(a[2], b[2]) + 4, dy = b[1] - a[1]; let best = 2; for (const G of [this.list, this.posts]) for (const q of G) { /* thin things have a list of their own */
+      const h = q.hl + q.hw; if (q.x < X - h || q.x > U + h || q.z < Z - h || q.z > W + h) continue; let lo = 0, hi = 1; const x = a[0] - q.x, z = a[2] - q.z, dx = b[0] - a[0], dz = b[2] - a[2];
+      for (let k = 0; k < 3; k++) { const o = k === 0 ? x * q.c + z * q.s : k === 1 ? z * q.c - x * q.s : a[1] - (q.y0 + q.y1) / 2, d = k === 0 ? dx * q.c + dz * q.s : k === 1 ? dz * q.c - dx * q.s : dy, r = (k === 0 ? q.hl : k === 1 ? q.hw : (q.y1 - q.y0) / 2) + pad; if (abs(d) < 1e-7) { if (abs(o) > r) lo = 3; continue; } const u = (-r - o) / d, v = (r - o) / d; lo = max(lo, min(u, v)); hi = min(hi, max(u, v)); } if (lo <= hi && lo < best) best = lo; }
+    return best > 1 ? -1 : best;
+  }
   any(x, y, z) { const r = super.any(x, y, z); if (r) return r; return this.frame(x, y, z, 12) && this.shape(this.F, x, y, z) ? this.o : null; }
   contact(S) {
     const { p, v, w, nn } = S, W = S.line ||= { hit: [], F: { ...this.F }, near: false, s: undefined };

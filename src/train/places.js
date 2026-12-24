@@ -133,6 +133,8 @@ class Waters {
 /* the lake as jet/water.js and the loose things know a sea: flat, at height zero, only where the lake is */
 class Lake {
   constructor(w, land) { this.w = w; this.land = land; const flat = { set() { }, height: (x, z) => this.level(x, z) }; this.O = { waves: flat, foam() { }, disturb() { } }; this.water = new Water(this, w); this.live = 0; }
+  /* what jet/water.js asks for a wreck in the water; loose pieces use float() */
+  settime() { } height(x, z) { return this.level(x, z); } surface(x, z, o) { o.h = this.level(x, z); o.sx = o.sz = 0; return o; } flow(x, z, o) { o[0] = o[2] = 0; return o; }
   level(x, z) { return z > 850 && z < 2000 && x > -1200 && x < 900 && this.w.base(x, z) < 0 ? 0 : -1e4; }
   start() { } disturb() { } foam() { } calm() { }
   float(p, v, w, a, dt, buoy) { const h = this.level(p[a], p[a + 2]) - p[a + 1]; if (h < 0) return false; const s = min(1, h * 3 + .1), sp = hypot(v[a], v[a + 1], v[a + 2]), k = Math.exp(-dt * s * (1.6 + sp * .5)); v[a] *= k; v[a + 2] *= k; v[a + 1] = v[a + 1] * k + 9.81 * buoy * s * dt; const q = Math.exp(-dt * 2.5 * s); w[a] *= q; w[a + 1] *= q; w[a + 2] *= q; return true; }

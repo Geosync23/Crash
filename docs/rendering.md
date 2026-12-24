@@ -58,12 +58,30 @@ What a missile leaves behind (`blast-fx.js`) is computed from its path and the t
 
 ## Sea
 
-`src/ship/ocean.js` draws the sea of the ship mode; `src/jet/sea.js` puts the same sea under the aircraft's sky.
+`src/ship/ocean.js` draws the sea of the ship mode; `src/jet/sea.js` puts the same sea under the aircraft's sky, and `src/jet/lake.js` draws the calmer waters. The two aircraft waters share `basin.js`: see [Water for aircraft](#water-for-aircraft).
 
 - `waves.js`: open sea as a sum of waves, evaluated with small Fourier transforms on the processor. The graphics card and the physics read the same surface. It depends on time only.
 - `patch.js`: a live grid round the ship for wake, splashes and rings.
 - Reflections use the sky map and the picture itself. Foam is kept in its own texture.
 - `setVoid()` tells the sea where the inside of the hull is, so no water is drawn in dry rooms.
+
+### Water for aircraft
+
+- **One surface.** `sea.height(x, z, t)` is what the hull, the debris, the rescue boats and the picture use. `level(x, z)` is the same, remembered per square metre, for whoever asks thousands of times.
+- **Waves of the lakes** (`swell.js`): six sines, written once and given both to the processor and, as text, to the shader.
+- **Geometry of the lakes**: rings of tiles round the camera, each twice as coarse as the one inside; a ring's rim melts into the grid of the next, so there is no crack and no jump. Tiles without water are not drawn.
+- **Round a crash** (`ripples.js`): the ship's patch of 160 by 128 m (190 by 136 m at `high`), stepped 32 times a second from a log of what struck the water, blended for each picture. It follows the wreck in jumps of whole cells, keeps its own foam, and is switched off when the water is calm.
+
+Measured at `q=phone` with software rendering, light jet, script time per picture of 1/60 s for the water alone:
+
+| | Cruise | First second after impact | One minute later |
+|---|---|---|---|
+| Ocean, before | 3.0 ms | 3.2 ms | 20.8 ms in the one run measured, cause not looked into |
+| Ocean, now | 1.2 ms | 2.6 ms | 1.4 ms |
+| Islands, now (before: a flat sheet, 0) | 0.04 ms | 0.9 ms | 0.7 ms |
+| Jungle, now (before: 0) | 0.02 ms | 2.3 ms | 0.02 ms |
+
+One run each, and no two crashes are alike: read them as sizes, not as differences. Triangles went up by at most 18,000 a picture, draw calls by at most two.
 
 ## Quality settings
 

@@ -48,13 +48,13 @@ Stick with horizon, rudder, throttle, and switches for gear, flaps and brakes. T
 | Space | pause, play | start, pause, play | pause, play |
 | R | restart | run again | sail again |
 | V | replay on, off | replay on, off | replay on, off |
-| C | next camera | | next camera |
+| C | next camera | next camera | next camera |
 | 1 to 9 | pinned failures | 1 to 5: camera | |
 | X | | detonate | |
 | Delete | | remove the selected item while planning | |
 | Arrow left, right | frame steps in the replay, with Shift ten | same | same |
 | W A S D, Q E, Shift | wander in Free | | same |
-| T | tracking on, off | | same |
+| T | tracking on, off | same | same |
 | Escape | leave the replay | leave the replay, or go back to planning | leave the replay |
 | Arrows, Z X, + -, G, F, B | stick, rudder, throttle, gear, flaps, brakes while flying | | |
 

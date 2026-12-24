@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TYPES, addTypes, box, cyl, pad, ball, pill, glow, col, hazed, COL as C } from '../jet/debris.js';
 import { buildBody, K } from './body.js';
 import { sheet, rough, GLASS } from './car-paint.js';
+import './commuter-look.js'; /* the bus has the commuter train's benches */
 export const KINDS = {
   car: ['Car', 'Car, small, blue', 14000, 'Somebody has parked where the train goes.'], bus: ['Bus', 'Rail replacement bus', 310000, 'The replacement bus has arrived. It is on time.'],
   tanker: ['Fuel tanker', 'Fuel tanker, full', 420000, 'Twenty-eight thousand litres of premium, resting.'], caravan: ['Caravan', 'Caravan, two berths', 19000, 'A holiday has been left on the line.'],

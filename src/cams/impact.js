@@ -76,14 +76,14 @@ function impact(ab) {
     }
     if (!g) { /* nobody is about to hit anybody: an unhurried look at the state of things */ return this.calm(c, ab); }
     const z = this.shot, P = z.P.slice(), A = h.at(z.f), til = (g.t0 !== undefined ? 0 : max(0, g.when - c.now)); let L = [g.x, g.y + (ab ? 0 : .3), g.z];
-    if (A) { const k = h.room ? .3 + .5 * clamp(til / 2) : clamp(til / 1.6) * (ab ? .35 : .5); L = blend(L, [A.x, A.y + A.high * .2, A.z], k); } if (g.t0 !== undefined && A) { const d = hypot(A.x - g.x, A.z - g.z), e = soft((c.now - g.t0) / .7) * clamp(.6 + d * .05, .6, 1); if (d < 40 * max(1, h.K) * (h.room || 1)) L = blend(L, [A.x, A.y, A.z], e); }
+    if (A) { const k = h.room ? .62 + .2 * clamp(til / 2) : clamp(til / 1.6) * (ab ? .35 : .5); L = blend(L, [A.x, A.y + A.high * .2, A.z], k); } if (g.t0 !== undefined && A) { const d = hypot(A.x - g.x, A.z - g.z), e = soft((c.now - g.t0) / .7) * clamp(.6 + d * .05, .6, 1); if (d < 40 * max(1, h.K) * (h.room || 1)) L = blend(L, [A.x, A.y, A.z], e); }
     /* the place itself stays in the picture while we wait for them */
     if (g.t0 === undefined && !h.room) { const G = [g.x - P[0], g.y - P[1], g.z - P[2]], V = L.map((v, i) => v - P[i]), a = Math.acos(clamp((G[0] * V[0] + G[1] * V[1] + G[2] * V[2]) / hypot(...G) / hypot(...V), -1, 1)), room = .55 * Math.atan(Math.tan(this.m.f * D / 2) * min(1.6, c.aspect)); if (a > room) L = blend([g.x, g.y + .3, g.z], L, room / a); }
     z.lk ||= L.map(x => ({ x, v: 0 })); z.lk.forEach((q, i) => spring(q, L[i], 5, c.rt)); L = z.lk.map(q => q.x); z.t = (z.t || 0) + c.rt; const d = dist(P, L);
     if (ab) { const a = .035 * z.t * this.side, x = P[0] - g.x, zz = P[2] - g.z; P[0] = g.x + x * cos(a) - zz * sin(a); P[2] = g.z + x * sin(a) + zz * cos(a); P[1] -= min(5, z.t * .5) * h.K; } else { P[0] += (L[0] - P[0]) / d * min(1.4, z.t * .22) * h.K; P[2] += (L[2] - P[2]) / d * min(1.4, z.t * .22) * h.K; }
     /* slow motion, eased in just before */
     const r = c.speed > 0 ? til / max(c.speed, .05) : 9; if (g.t0 === undefined && til < .28 && g.speed > 5 || g.t0 !== undefined && c.now < g.t0 + .3 && c.real < g.real + 2.4) this.out.slow = g.t0 === undefined ? mix(.16, .6, clamp(til / .28)) : .14;
-    this.subject = z.f; if (g.t0 === undefined || c.now < g.t0 + .5) { this.point = [g.x, g.y + .6, g.z]; this.point.who = [g.a, g.b]; } const size = (A?.len || 4.5 * h.K); return { pos: P, look: L, fov: lensFor(ab ? 36 * h.K + size : 10 * h.K + size * .9, d, c.aspect, h.room ? 6 : 20, 66), roll: ab ? 0 : .05 * this.side, stiff: ab ? 1.1 : 3, turn: h.room ? 170 : ab ? 30 : 75, quick: h.room ? 7 : ab ? 4 : 8, group: -9, ride: 0, see: L };
+    this.subject = z.f; if (g.t0 === undefined || c.now < g.t0 + .5) { this.point = [g.x, g.y + .6, g.z]; this.point.who = [g.a, g.b]; } const size = (A?.len || 4.5 * h.K) + (h.room && A && g.t0 === undefined ? min(60 * h.K, hypot(A.x - g.x, A.y - g.y, A.z - g.z)) * .5 : 0); /* both the aircraft and the spot it is heading for */ return { pos: P, look: L, fov: lensFor(ab ? 36 * h.K + size : 10 * h.K + size * .9, d, c.aspect, h.room ? 6 : 20, 66), roll: ab ? 0 : .05 * this.side, stiff: ab ? 1.1 : 3, turn: h.room ? 170 : ab ? 30 : 75, quick: h.room ? 7 : ab ? 4 : 8, group: -9, ride: 0, see: L };
   };
 }
 
@@ -99,6 +99,7 @@ function blame(c) {
     if (h.sent?.(true)) to = h.star(); if (to >= 0 && to !== s.id && h.at(to)) { s.id = to; s.since = c.real; } }
   if (!this.shot.name) { this.newShot('blame'); this.shot.name = 'blame'; }
   q = this.aim(s.id, 3); const u = this.dir(q), side = this.side, K = h.K, slow = soft(1 - q.speed / 8); s.w = (s.w || 0) + c.rt * .05 * c.speed;
+  /* nothing to see from here: walk round until there is */ if (c.real >= (s.look || 0)) { s.look = c.real + .2; const w = h.ray(this.m.p, [q.x, q.y + q.high * .4, q.z], q.group, 0); s.blind = w > .5 ? min(2, (s.blind || 0) + .2) : max(0, (s.blind || 0) - .4); } s.go = (s.go || 0) + ((s.blind > .7 ? .55 : 0) - (s.go || 0)) * (1 - exp(-c.rt * 2)); s.w += s.go * c.rt;
   const R = (12 + q.len * .7 + 3 * slow) * (c.aspect < 1 ? 1.25 : 1), a0 = atan2(u[1], u[0]) + PI - .62 * side; s.a = s.a === undefined ? a0 : s.a + clamp(near(a0 - s.a), -.5, .5) * (1 - exp(-c.rt * .8)); const a = s.a + s.w * side, y = (4.4 + q.high * .7 + 1.6 * slow) * (K < 1.5 ? 1 : sqrt(K)), g = h.ground(q.x, q.z), P = [q.x + cos(a) * R, g + y + max(0, q.y - q.high * .6 - g - 1.2 * K), q.z + sin(a) * R];
   const look = [q.x, q.y + q.high * .2, q.z], d = dist(P, q.p); this.lead(look, q, P, d, 52, .18); this.shot.cv ||= q.v.slice(); return { pos: P, look, fov: c.aspect < 1 ? 62 : 52, vel: this.carry(q), stiff: 1.9, turn: 95, quick: 6.5, group: q.group, ride: 1, see: q.p, pad: 1.7 };
 }
