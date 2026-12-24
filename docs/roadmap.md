@@ -8,13 +8,10 @@ None of this is in the version described here.
 
 | What | Content |
 |---|---|
-| Lifeboats | Boats, davits, ropes that snap, many more people aboard, an evacuation. "Snap a boat rope" waits for it |
-| Six new flying maps | Mostly sparse and rural, with varied land and cultures, jungle, a string of islands, small towns with breakable buildings |
 | Trains | A new mode. The design is in [trains.md](trains.md): four trains, a field with a level crossing, a mountain line with tunnels, a bridge and trestles |
 
 ## Wished for next
 
-- **Coast Guard** for the ship: arrives after she has sunk, or earlier when called. Pulls people from the water, fights fires, tries to come alongside, and can get caught in it.
 - **Trains in the city map**, once the train mode stands by itself.
 - **More modes** after the trains. Not decided yet.
 

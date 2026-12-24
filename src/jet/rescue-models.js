@@ -30,7 +30,7 @@ export class Kit {
   set(i, x, y, z, q, s = 1) { const D = this.data, o = i * 8; D[o] = x; D[o + 1] = y; D[o + 2] = z; D[o + 3] = s; D[o + 4] = q.x; D[o + 5] = q.y; D[o + 6] = q.z; D[o + 7] = q.w; }
   hide(i) { this.data[i * 8 + 3] = 0; }
   flush(t) { this.uT.value = t; this.tex.needsUpdate = true; }
-  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.customDepthMaterial.dispose(); this.tex.dispose(); }
+  dispose() { if (!this.mesh) return; /* still being put together */ this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.customDepthMaterial.dispose(); this.tex.dispose(); }
 }
 const wheel = (r, w, hub) => [cyl(0, 0, 0, r, r, w, TYRE, 18, 'z', .92), cyl(0, 0, 0, r * .86, r * .86, w * 1.03, '#1d1f20', 18, 'z', .8), cyl(0, 0, 0, r * .55, r * .55, w * 1.08, hub, 14, 'z', .35, .7), cyl(0, 0, 0, r * .16, r * .16, w * 1.2, DARK, 8, 'z', .5, .6), ...[0, 1, 2, 3, 4].map(i => cyl(Math.cos(i * 1.2566) * r * .36, Math.sin(i * 1.2566) * r * .36, 0, r * .06, r * .06, w * 1.16, DARK, 5, 'z', .5, .5))];
 const beacons = (x, y, w) => [box(x, y, 0, .26, .06, w, DARK, .4), ...[-1, 1].flatMap(s => [lamp(pad(x, y + .09, s * w * .36, .2, .13, w * .22, '#2f6bff', .03, .2), s > 0 ? 2 : 3), lamp(pad(x, y + .09, s * w * .12, .2, .13, w * .18, '#ff2a1a', .03, .2), s > 0 ? 3 : 2)])];
