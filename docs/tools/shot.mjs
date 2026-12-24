@@ -2,7 +2,7 @@
 // so a picture shows the same moment on a slow machine as on a fast one.
 //
 //   node docs/tools/shot.mjs <mode> <name for the pictures> <step> [<step> ...]
-//     mode   jet | a320 | dolphin | ship | cars
+//     mode   jet | a320 | dolphin | ship | cars | train
 //     step   shot                 save <name>0.png, <name>1.png, ...
 //            run 3                let three simulated-screen seconds pass without drawing (time scale applies)
 //            hit 60               go on until something has crashed, for at most 60 screen seconds
@@ -24,7 +24,7 @@ page.on('pageerror', e => { console.log('PAGE ERROR', e.stack.slice(0, 900)); pr
 page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|ERR_FAILED/.test(m.text())) console.log(m.type(), m.text().slice(0, 900)); });
 // the library comes from node_modules instead of the network, and the web font is left out
 await page.route('https://cdn.jsdelivr.net/npm/three@*/**', r => r.fulfill({ path: path.join(root, 'node_modules/three', r.request().url().replace(/.*three@[^/]*\//, '')), contentType: 'text/javascript' })); await page.route('https://fonts.g*/**', r => r.abort());
-const t0 = Date.now(), hook = mode === 'ship' ? '__ship' : mode === 'cars' ? '__tl' : '__jet';
+const t0 = Date.now(), hook = mode === 'ship' ? '__ship' : mode === 'cars' ? '__tl' : mode === 'train' ? '__train' : '__jet';
 await page.goto(`http://localhost:${server.address().port}/?manual&app=${mode}&q=${env.Q || 'low'}${env.QUERY ? '&' + env.QUERY : ''}`);
 await page.waitForFunction(k => window[k], hook, { timeout: 240000 }); console.log(`${mode} ready after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 await page.evaluate(k => { const X = window[k], G = X.G; G.locked = true; /* never drop steps because the machine is slow */ const hit = () => k === '__ship' ? X.M.hit >= 0 : G.first >= 0;

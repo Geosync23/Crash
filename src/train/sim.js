@@ -18,7 +18,7 @@ let uid = 1;
 export const RULES = { ...LAW, mu: .42, plough: 3.2, bite: .16, deep: .45, bounce: .02, e: 1.3, zip: 1.6, run: .86 };
 export class Car {
   constructor(J, dir) {
-    this.J = J; this.S = J.S; this.S.uid = uid++ & 63; this.dir = dir; this.S.law = { ...RULES }; this.M = J.m; this.I = J.I; this.soft = false; this.still = false; this.c = [0, 0, 0]; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.q = [0, 0, 0, 1]; this.V = [0, 0, 0]; this.w = [0, 0, 0]; this.F = [0, 0, 0]; this.T = [0, 0, 0]; this.load = 0; this.peak = 0; this.box = this.S.box = [0, 0, 0, 0, 0, 0]; this.roll = 0;
+    this.J = J; this.S = J.S; this.S.uid = uid++ & 63; this.dir = dir; this.S.law = { ...RULES, ...J.spec.law }; this.M = J.m; this.I = J.I; this.soft = false; this.still = false; this.c = [0, 0, 0]; this.m = [1, 0, 0, 0, 1, 0, 0, 0, 1]; this.q = [0, 0, 0, 1]; this.V = [0, 0, 0]; this.w = [0, 0, 0]; this.F = [0, 0, 0]; this.T = [0, 0, 0]; this.load = 0; this.peak = 0; this.box = this.S.box = [0, 0, 0, 0, 0, 0]; this.roll = 0;
     this.bog = J.bog.map((b, i) => ({ i, x: b.x, on: true, s: 0, track: null, climb: 0, Q: [0, 0], Y: 0, up: 0, side: 0, spin: 0, ax: [0, 1].map(() => ({ on: true, climb: 0, q: [0, 0] })), o: {} }));
   }
   /* a point given in the car's own frame, relative to the ground */

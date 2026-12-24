@@ -59,3 +59,29 @@ bridge decks and parapets, tunnel walls, embankment walls and buildings.
 ### Reuse
 Shell, solver, soil, debris, people, tape, replay files, smoke and fire, rescue, wood (trees), barn and building (breakable houses), sight, frames
 stepper, vol. If something there needs an option, add it so that aircraft results stay bit for bit the same.
+
+### The fleet
+Each train is two files: `fleet-*.js` (figures: outline, rings, masses, bogies, strengths; runs headless) and `*-look.js` (`LOOK`: paint, furniture, people, what hangs
+under and stands on it). `look-kit.js` holds what they share: anchoring, windows, curved panels, gangway hoods, people on their feet, `light()` for small devices.
+A new train is registered with one entry in `FLEET` in `main.js`.
+
+| Train | Files | Cars | Notes |
+|---|---|---|---|
+| Commuter | `fleet-commuter.js`, `commuter-look.js` | 4 to 6 | the pattern for the others |
+| Bullet, "Premature Express" | `fleet-bullet.js`, `bullet-look.js` | 4 to 8 | the nose is `nose()`, which bends the plain outline; joints run along the car, so it opens in strips. `CHIN` is the apron round the front bogie |
+| Light rail, "Dawdle Line" | `fleet-lrv.js`, `lrv-look.js` | 2 or more sections | floor at 40 cm, sections of 9 to 10 m, standing passengers |
+
+Options a train may set, all optional; without them everything is as for the commuter train:
+
+| Where | Option | Meaning |
+|---|---|---|
+| `SPEC[kind]` | `law` | tearing and rubbing rules on top of `RULES` in `sim.js` |
+| `SPEC[kind]` | `seat(E, key)` | places for the cameras that ride along, in place of `SEAT` in `cams.js` |
+| `SPEC[kind]` | `tone` | colours inside: 1 violet carpet, 2 cheerful, 3 bare wood and steel without lamps (`car-skin.js`) |
+| `TRAIN` | `lead` | seconds before the first event at which a run begins, else 19 |
+| item in `cargo()` | `stand`, `reach` | the person stands; one hand up |
+
+Paint with a roughness below .09 counts as glass and below .03 as an opening. Lamps and shiny surrounds must stay above that.
+
+**Checks without a browser:** `node docs/tools/trains.mjs <train>` runs 50 random crashes on both lines with the real failures and everything in the cars;
+`... <train> weigh` lists nodes, sheets, beams, items, triangles and build time.
