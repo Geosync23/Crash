@@ -90,7 +90,7 @@ function seats(K, look, S, R, o) {
   if (bus) {
     const n = look.rows, x1 = d.xC + .55, xs = x0 - .95; let full = 0;
     for (let i = 0; i < n; i++) for (const z of [-.95, -.5, .5, .95]) { if (i === 0 && z > 0) continue; const w = full < 9 && R.yes(.24); full += w; seat(lerp(xs, x1, i / (n - 1)), y, z, w); }
-    if (look.decks > 1) for (let i = 0; i < 6; i++) for (const z of [-.95, .95]) { const w = full < 12 && R.yes(.2); full += w; seat(lerp(x0, x1, i / 5), look.floor2 = S.H(0) + (roof - S.H(0)) * .46 + .45, z, w, { up: true }); }
+    if (look.decks > 1) for (let i = 0; i < 6; i++) for (const z of [-.95, .95]) { const w = full < 10 && R.yes(.2); full += w; seat(lerp(x0, x1, i / 5), look.floor2 = S.H(0) + (roof - S.H(0)) * .46 + .45, z, w, { up: true }); }
     return;
   }
   if (look.hearse || look.cargo) return;

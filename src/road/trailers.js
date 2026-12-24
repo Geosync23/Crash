@@ -71,7 +71,7 @@ const levels = (n, L, lv, o = {}) => Array.from({ length: n }, (_, i) => { const
 export function trailer(type, R) {
   const K = new Kit(), tall = ['box', 'reefer', 'moving', 'livestock', 'curtain'].includes(type), L = type === 'dump' ? R.in(8.2, 9.6) : type === 'container' ? R.of([7.6, 12.6]) : type === 'low' || type === 'machinery' ? R.in(11.6, 13.4) : type === 'cars' ? R.in(14.2, 15) : R.in(12.2, 13.8), hl = L / 2, W = 2.52, w = W / 2, fr = R.of(FRAME);
   const lowbed = type === 'low' || type === 'machinery' || type === 'cars', y = lowbed ? 1.02 : 1.24, H = tall ? R.in(3.85, 4.05) : 0, r = lowbed ? .41 : .5, axN = type === 'low' ? 4 : R.of([2, 3, 3]), kx = hl - (lowbed ? .9 : 1.15);
-  const look = { type, paint: R.of(['#e9e7e0', '#c9ccd0', '#23324a', '#7a2a22', '#2f5b4a', '#d9a22c']), dents: R.in(0, .5), dirt: R.in(.1, 1), rust: R.in(-.6, .6), gloss: .7, rim: 'truck', rimColor: R.of(['#c9ccd0', '#e8e8e4', '#7a1f1a']), trailer: true };
+  const look = { type, hot: R(), paint: R.of(['#e9e7e0', '#c9ccd0', '#23324a', '#7a2a22', '#2f5b4a', '#d9a22c']), dents: R.in(0, .5), dirt: R.in(.1, 1), rust: R.in(-.6, .6), gloss: .7, rim: 'truck', rimColor: R.of(['#c9ccd0', '#e8e8e4', '#7a1f1a']), trailer: true };
   const S = { x0: -hl + .12, x1: hl - .12, y: y + .04, w: w - .1, top: H }; let mass = 5400, price = R.in(24000, 52000), box = null, sign = '';
   // frame, axles, legs, guards
   const fx0 = lowbed ? -hl + .4 : -hl + .2, neck = lowbed ? 2.4 : 0;
@@ -189,7 +189,7 @@ export function luggage(K, R, [xa, xb], y, w, look, roof, count) {
 export const TOWED = ['caravan', 'boat', 'horse', 'utility', 'teardrop'];
 export function towed(R, want) {
   const type = want || R.pick(TOWED, k => ({ caravan: 4, boat: 3, horse: 2, utility: 2.4, teardrop: 1.2 })[k]), K = new Kit(), body = { caravan: R.in(4.2, 5.6), boat: R.in(4.6, 5.8), horse: R.in(3.2, 3.7), utility: R.in(2.2, 2.9), teardrop: R.in(2.7, 3.1) }[type], bar = 1.2, L = body + bar, hl = L / 2, b1 = hl - bar, mid = (b1 - hl) / 2, h2 = body / 2, W = { caravan: 2.2, boat: 2.0, horse: 1.8, utility: 1.55, teardrop: 1.6 }[type], w = W / 2, r = type === 'utility' ? .27 : .32, y = .48;
-  const look = { type, paint: '#e9e7e0', dents: R.in(0, .5), dirt: R.in(0, .7), gloss: .8, rim: 'steel', rimColor: '#c9ccd0', trailer: true }, tandem = type === 'horse' || type === 'caravan' && body > 5.1; let mass = 0, top = 0, name = '', price = 0, wide = 1;
+  const look = { type, paint: '#e9e7e0', dents: R.in(0, .5), dirt: R.in(0, .7), gloss: .8, rim: 'steel', rimColor: '#c9ccd0', aspect: .62, hot: R(), trailer: true }, tandem = type === 'horse' || type === 'caravan' && body > 5.1; let mass = 0, top = 0, name = '', price = 0, wide = 1;
   for (const s of [1, -1]) K.cyl([hl, .45, 0], [b1 - .3, y - .02, s * w * .62], .035, '#a9b0b3', { n: 6, k: MAT.METAL }); K.ball([hl, .47, 0], .06, '#3a3d40', { d: 1 }); K.cyl([hl - .25, .12, .1], [hl - .25, .7, .1], .025, '#8f979b', { d: 1, n: 6 }); K.box([mid, y - .05, 0], [h2 - .05, .04, w * .8], '#3a3d40', { b: .01 });
   const ax = mid - .12; for (const x of tandem ? [ax + .36, ax - .36] : [ax]) for (const s of [1, -1]) { K.wheel(x, s * (type === 'utility' ? w - .02 : w - .13), r, .18); }
   if (type === 'caravan' || type === 'teardrop') {
