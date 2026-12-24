@@ -100,13 +100,14 @@ Planning is done live. No replay shows the crews: entering one clears the scene,
 - `rescue-view.js` directs the rescue camera's first view: exits in use, stretchers, the tape, the crowd, and the press and the investigators as soon as they have come.
 - `rescue-care.js`: pairs of medics fetch those who cannot walk, through the same exits, the living first; those beyond help are covered and carried away last.
 
-- `rescue-boats.js`: at sea every lifeboat hauls in whoever is within 75 m, from rafts or out of the water, three at a time, eight to a boat.
+- `rescue-boats.js`: at sea every lifeboat hauls in whoever is within 75 m, from rafts or out of the water, the hurt first, three at a time, eight to a boat; then it takes them ashore and comes back to wherever somebody is still waiting.
+- With "Emergency services" switched off people still get out by themselves (`rescue.alone()`); nobody comes for the others.
 
 ### Using the crews in another mode
 
 The highway does this today (`help()` in `src/road/main.js`). Nothing in `Rescue` needs an aircraft.
 
-1. **Make it**: `new Rescue({ scene, world })`. `world` needs `height(x, z)`, `base(x, z)` (without anything dug), `kind(x, z)` (0 soil, 1 road, 2 rock, 3 snow, 4 water), `home()` returning true, `solids: { list: [] }`, `trees: { near: () => [] }`, `hazeUniforms`, `hazeChunk`, `look: { sunC, land, sky }`, and `lines` with `_unwarp` if there are roads to come from: `{ type: 3, seg: [[x, z], [x, z]] }`. Optional: `solids.any(x, y, z)`, `q` (quality), `sea`, `city`, `air`, `town`.
+1. **Make it**: `new Rescue({ scene, world })`. `world` needs `height(x, z)`, `base(x, z)` (without anything dug), `kind(x, z)` (0 soil, 1 road, 2 rock, 3 snow, 4 water), `home()` returning true, `solids: { list: [] }`, `trees: { near: () => [] }`, `hazeUniforms`, `hazeChunk`, `look: { sunC, land, sky }`, and `lines` with `_unwarp` if there are roads to come from: `{ type: 3, seg: [[x, z], [x, z]] }`. Optional: `lens` (the camera; without it everything is drawn in full, see `lod.js`), `sun` (the light with the shadow map), `solids.any(x, y, z)`, `q` (quality), `sea`, `city`, `air`, `town`.
 2. **Call it**: `call(o)` plans at once, `later(o)` with `work(ms)` a little per picture. `o`: `x`, `z` the middle, `r` its size, `t` the time now, `wreck` a flat list of x, z of points of wreckage (a few hundred), `fires: [{ x, z, kg }]`, `survivors: [{ x, z, person }]` those who have to be carried, and `need: { ok, hurt, lost }`, which decides how many come. Without `need` the number of survivors is taken.
 3. **A person** is what `people.js` makes: `parts` (chest first) with `p`, `q`, `mass`, `type`, `up`, `ja`, `jb`, and `body`. The crews never move `p` and `q`. They write `sp` and `sq` to the parts: whoever draws people shows them there instead, except in a replay.
 4. **Every picture**: `pause(replayOpen)`; when live, `step(dt, { fires })` and then, if `active`, `pose(time)`. `clear()` on a restart.

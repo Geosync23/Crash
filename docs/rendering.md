@@ -30,8 +30,8 @@ Cars work differently: each vertex is bound to a cell of eight nodes, looked up 
 |---|---|
 | Seats, bags, people | one mesh; each vertex looks up the place of its item in a texture |
 | Rivets, scraps, glass, clods | one instanced mesh per kind |
-| Rescue vehicles and crews | one mesh with "bones" in a texture, for each of the three parties; coarser people below high quality |
-| Evacuation | one such mesh for doors, stairs and the light walking figures (30,000 triangles in the A320), one for all slides; everybody else walks in the cargo mesh |
+| Rescue vehicles and crews | one mesh with "bones" in a texture, for each of the three parties |
+| Evacuation | one such mesh for doors, stairs and the light walking figures of the A320, one for all slides; everybody else walks in the cargo mesh |
 | A building | one mesh; every part it can lose is an element with its own place |
 | The sleeping town | one mesh for all buildings; damaged and nearby ones get their own |
 | Trees | instanced models nearby, pictures from an atlas further away |
@@ -120,3 +120,23 @@ after a picture has been drawn (see [development.md](development.md)). The count
 
 - The test hall of the cars ignores `q`; only their Downtown uses it.
 - Loss of the graphics context is handled by reloading the page. A replay that has not been saved is lost.
+
+## Only what can be seen: `lod.js`
+
+The cargo and the rescue are meshes whose parts hang on bones. `Lod` rebuilds their index before every picture, when something has changed:
+
+- **full** near the camera (9 m plus three times the size of the part; 2.4 times as far above phone quality), **light** beyond, **far** (main parts only) after some 34 m more, nothing outside the picture or below a pixel or two
+- light versions are made by themselves: a box, a prism or a ball for each part, pieces under 11 cm left out
+- shadows have a list of their own: main parts near the place where the shadow map lies
+- what is bolted down in a hull without a tear is drawn only if the camera is in there too
+
+It works wherever the world has a `lens` (the camera); without one everything is drawn in full, as before. Still one draw call, and one for the shadow. Sorting all five meshes of a rescue scene takes about 0.3 ms on a desktop machine.
+
+Triangles at 390x844, `q=phone`, farm valley, dead-stick landing, shadows included (one crash each, so take them as an order of size):
+
+| A320 | Cargo before | after | Crews and evacuation before | after |
+|---|---|---|---|---|
+| Cruise | 375,800 | 1,700 | | |
+| Just after the crash | 375,800 | 68,500 | | |
+| Evacuation | 375,800 | 28,200 | 217,200 | 14,900 |
+| With the press | 375,800 | 36,200 | 306,100 | 44,200 |
