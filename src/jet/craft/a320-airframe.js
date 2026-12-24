@@ -1,5 +1,6 @@
 // The airliner: 37.6 m of single-aisle twin as one continuous riveted shell. x forward (0 is 17 m behind the nose), y up
 // from the cabin centreline, z to starboard. Hull sections are polar curves so the drawn skin can follow the true surface.
+import { Rub } from '../rub.js';
 import { Shell, FRAME } from '../shell.js';
 import { K } from '../airframe.js';
 export { K };
@@ -95,5 +96,5 @@ export function buildAirliner() {
   for (let b = 0; b < S.nb; b++) { const t = S.bt[b]; if (t === 1) continue; const u = t === FRAME ? 1 : S.riv[b] ? .62 : 1.05; S.fb[b] *= u; S.fy[b] *= u; }
   const stiff = new Set([...J.wing.R.loops.flat(), ...J.wing.L.loops.flat(), ...J.stab.flat(), ...J.fin.slice(1).flat()]); for (let b = 0; b < S.nb; b++) if (stiff.has(S.ba[b]) && stiff.has(S.bb[b]) && !S.ctl[b]) S.c[b] = .5;
   J.outer = Object.fromEntries(['R', 'L'].map(s => [s, new Set([...J.wing[s].loops.slice(1).flat(), ...J.wing[s].te.flat(), ...J.eng[s].rs.flat(), ...J.eng[s].inn, ...J.eng[s].P.flat()])]));
-  S.finish(); J.base = { nn: S.nn, nt: S.nt, nb: S.nb, t: S.t.slice(0, S.nt * 3) }; const last = ring[NR - 1][NA - 1], first = ring[at(5)][0]; J.cabin = n => n >= first && n <= last; return J;
+  S.finish(); S.rub = new Rub(S); J.base = { nn: S.nn, nt: S.nt, nb: S.nb, t: S.t.slice(0, S.nt * 3) }; const last = ring[NR - 1][NA - 1], first = ring[at(5)][0]; J.cabin = n => n >= first && n <= last; return J;
 }

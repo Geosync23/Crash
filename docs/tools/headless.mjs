@@ -5,6 +5,8 @@
 //   node docs/tools/headless.mjs light wing 3
 //   node docs/tools/headless.mjs a320 cruise 1 20
 //
+//   RUB=0 node docs/tools/headless.mjs light wing 3        without contact between pieces in the air
+//
 // Needs node_modules/three (see docs/development.md). The ground is flat, diggable soil.
 import { createHash } from 'crypto';
 const root = new URL('../../src/jet/', import.meta.url), load = f => import(new URL(f, root));
@@ -16,6 +18,7 @@ const shell = await load('shell.js'), { Soil } = await load('soil.js'), craft = 
 if (what !== 'cruise' && !craft.fails[what]) { console.log('failures:', Object.keys(craft.fails).join(' ')); process.exit(1); }
 q = +seed; shell.srand(+seed); const J = craft.build(), S = J.S, soil = new Soil(() => 0);
 S.ground = { max: 3, soil, height(x, z, n, k) { const h = soil.at(x, z); if (n) { const l = 1 / Math.hypot(soil.gx, soil.gz, 1); n[k] = -soil.gx * l; n[k + 1] = l; n[k + 2] = -soil.gz * l; } return h; } };
+if (process.env.RUB === '0') S.rub = null; // without contact between pieces in the air, to compare
 const F = new craft.Flight(J, S.ground), height = (craft.alt[0] + craft.alt[1]) / 2;
 for (let i = 0; i < S.nn; i++) { S.v[i * 3] = craft.cruise; S.p[i * 3 + 1] += height; }
 F.alt = height; F.lane = 0; F.onGone = () => soil.place(F.pos[0] + 285, F.pos[2], 1, 0); // the patch of ground that can be dug
