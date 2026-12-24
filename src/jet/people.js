@@ -26,8 +26,8 @@ function outfit(i, role) {
   addTypes(T); return id;
 }
 // turn each placed 'dummy' or 'adj' into a jointed person; the torso keeps the seat's place in the list
-export function populate(L) {
-  const crowd = L.filter(c => c.type === 'dummy' || c.type === 'adj'), out = []; let n = 0; fine = crowd.length <= 24 ? 2 : 1;
+export function populate(L, detail) { /* detail: 2 fine, 1 lighter; by itself it goes by how many there are */
+  const crowd = L.filter(c => c.type === 'dummy' || c.type === 'adj'), out = []; let n = 0; fine = detail ?? (crowd.length <= 24 ? 2 : 1);
   for (const c of crowd) { const role = c.type === 'adj' ? 'adj' : c.who === 'Pilot' ? 'pilot' : 'pax', i = role === 'adj' ? 4 : n++ % 12, id = outfit(i + (role === 'pilot' ? 20 : role === 'adj' ? 40 : 0), role), cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), P = { parts: [], still: 0, live: false }, base = c.x.slice(), turn = p => [base[0] + p[0] * cs + p[2] * sn, base[1] + p[1], base[2] - p[0] * sn + p[2] * cs];
     const as = (o, type, H, ctr, J, parent, mass) => Object.assign(o, { type: id + type, h: H.slice(0, 3), r: Math.hypot(...H), x: turn(ctr), yaw: c.yaw, person: P, mass, up: parent, ja: parent && at(parent.ctr, J), jb: parent && at(ctr, J), ctr });
     c.kind = role; as(c, 'to', [.13, .28, .19], TORSO, null, null, 34); P.parts.push(c); P.body = c; const add = (type, D, up) => { const o = as({ on: false, p: [0, 0, 0], q: [0, 0, 0, 1], v: [0, 0, 0], w: [0, 0, 0], how: c.how }, type, D[0], D[1], D[2], up, D[4]); P.parts.push(o); out.push(o); return o; };

@@ -59,3 +59,45 @@ bridge decks and parapets, tunnel walls, embankment walls and buildings.
 ### Reuse
 Shell, solver, soil, debris, people, tape, replay files, smoke and fire, rescue, wood (trees), barn and building (breakable houses), sight, frames
 stepper, vol. If something there needs an option, add it so that aircraft results stay bit for bit the same.
+
+### The fleet
+Each train is two files: `fleet-*.js` (figures: outline, rings, masses, bogies, strengths; runs headless) and `*-look.js` (`LOOK`: paint, furniture, people, what hangs
+under and stands on it). `look-kit.js` holds what they share: anchoring, windows, curved panels, gangway hoods, people on their feet, `light()` for small devices.
+A new train is registered with one entry in `FLEET` in `main.js`.
+
+| Train | Files | Cars | Notes |
+|---|---|---|---|
+| Commuter | `fleet-commuter.js`, `commuter-look.js` | 4 to 6 | the pattern for the others |
+| Bullet, "Premature Express" | `fleet-bullet.js`, `bullet-look.js` | 4 to 8 | the nose is `nose()`, which bends the plain outline; joints run along the car, so it opens in strips. `CHIN` is the apron round the front bogie |
+| Light rail, "Dawdle Line" | `fleet-lrv.js`, `lrv-look.js` | 2 or more sections | floor at 40 cm, sections of 9 to 10 m, standing passengers |
+| Freight, "Eventual Freight" | `fleet-freight.js`, `wagons.js`, `freight-look.js`, `freight-items.js`, `freight-loads.js` | 12 to 16, 9 on phones, up to 28 with `?cars=` | put together afresh every time the train is chosen |
+
+Options a train may set, all optional; without them everything is as for the commuter train:
+
+| Where | Option | Meaning |
+|---|---|---|
+| `SPEC[kind]` | `law` | tearing and rubbing rules on top of `RULES` in `sim.js` |
+| `SPEC[kind]` | `seat(E, key)` | places for the cameras that ride along, in place of `SEAT` in `cams.js` |
+| `SPEC[kind]` | `tone` | colours inside: 1 violet carpet, 2 cheerful, 3 planks, 4 steel, both dark, 5 planks with lamps (`car-skin.js`) |
+| `LOOK` | `Load` | a class in place of `Load` for what the cars carry |
+| `TRAIN` | `lead` | seconds before the first event at which a run begins, else 19 |
+| item in `cargo()` | `stand`, `reach` | the person stands; one hand up |
+| item in `cargo()` | `out: true` | stands outside the body: worth a shadow and seen from afar. Set by `outside(at)` in `look-kit.js`; the commuter train does not use it yet |
+
+Paint with a roughness below .09 counts as glass and below .03 as an opening. Lamps and shiny surrounds must stay above that.
+
+**Triangles:** a seat stays under 300, small things around 60. People are by far the largest part of a passenger car.
+
+### Freight
+- `consist(n)` draws the wagons: always one absurd load (yacht, pineapple, church organ, garden gnome), always an open hopper, a caboose, two diesels from 14 vehicles on.
+  A kind is written `type:variant`, for example `flat:logs`, `tank:milk`, `boxes:1`. Kinds that look alike share a sheet of paint (`PAINT`).
+- **Containers** and the **upper deck** of the car carrier are more sheets in the wagon's own shell, tied on by beams (twist locks, posts). They dent, tear and fly off.
+- **Loads** are items in one draw call per wagon, like seats. `freight-loads.js` adds what they need: cylinders that roll and stack, lumps that pour, things made of
+  parts (`host`, `tough`) that come apart when hit, doorways that let the goods out. Replays need nothing extra.
+- What is inside closed wagons is not drawn until the wagon is damaged or its doors are opened (`inner`).
+- The weight of a load sits about 2 m up, as in life, so a laden wagon tips. It leaves the wagon with the load (`shed`).
+- `tankState(car)` in `wagons.js` gives `{ what, burns, litres, holes, rate }` for a tank wagon: what the failures need for a leak or a fire. Nothing uses it yet.
+- Items with `who` and `price` appear on the claim form.
+
+**Checks without a browser:** `node docs/tools/trains.mjs <train>` runs 50 random crashes on both lines with the real failures and everything in the cars;
+`... <train> weigh` lists nodes, sheets, beams, items, triangles and build time.

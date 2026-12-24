@@ -161,5 +161,4 @@ In the game, crashes are not repeatable: every restart draws a new seed. Replays
 
 ## Known gaps
 
-- `src/ship/ship-sim.js`, method `touch()`: the text after `//` in the line that sets `this.al` also contains code (`if (tot > 0) { this.lastHit = ...`). It is therefore commented out, so ice contact does not refresh `lastHit`. It has been so since the first commit here. What restoring it would do to the ship's behaviour has not been tried.
 - There is no automated reference check for the cars or the ship, only for aircraft over flat soil. Water, buildings and trees are not covered.
