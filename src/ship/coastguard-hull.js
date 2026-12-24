@@ -55,17 +55,17 @@ export class Hull {
     const wx = vx + dx * s - this.v[0], wz = vz + dz * s - this.v[2], a = wx * ax + wz * az, b = -wx * az + wz * ax; this.surge = clamp(a * (big ? .7 : .6), -.7, .9); this.sway = clamp(b * (big ? 1.2 : 1), -1, 1); const e = wrap(face - this.head); this.turn = clamp(e * (big ? 1.4 : 2) + this.w[1] * (big ? 6 : 1.5), -1, 1);
   }
 
-  step(dt) {
+  step(dt, again) { // again: the sea under her floats is as it was in the step before
     const { K, m, v, w, q, p, c, env, o } = this, M = K.m + this.load * 80, N = K.floats.length, k = 1 / N; this.mat(); env.water(p[0], p[2], o);
     let fx = 0, fy = -M * G, fz = 0, tx = 0, ty = 0, tz = 0, under = 0, aft = 0;
-    const float = (x, y, z, r, V, drag) => {
-      y -= K.cg; const X = m[0] * x + m[1] * y + m[2] * z, Y = m[3] * x + m[4] * y + m[5] * z, Z = m[6] * x + m[7] * y + m[8] * z, f = clamp((env.sea(c[0] + X, c[2] + Z) - c[1] - Y + r) / (2 * r)); if (!f) return 0;
+    const lv = this.lv ||= new Float32Array(N + 1), float = (i, x, y, z, r, V, drag) => {
+      y -= K.cg; const X = m[0] * x + m[1] * y + m[2] * z, Y = m[3] * x + m[4] * y + m[5] * z, Z = m[6] * x + m[7] * y + m[8] * z, f = clamp((again ? lv[i] : lv[i] = env.sea(c[0] + X, c[2] + Z)) / (2 * r) - (c[1] + Y - r) / (2 * r)); if (!f) return 0;
       const ux = v[0] + w[1] * Z - w[2] * Y - o.vx, uy = v[1] + w[2] * X - w[0] * Z - o.vy * .8, uz = v[2] + w[0] * Y - w[1] * X - o.vz, a = ux * m[0] + uy * m[3] + uz * m[6], b = ux * m[1] + uy * m[4] + uz * m[7], d = ux * m[2] + uy * m[5] + uz * m[8], g = f * k * drag;
       const A = -g * (K.drag[0] + K.drag[1] * abs(a)) * a * 2.4, B = -g * (K.heave[0] + K.heave[1] * abs(b)) * b * 1.6, D = -g * (K.side[0] + K.side[1] * abs(d)) * d * 2;
       const Fx = A * m[0] + B * m[1] + D * m[2], Fy = A * m[3] + B * m[4] + D * m[5] + RHO * G * V * f, Fz = A * m[6] + B * m[7] + D * m[8]; fx += Fx; fy += Fy; fz += Fz; tx += Y * Fz - Z * Fy; ty += Z * Fx - X * Fz; tz += X * Fy - Y * Fx; return f;
     };
-    for (let i = 0; i < N; i++) { const s = K.floats[i], f = float(s[0], s[1], s[2], s[3], s[4] * this.wet[i], 1); under += f; if (s[0] < -K.L * .3 && s[1] < 1.4) aft = max(aft, f); }
-    if (K.bag) { /* upside down: a bag on the arch fills and turns her back */ this.over = m[4] < .15 ? this.over + dt : 0; this.bag = clamp(this.bag + (this.over > 1.4 ? dt / 1.2 : m[4] > .7 ? -dt / 5 : 0)); if (this.bag > .02) float(K.bag[0], K.bag[1], K.bag[2], K.bag[3], K.bag[4] * this.bag, .4); }
+    for (let i = 0; i < N; i++) { const s = K.floats[i], f = float(i, s[0], s[1], s[2], s[3], s[4] * this.wet[i], 1); under += f; if (s[0] < -K.L * .3 && s[1] < 1.4) aft = max(aft, f); }
+    if (K.bag) { /* upside down: a bag on the arch fills and turns her back */ this.over = m[4] < .15 ? this.over + dt : 0; this.bag = clamp(this.bag + (this.over > 1.4 ? dt / 1.2 : m[4] > .7 ? -dt / 5 : 0)); if (this.bag > .02) float(N, K.bag[0], K.bag[1], K.bag[2], K.bag[3], K.bag[4] * this.bag, .4); }
     this.under = under * k; const live = this.dmg < 1 && m[4] > .3 ? this.power : 0, T = aft > .04 ? live : 0; let s = this.surge * K.thrust * T; if (s < 0) s *= .7; const u = this.fwd, sw = this.sway * K.sway * T * clamp(1.6 - abs(u) / 4); fx += m[0] * s + m[2] * sw; fy += m[3] * s; fz += m[6] * s + m[8] * sw;
     if (T) { const y = -this.turn * K.yaw * (.45 + .55 * clamp(abs(u) / 5)); tx += m[1] * y; ty += m[4] * y; tz += m[7] * y; if (K.lift && u > 2) { /* planing: the bow comes up, and she leans into a turn */ const g = clamp(u / K.top) ** 2, L = K.lift * M * G * g * clamp(under * k * 3), X = m[0] * .55; fy += L; tz += X * L; tx += -(m[6] * .55) * L; const r = clamp(this.turn * u / K.top, -1, 1) * M * 2.6; tx += m[0] * r; ty += m[3] * r; tz += m[6] * r; } }
     const a = dt / M; v[0] += fx * a; v[1] += fy * a; v[2] += fz * a; const J = this.J, b0 = m[0] * tx + m[3] * ty + m[6] * tz, b1 = m[1] * tx + m[4] * ty + m[7] * tz, b2 = m[2] * tx + m[5] * ty + m[8] * tz; let w0 = m[0] * w[0] + m[3] * w[1] + m[6] * w[2], w1 = m[1] * w[0] + m[4] * w[1] + m[7] * w[2], w2 = m[2] * w[0] + m[5] * w[1] + m[8] * w[2];
@@ -80,7 +80,7 @@ export class Hull {
     const turn = (ax, ay, az, k) => { const a = (m[0] * ax + m[3] * ay + m[6] * az) * k / (M * J[0]), b = (m[1] * ax + m[4] * ay + m[7] * az) * k / (M * J[1]), d = (m[2] * ax + m[5] * ay + m[8] * az) * k / (M * J[2]); return [m[0] * a + m[1] * b + m[2] * d, m[3] * a + m[4] * b + m[5] * d, m[6] * a + m[7] * b + m[8] * d]; };
     const cx = ry * nz - rz * ny, cy = rz * nx - rx * nz, cz = rx * ny - ry * nx, I = turn(cx, cy, cz, 1), k = 1 / M + inv + I[0] * cx + I[1] * cy + I[2] * cz, j = (want - un) / k; for (let e = 0; e < 3; e++) { v[e] += n[e] * j / M; w[e] += I[e] * j; }
     const gx = ux - un * nx, gy = uy - un * ny, gz = uz - un * nz, g = hypot(gx, gy, gz); if (g > .05) { const f = min(mu * j, g * M * .3) / g; v[0] -= gx * f / M; v[1] -= gy * f / M; v[2] -= gz * f / M; const t = turn(-(ry * gz - rz * gy), -(rz * gx - rx * gz), -(rx * gy - ry * gx), f); for (let e = 0; e < 3; e++) w[e] += t[e]; }
-    const s = min(depth, .5) * .25; this.shift(nx * s, ny * s, nz * s); const b = -un; if (b > this.K.hard) { const d = (b - this.K.hard) * this.K.frail; this.dmg += d; this.knock = max(this.knock, b); /* a hard one also opens a float near the place */ if (d > .25) { const L = this.into(this.c[0] + rx, this.c[1] + ry, this.c[2] + rz); let q = 0, e = 1e9; this.K.floats.forEach((f, i) => { const x = hypot(f[0] - L[0], f[1] - L[1], f[2] - L[2]); if (x < e) { e = x; q = i; } }); this.wet[q] = max(.35, this.wet[q] - d * .6); } } return j;
+    const s = min(depth, .5) * .25; this.shift(nx * s, ny * s, nz * s); const b = -un; if (b > this.K.hard) { const d = (b - this.K.hard) * this.K.frail; this.dmg += d; if (this.tell) this.tell(b, d, u); this.knock = max(this.knock, b); /* a hard one also opens a float near the place */ if (d > .25) { const L = this.into(this.c[0] + rx, this.c[1] + ry, this.c[2] + rz); let q = 0, e = 1e9; this.K.floats.forEach((f, i) => { const x = hypot(f[0] - L[0], f[1] - L[1], f[2] - L[2]); if (x < e) { e = x; q = i; } }); this.wet[q] = max(.35, this.wet[q] - d * .6); } } return j;
   }
 }
 export { clamp, wrap, both, PI, sqrt };
