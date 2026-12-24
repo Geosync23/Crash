@@ -27,13 +27,13 @@
   <div class="tally"><span>Claim so far</span><strong id="sum">$0</strong><dl><div><dt>Peak load</dt><dd id="pg">0 g</dd></div><div><dt>Metal bent</dt><dd id="kj">0 kJ</dd></div><div><dt>Glass pieces</dt><dd id="gl">0</dd></div></dl><ul id="feed" class="feed" aria-live="off"></ul></div>
   <div class="deck">
     <div id="reel" class="reel"><button id="play" class="play">Pause</button><div class="rail"><div id="ticks" class="ticks"></div><input id="scrub" class="scrub" type="range" step="any" aria-label="Replay position"></div><output id="clock" class="clock">0.000 s</output></div>
-    <div class="strip" id="cams" role="group" aria-label="Camera"></div>
+    <div id="cams"></div>
     <div class="strip" role="group" aria-label="Time"><button data-ts="auto" aria-pressed="true">Auto</button><button data-ts="1">1x</button><button data-ts="0.25">1/4</button><button data-ts="0.05">1/20</button><button data-ts="0.01">1/100</button><button data-ts="0.0025">1/400</button><button data-ts="0">Pause</button><output id="rate" class="rate">Real time</output></div>
-    <div class="strip acts"><button id="edit">Edit test</button><button id="again">Run again</button><button id="replay">Replay</button><button id="live">Exit replay</button><button id="boom">Detonate</button></div>
+    <div class="strip acts"><button id="camb" aria-expanded="true" aria-controls="cams">Camera</button><button id="edit">Edit test</button><button id="again">Run again</button><button id="replay">Replay</button><button id="live">Exit replay</button><button id="boom">Detonate</button></div>
   </div>
 </div>
 <aside id="report" class="report sheet" hidden aria-label="Claim form"><button id="hide" class="hide" aria-label="Close claim form">Close</button><h2>Motor claim form</h2><div class="fig"><strong id="rt">$0</strong><em id="stamp" class="stamp">Total loss</em></div><p id="rb"></p><div id="rows" class="rows"></div><div class="row"><button id="replay2">Watch replay</button><button id="again2">Run again</button><button id="edit2">Edit test</button></div></aside>
-<p id="note" class="note" role="status" hidden></p>
+<p id="note" class="note" role="status" hidden></p><p id="camtag" hidden></p>
 </div>
 <div id="j-root">
 <canvas id="j-view" aria-label="A private jet in flight over farmland. Drag to look around."></canvas>
@@ -42,11 +42,11 @@
 <div class="tally"><span>Claim so far</span><strong id="j-sum">$0</strong><dl><div><dt>Speed</dt><dd id="j-spd">175 kt</dd></div><div><dt>Height</dt><dd id="j-alt">550 ft</dd></div><div><dt>Rivets popped</dt><dd id="j-riv">0</dd></div><div><dt>Pieces of hull</dt><dd id="j-pc">1</dd></div><div><dt>Peak load</dt><dd id="j-pk">0 g</dd></div></dl><p id="j-crew" class="crew" hidden></p><ul id="j-feed" class="feed" aria-live="off"></ul></div>
 <div id="j-deck">
   <div id="j-reel" class="reel"><button id="j-play" class="play">Pause</button><div class="rail"><div id="j-ticks" class="ticks"></div><input id="j-scrub" class="scrub" type="range" step="any" aria-label="Replay position"></div><output id="j-clock" class="clock">0.00 s</output><button id="j-mark" aria-label="Set mark">Mark</button></div>
-  <div id="j-after" class="after" hidden><button id="j-again3" class="big">Fly again</button><button id="j-replay3">Watch replay</button></div>
+  <div id="j-after" class="after" hidden><button id="j-again3" class="big">Fly again</button><button id="j-replay3">Watch replay</button><button id="j-form" hidden>Claim form</button></div>
   <div id="j-shots" class="after" hidden><button class="big" data-fail="sam">Fire another</button></div>
   <div class="tray" data-tray="fail"><div id="j-fails" role="group" aria-label="Choose what goes wrong"></div></div>
   <div class="tray tools"><div id="j-tools" class="strip" role="group" aria-label="Touch tool"></div></div>
-  <div class="tray" data-tray="cams"><div class="strip" id="j-cams" role="group" aria-label="Views"></div><div class="strip" id="j-styles" role="group" aria-label="Styles"></div></div>
+  <div class="tray" data-tray="cams"><div id="j-cams"></div></div>
   <div class="tray" data-tray="speed"><div class="strip" role="group" aria-label="Speed"><button data-jts="auto" aria-pressed="true">Auto</button><button data-jts="1">1x</button><button data-jts="0.25">1/4</button><button data-jts="0.05">1/20</button><button data-jts="0.01">1/100</button><button data-jts="0.0025">1/400</button></div></div>
   <nav id="j-bar" aria-label="Controls"><button class="t-fail" data-open="fail" data-icon="fail"><span>Fail</span></button><button data-open="cams" data-icon="cams"><span>Camera</span></button><button data-open="speed" data-icon="speed"><output id="j-rate">Real time</output></button><button id="j-hand" class="live-only" data-icon="touch" aria-pressed="false"><span>Touch</span></button><button id="j-phys" class="live-only" data-icon="phys"><span>Physics</span></button><button id="j-fly" class="live-only" data-icon="fly" aria-pressed="false"><span>Fly</span></button><button id="j-replay" class="live-only" data-icon="replay"><span>Replay</span></button><button id="j-live" data-icon="exit"><span>Exit</span></button><button id="j-more" data-icon="more" aria-expanded="false" aria-controls="j-side"><span>More</span></button></nav>
 </div>

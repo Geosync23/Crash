@@ -55,7 +55,9 @@ tape.track('fans', {
 });
 ```
 
-Tracks today: `blocks` (town buildings), `barns` (farms and houses), `town` (traffic), `fans`, `sam` (missiles and geese).
+Tracks today: `blocks` (town buildings), `barns` (farms and houses), `town` (traffic), `fans`, `sam` (missiles and geese), `water`.
+
+`water` holds what struck the water and, for each floating piece, the pose in which it settled and one point of its path a second: about 50 to 100 kB in a file. The waves are worked out again from that. Going back starts from a state kept every two seconds of the crash. In a replay opened from a file these states do not exist yet: the first long jump takes up to a third of a second and leaves out ripples older than ten seconds. Wakes of rescue boats are not saved, as the boats are not either. Files from before have no `water` track: nothing drifts and the water stays calm round the wreck.
 
 A new effect needs no track if it is a pure function of time and of things already recorded. Prefer that.
 

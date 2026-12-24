@@ -29,21 +29,13 @@ Sections today: Flight, All failures, Place, Mid-air collision, Touch tools, Rep
 
 ### Cameras
 
-Views first, then styles, in two rows. The active button shows the name of its current view and a dot for each one it has. Tapping it again goes to the next view. The choice is stored.
+The tray is the same in every mode that uses `src/cams/tray.js`: views in the first row, styles in the second, and below them what the chosen camera can be told. The names of its views stand there; tapping the camera again goes to the next one. The choice is stored. Which camera exists where, and why one is missing: [cameras.md](cameras.md).
 
-| Button | Views |
-|---|---|
-| Director | A Classic, B Action, C Wide |
-| Free | one; with tracking on it follows the aircraft, off lets you wander |
-| Chase | Standard; Close, low; High, far; Looking back |
-| Wing, Belly, Cabin, Window, Cockpit, Cargo hold | defined by each aircraft |
-| Ground | Passer-by, Flight path, Hill or roof |
-| Drone | one |
-| Rescue | Crews (goes by itself to whatever is happening), Press line, Investigators |
+After a crash with a rescue, *Claim form* is a button next to *Fly again* and *Watch replay* until the scene has calmed down; then the form opens by itself.
 
-Styles: Long lens, Bystander, News chopper, Action film, Security, Wreck cam, Passengers, Investigator, One take.
+The Rescue camera has three views: Crews (goes by itself to whatever is happening), Press line, Investigators.
 
-In Free, a double tap glides to a spot on the ground. In inside views, dragging turns the head.
+In Free, a double tap glides to a spot on the ground. In inside views, dragging turns the head. While a director or style is at work, a drag turns the picture and pinch or wheel zooms, until the next cut.
 
 ### Touch mode
 
@@ -60,13 +52,13 @@ Stick with horizon, rudder, throttle, and switches for gear, flaps and brakes. T
 | Space | pause, play | start, pause, play | pause, play |
 | R | restart | run again | sail again |
 | V | replay on, off | replay on, off | replay on, off |
-| C | next camera | | next camera |
+| C | next camera | next camera | next camera |
 | 1 to 9 | pinned failures | 1 to 5: camera | |
 | X | | detonate | |
 | Delete | | remove the selected item while planning | |
 | Arrow left, right | frame steps in the replay, with Shift ten | same | same |
 | W A S D, Q E, Shift | wander in Free | | same |
-| T | tracking on, off | | same |
+| T | tracking on, off | same | same |
 | Escape | leave the replay | leave the replay, or go back to planning | leave the replay |
 | Arrows, Z X, + -, G, F, B | stick, rudder, throttle, gear, flaps, brakes while flying | | |
 

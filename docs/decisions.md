@@ -25,17 +25,26 @@ The order in which the causes were found, each by measuring, not by guessing:
 6. **Jerks.** When a device cannot keep up, time runs evenly slower (`pace`) instead of stopping and jumping.
 7. **Resolution** is lowered only when the graphics chip is the limit.
 
+A later lesson from the crowd on the ship: people who collect well over a hundred properties one by one turn into slow dictionaries inside the engine. Declaring them all in one class (`src/ship/person.js`) made the crowd several times cheaper without touching what it does. Declare new properties of a person there.
+
 Changes 3 to 5 took the ship from "running pretty poorly" to "pretty smooth" on the owner's phone; that is the only real measurement we have, all others come from software rendering.
 
 ## Physics choices
 
 - **Failures act on the simulation, never on the result.** Snapping a ship pushes the middle up, the ends down and weakens one frame; the break is computed.
 - **Geese dent, they do not pierce.** Glass may break; a hull tears only after more than four hits on one spot.
+- **Closed metal is closed.** Loose things used to meet the hull only at its corners, and only after touchdown; the rest flew through the skin. They are now swept against the sheets.
+- **What comes off can come back.** Pieces hit each other in the air. A piece that gets stuck in another must cut its way out, because holding it there looked like glue.
+- **Blows may not add up.** When eighty suitcases hit one panel in the same picture, each must see how fast the panel moves by then; otherwise energy appears from nowhere.
 - **Nobody at the controls, nobody flying.** Steering depends on the crew being present and conscious.
+- **Panic is a crowd, not an animation.** People aboard are discs that push, shove and lose their balance, and their poses follow from how they really move. Loose jointed bodies are kept for falls near the camera, because ten jointed parts per person is what a phone cannot pay for a hundred times over.
 - **The ship always meets the ice** (`aim()`, course correction, a gentle pull at the very end), because that is the point of the mode; everything after it is free. She steams on afterwards unless stopped dead, badly flooded or being abandoned.
 - **Highway accidents stay on their side** unless something reaches the other one. Half pipe stretches exist to make that happen.
 - **Loose things ride along cheaply** until the thing they stand on tilts, stops or tears; from then on they are bodies.
 - **Craters and marks are part of the ground**, not decals, so that later wreckage feels them.
+
+- Train failures must have a consequence one can watch: a parted coupling ends in a collision, open gates put somebody on the crossing, a leaking tank burns and goes up.
+- Flagged test runs are traced to their cause before a limit is changed. Three of them were real faults (sinking cars, passengers left behind, wagons climbing the rail), two were the test's own measure (wind counted as energy from nowhere, distance measured from a car that had driven on).
 
 ## Cameras and interface
 

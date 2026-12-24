@@ -4,7 +4,7 @@
 //
 //   const O = yield* outline(points, x, z, reach)          the bare outline: a closed convex line [[x, z], ...] round what lies together
 //   offset(O, d, step) -> [{ x, z, nx, nz }, ...]           the same line d metres farther out, a point every `step` metres
-//   const C = yield* posts({ line, free, clear })          posts with places of their own: { x, z, link }   link: tape to the next one
+//   const C = yield* posts({ line, free, clear, hard })    posts with places of their own: { x, z, link }   link: tape to the next one; tie: no post, tied to a wall or a car
 //   split(C, [{ at, t }, ...]) -> [{ w, P: [index, ...] }, ...]   who puts up which ones, so that everybody is done at about the same time
 const { hypot, min, max, floor, ceil, atan2, cos, sin, abs, PI } = Math;
 export function* outline(W, x, z, reach) {
@@ -19,10 +19,11 @@ export function offset(H, d, step) {
   let len = 0; const m = L.length; for (let i = 0; i < m; i++) len += hypot(L[(i + 1) % m][0] - L[i][0], L[(i + 1) % m][1] - L[i][1]); const N = max(6, Math.round(len / step)), s = len / N, O = []; let u = 0; for (let i = 0; i < m && O.length < N; i++) { const a = L[i], b = L[(i + 1) % m], l = hypot(b[0] - a[0], b[1] - a[1]); while (u < l && O.length < N) { const t = u / l, nx = a[2] + (b[2] - a[2]) * t, nz = a[3] + (b[3] - a[3]) * t, q = hypot(nx, nz) || 1; O.push({ x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, nx: nx / q, nz: nz / q }); u += s; } u -= l; } return O;
 }
 const TRY = [0, 1, -1, 2, -2, 3, -3, 4.2, 5.5];
-export function* posts({ line, free, clear }) {
+export function* posts({ line, free, clear, hard }) {
   const n = line.length, at = (p, r) => [p.x + p.nx * r, p.z + p.nz * r], R = []; for (let i = 0; i < n; i++) { if (i % 6 === 5) yield; const p = line[i]; let r = null; for (const q of TRY) if (free(...at(p, q))) { r = q; break; } R.push(r); }
   /* no teeth: a post that had to move takes its neighbours along where they can go */ for (let k = 0; k < 3; k++) { for (let i = 0; i < n; i++) { const a = R[(i + n - 1) % n], b = R[(i + 1) % n], c = R[i]; if (c === null || a === null && b === null) continue; const w = max(a ?? b, b ?? a) - 1.6; if (w > c) for (const q of [w, w * .75 + c * .25, w * .5 + c * .5]) if (free(...at(line[i], q))) { R[i] = q; break; } } yield; }
-  const C = []; for (let i = 0; i < n; i++) if (R[i] !== null) { const [x, z] = at(line[i], R[i]); C.push({ x, z, i, nx: line[i].nx, nz: line[i].nz, link: false }); } const O = []; for (let i = 0; i < C.length; i++) { const a = C[i], b = C[(i + 1) % C.length]; O.push(a); if (i % 6 === 5) yield; if (hypot(a.x - b.x, a.z - b.z) > 15) continue; if (clear(a, b)) { a.link = true; continue; } /* something solid between them: once more round the outside */ for (const q of [2.5, 4.5, 6.5, 9]) { const nx = a.nx + b.nx, nz = a.nz + b.nz, l = hypot(nx, nz) || 1, m = { x: (a.x + b.x) / 2 + nx / l * q, z: (a.z + b.z) / 2 + nz / l * q, nx: nx / l, nz: nz / l, link: true }; if (free(m.x, m.z) && clear(a, m) && clear(m, b)) { a.link = true; O.push(m); break; } } } return O;
+  const C = []; for (let i = 0; i < n; i++) if (R[i] !== null) { const [x, z] = at(line[i], R[i]); C.push({ x, z, i, nx: line[i].nx, nz: line[i].nz, link: false }); } const O = []; for (let i = 0; i < C.length; i++) { const a = C[i], b = C[(i + 1) % C.length]; O.push(a); if (i % 6 === 5) yield; if (hypot(a.x - b.x, a.z - b.z) <= 15) if (clear(a, b)) { a.link = true; continue; } /* something solid between them: once more round the outside */ if (hypot(a.x - b.x, a.z - b.z) <= 15) for (const q of [2.5, 4.5, 6.5, 9]) { const nx = a.nx + b.nx, nz = a.nz + b.nz, l = hypot(nx, nz) || 1, m = { x: (a.x + b.x) / 2 + nx / l * q, z: (a.z + b.z) / 2 + nz / l * q, nx: nx / l, nz: nz / l, link: true }; if (free(m.x, m.z) && clear(a, m) && clear(m, b)) { a.link = true; O.push(m); break; } }
+    if (!a.link && hard) { /* no way round: both ends go to whatever is in the way */ const l = hypot(b.x - a.x, b.z - a.z) || 1, to = (p, s) => { for (let d = .6; d < min(9, l); d += .4) { const x = p.x + (b.x - a.x) / l * d * s, z = p.z + (b.z - a.z) / l * d * s; if (hard(x, z)) return { x, z, nx: p.nx, nz: p.nz }; } return null; }, e = to(a, 1), f = to(b, -1); if (e) { a.link = true; O.push({ ...e, link: false, tie: -1 }); } if (f) O.push({ ...f, link: true, tie: 1 }); } } return O;
 }
 export function split(C, L, speed = 3.2, each = 3) {
   /* everybody takes a stretch and walks it in the same direction; stretches are shorter for those who come late or from far away */

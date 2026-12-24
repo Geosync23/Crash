@@ -4,15 +4,17 @@
      .state() / .put(a): what a replay needs, 7 numbers a piece                                                              */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hazed, box, cyl, col } from '../jet/debris.js';
+import { hazed, box, cyl as solid, col } from '../jet/debris.js';
 const M4 = THREE.Matrix4, V3 = THREE.Vector3;
 /* one wheelset, axle along z, middle at the origin */
-function wheels(r) { const L = []; for (const z of [-1, 1]) { L.push(cyl(0, 0, z * .755, r, r, .12, '#5a6063', 28, 'z', .42, .75), cyl(0, 0, z * .69, r + .028, r + .028, .03, '#8e9699', 28, 'z', .3, .9), cyl(0, 0, z * .823, r * .74, r * .8, .012, '#3a3f41', 24, 'z', .6, .4), cyl(0, 0, z * .84, .13, .15, .06, '#747c7f', 14, 'z', .5, .6), cyl(0, 0, z * .45, r < .4 ? .09 : .30, r < .4 ? .09 : .30, .05, '#9aa2a6', 24, 'z', .3, .85)); for (let i = 0; i < 6; i++) L.push(col(new THREE.BoxGeometry(.05, .05, .02).translate(r * .52, 0, 0).rotateZ(i / 6 * 6.283).translate(0, 0, z * .835), '#8e9699', .4, .7)); } L.push(cyl(0, 0, 0, .085, .085, 2.2, '#80888b', 12, 'z', .4, .7), box(.1, 0, 0, .05, .05, .3, '#e9b63a', .5)); return L; }
+function wheels(r, small) { const cyl = small ? (x, y, z, a, b, h, c, s, ...q) => solid(x, y, z, a, b, h, c, Math.min(12, s), ...q) : solid; const L = []; for (const z of [-1, 1]) { L.push(cyl(0, 0, z * .755, r, r, .12, '#5a6063', 28, 'z', .42, .75), cyl(0, 0, z * .69, r + .028, r + .028, .03, '#8e9699', 28, 'z', .3, .9), cyl(0, 0, z * .823, r * .74, r * .8, .012, '#3a3f41', 24, 'z', .6, .4), cyl(0, 0, z * .84, .13, .15, .06, '#747c7f', 14, 'z', .5, .6), cyl(0, 0, z * .45, r < .4 ? .09 : .30, r < .4 ? .09 : .30, .05, '#9aa2a6', 24, 'z', .3, .85)); for (let i = 0; i < 6; i++) L.push(col(new THREE.BoxGeometry(.05, .05, .02).translate(r * .52, 0, 0).rotateZ(i / 6 * 6.283).translate(0, 0, z * .835), '#8e9699', .4, .7)); } L.push(cyl(0, 0, 0, .085, .085, 2.2, '#80888b', 12, 'z', .4, .7), box(.1, 0, 0, .05, .05, .3, '#e9b63a', .5)); return L; }
+/* for small devices: only the parts of a bogie one can tell apart */
+const main = L => L.flat().filter(g => { g.computeBoundingBox(); return g.boundingBox.min.distanceTo(g.boundingBox.max) > .42; });
 const merged = L => mergeGeometries(L.map(g => { const q = g.index ? g.toNonIndexed() : g; return q; }));
 export class Bogies {
-  constructor(scene, haze, look, cars) { /* cars: those whose bogies these are */
+  constructor(scene, haze, look, cars, small) { /* cars: those whose bogies these are */
     this.cars = cars; const n = cars.length * 2, mk = (g, c) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .45 }); hazed(m, haze, 'bogie'); const q = new THREE.InstancedMesh(g, m, c); q.frustumCulled = false; q.castShadow = q.receiveShadow = true; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(q); return q; };
-    this.r = cars[0].J.spec.bogies.r; this.b2 = cars[0].J.spec.bogies.base / 2; this.body = mk(merged(look.bogie()), n); this.wheel = mk(merged(wheels(this.r)), n * 2); this.sets = Array.from({ length: n * 2 }, (_, i) => ({ car: i >> 2, b: i >> 1 & 1, e: i & 1, on: false, p: [0, 0, 0], v: [0, 0, 0], q: new THREE.Quaternion(), w: new V3(), still: 0, rest: false })); this.m = new M4(); this.x = new V3(); this.y = new V3(); this.z = new V3(); this.o = new V3(); this.q = new THREE.Quaternion(); this.dq = new THREE.Quaternion(); this.one = new V3(1, 1, 1); this.w4 = new M4();
+    this.r = cars[0].J.spec.bogies.r; this.b2 = cars[0].J.spec.bogies.base / 2; this.body = mk(merged(small ? main(look.bogie()) : look.bogie()), n); this.wheel = mk(merged(wheels(this.r, small)), n * 2); if (small) this.wheel.castShadow = false; this.sets = Array.from({ length: n * 2 }, (_, i) => ({ car: i >> 2, b: i >> 1 & 1, e: i & 1, on: false, p: [0, 0, 0], v: [0, 0, 0], q: new THREE.Quaternion(), w: new V3(), still: 0, rest: false })); this.m = new M4(); this.x = new V3(); this.y = new V3(); this.z = new V3(); this.o = new V3(); this.q = new THREE.Quaternion(); this.dq = new THREE.Quaternion(); this.one = new V3(1, 1, 1); this.w4 = new M4();
   }
   /* frame of bogie b of car c: x forward, y up, z right, o at rail level under the pin */
   frame(c, b, lag) {

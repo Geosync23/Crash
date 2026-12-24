@@ -56,6 +56,25 @@ bridge decks and parapets, tunnel walls, embankment walls and buildings.
 - Couplers and buffers have slack, strength and climb: cars telescope, jack-knife and ride up over each other.
 - Nothing disappears. Debris is `Bits`; seats, cargo and people are `Cargo` items (src/jet/debris.js, people.js).
 
+### Staying on the rails
+A flange climbs when the sideways push exceeds what the load on *that* rail allows (`LIMIT.nadal`). A car coupled the other way round (`dir` -1) has its own right
+over the left rail, so the load must be read from the other side; missing that once let reversed, top-heavy wagons leave the track by themselves in fast curves.
+`node docs/tools/trainline.mjs <train> <field|mountain> <notch> <first mix> <last mix>` drives whole lines and reports any derailment without a failure. Run it after every change to sim.js.
+
+### Rules learned from crashes
+- What belongs to a wreck that becomes rigid again (`harden`): only what lies near it. A lost bogie counted in would pull the centre of mass into the air, and the car would sink through the ground.
+- A train that hits something or has a crumpled car brakes (`halt`, `first`); the claim form comes when it stands. `astray` is the acceleration of cars that have come away.
+- Loose fragments: `tame()` limits their speed, and separately how fast they go up.
+- A passenger thrown out in the moment of waking up has no limbs in place yet (`fresh`): `Load.free` starts them at the body.
+- Contents are kept in by `Load.keep`, bay by bay. The swept hull walls of the aircraft (`walls.js`) are switched off for cars: they cost 15 to 45 % more and did the same work twice.
+- Thin things beside the line are in `solids.posts`, not `solids.list`. `solids.cut(a, b)` tests a straight line exactly.
+- A failure that needs a certain place skips ahead (`near` in main.js) if that place is far away.
+- On phones: simpler bogies, cushions, stones and scraps, no shadows from small loose things, and inside parts cast none beyond 16 m.
+
+### Cameras and rock
+Along a tunnel the ground used by the physics is an open slot, while the hill is drawn closed. `Cams.hid(x, y, z, r)` therefore asks the drawn hill, the bore and the solids.
+While the train is in a tunnel every outside view moves into the bore (`bore()`); elsewhere `free()` brings a hidden camera nearer until it stands in the open. A seat in a car that ends up in rock hands over to a view from outside (`sees()`).
+
 ### Reuse
 Shell, solver, soil, debris, people, tape, replay files, smoke and fire, rescue, wood (trees), barn and building (breakable houses), sight, frames
 stepper, vol. If something there needs an option, add it so that aircraft results stay bit for bit the same.
@@ -96,7 +115,7 @@ Paint with a roughness below .09 counts as glass and below .03 as an opening. La
   parts (`host`, `tough`) that come apart when hit, doorways that let the goods out. Replays need nothing extra.
 - What is inside closed wagons is not drawn until the wagon is damaged or its doors are opened (`inner`).
 - The weight of a load sits about 2 m up, as in life, so a laden wagon tips. It leaves the wagon with the load (`shed`).
-- `tankState(car)` in `wagons.js` gives `{ what, burns, litres, holes, rate }` for a tank wagon: what the failures need for a leak or a fire. Nothing uses it yet.
+- `tankState(car)` in `wagons.js` gives `{ what, burns, litres, holes, rate }` for a tank wagon: the leak, its fire and the bang at the end use it. Every freight train has one tank that burns.
 - Items with `who` and `price` appear on the claim form.
 
 **Checks without a browser:** `node docs/tools/trains.mjs <train>` runs 50 random crashes on both lines with the real failures and everything in the cars;
