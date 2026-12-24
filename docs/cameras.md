@@ -21,6 +21,8 @@ One crew films every mode. `src/cams/` holds what they share: the list of camera
 
 *Own*: made for a subject that comes from a mile up, in `src/jet/cams.js` and `src/jet/main.js`. Names and order are the same.
 
+The Rescue view has a director of its own, `src/jet/rescue-view.js`, used by the aircraft and the highway; the trains use it too, through `Cams.helpers` in `src/train/cams.js`. A mode offers it as `helpShot()` in its host; `styles.js` films the vehicles until it has something to show. Twice a second it checks that no wreckage has drifted within 2.5 m of the lens or in front of the subject, and it stays on the crews' side of a wall if the world says where one stands (`cut(ax, az, bx, bz)`).
+
 ## The directors
 
 - **Classic** (highway) is wide enough to understand. It follows the front of the chain reaction: the hardest of what is about to happen and what has just happened, preferring what is near. A shot lasts 3 to 5 s and ends on a blow if it can. The camera stays on one side of the road unless the other is much better. The subject keeps to the middle third with room in front of it.

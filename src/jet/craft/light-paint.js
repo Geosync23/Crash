@@ -1,7 +1,9 @@
 // Paint for the light jet: one atlas for colour, one for relief, roughness and metal.
 import * as THREE from 'three';
 import { XS, NA } from '../airframe.js';
+import { etch, oval, soft } from './glass.js';
 const lerp = (a, b, t) => a + (b - a) * t;
+const PANES = [[[6.15, .012], [5.0, .012], [5.0, .1], [5.95, .125]], [[5.93, .135], [4.98, .11], [4.75, .2], [5.55, .21]]]; /* of the cockpit, one side: x, share of the way round */
 // ---- painted sheets: atlas rows are fuselage (0..1/2), wing (1/2..3/4), tail | nacelle (3/4..1)
 export function atlas(size, L = {}) { // L: another operator's colours and names
   const W = size, H = size, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c.getContext('2d', { willReadFrequently: false }); }, A = mk(), R = mk(), h = H / 2, S = W / 2048; const both = f => { f(A, 0); f(R, 1); };
@@ -21,7 +23,7 @@ export function atlas(size, L = {}) { // L: another operator's colours and names
   // windows and windscreen
   const rr = (c, x, y, w, k, r) => { c.beginPath(); c.roundRect(x, y, w, k, r); c.fill(); };
   for (const q of [.205, .795]) for (let i = 0; i < 7; i++) { const x = X(3.35 - i * .97), y = V(q), w = 38 * S, k = 58 * S; A.fillStyle = '#9da3a3'; rr(A, x - w / 2 - 5 * S, y - k / 2 - 5 * S, w + 10 * S, k + 10 * S, 19 * S); A.fillStyle = '#0a1216'; rr(A, x - w / 2, y - k / 2, w, k, 15 * S); R.fillStyle = rough(60, 230, 150); rr(R, x - w / 2 - 5 * S, y - k / 2 - 5 * S, w + 10 * S, k + 10 * S, 19 * S); R.fillStyle = rough(12, 30, 100); rr(R, x - w / 2, y - k / 2, w, k, 15 * S); }
-  for (const f of [q => q, q => 1 - q]) { const pane = P => both((c, r) => { c.fillStyle = r ? rough(12, 30, 100) : '#0a1318'; c.strokeStyle = r ? rough(90, 150, 140) : '#59605f'; c.lineWidth = 7 * S; c.beginPath(); P.forEach(([x, a], i) => c[i ? 'lineTo' : 'moveTo'](X(x), V(f(a)))); c.closePath(); c.fill(); c.stroke(); }); pane([[6.15, .012], [5.0, .012], [5.0, .1], [5.95, .125]]); pane([[5.93, .135], [4.98, .11], [4.75, .2], [5.55, .21]]); }
+  for (const f of [q => q, q => 1 - q]) { const pane = P => both((c, r) => { c.fillStyle = r ? rough(12, 30, 100) : '#0a1318'; c.strokeStyle = r ? rough(90, 150, 140) : '#59605f'; c.lineWidth = 7 * S; c.beginPath(); P.forEach(([x, a], i) => c[i ? 'lineTo' : 'moveTo'](X(x), V(f(a)))); c.closePath(); c.fill(); c.stroke(); }); PANES.forEach(pane); }
   // door outline and grime
   both((c, r) => { c.strokeStyle = r ? rough(150, 20, 60) : 'rgba(18,40,44,.7)'; c.lineWidth = 3 * S; c.beginPath(); c.roundRect(X(4.55), V(.66), X(3.72) - X(4.55), V(.23), 16 * S); c.stroke(); }); A.globalAlpha = .06; for (let i = 0; i < 260; i++) { A.fillStyle = '#2a2a24'; const x = Math.random() * W, y = V(.36 + Math.random() * .28); A.fillRect(x, y, (60 + Math.random() * 260) * S, (1 + Math.random() * 3) * S); } A.globalAlpha = 1; A.restore();
   // wings: u root to tip along x, v chord; upper half left tile, lower right tile
@@ -30,5 +32,6 @@ export function atlas(size, L = {}) { // L: another operator's colours and names
   const y1 = H * .75; both((c, r) => { c.fillStyle = r ? rough(70, 20, 128) : teal; c.fillRect(0, y1, W / 2, wh); c.fillStyle = r ? rough(45, 240, 128) : '#b9bec0'; c.fillRect(0, y1, W / 2, wh * .09); c.fillStyle = r ? rough(70, 20, 128) : white; c.fillRect(W / 2, y1, W / 2, wh); c.fillStyle = r ? rough(32, 250, 128) : '#cfd3d4'; c.fillRect(W / 2, y1, W * .085, wh); c.fillStyle = r ? rough(110, 220, 128) : '#6d6a66'; c.fillRect(W * .93, y1, W * .07, wh); });
   A.fillStyle = red; A.beginPath(); A.moveTo(0, y1 + wh); A.lineTo(W * .5, y1 + wh * .35); A.lineTo(W * .5, y1 + wh * .62); A.lineTo(W * .16, y1 + wh); A.fill(); A.fillStyle = pink; A.beginPath(); A.moveTo(W * .19, y1 + wh); A.lineTo(W * .5, y1 + wh * .68); A.lineTo(W * .5, y1 + wh * .76); A.lineTo(W * .24, y1 + wh); A.fill();
   for (let i = 0; i <= 5; i++) { const x = i / 5 * W / 2; rivs(x, y1, x, y1 + wh, 12); } joint(0, y1 + wh * .667, W / 2, y1 + wh * .667, 4); rivs(0, y1 + wh * .333, W / 2, y1 + wh * .333, 12); A.fillStyle = red; A.fillRect(W * .62, y1, W * .02, wh); for (let i = 1; i < 4; i++) { const x = W / 2 + i / 4 * W / 2; joint(x, y1, x, y1 + wh); rivs(x + 5 * S, y1, x + 5 * S, y1 + wh, 11); }
-  const T = (c, srgb) => { const t = new THREE.CanvasTexture(c.canvas); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.flipY = false; return t; }; return [T(A, true), T(R, false)];
+  const T = (c, srgb) => { const t = new THREE.CanvasTexture(c.canvas); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.flipY = false; return t; }; { const mx = 14.85 / W, my = 5.95 / h, q = []; for (const v of [.205, .795]) for (let i = 0; i < 7; i++) q.push({ P: oval(X(3.35 - i * .97), V(v), 38 * S, 58 * S, 15 * S), mx, my }); for (const f of [v => v, v => 1 - v]) for (const P of PANES) q.push({ P: soft(P.map(([x, a]) => [X(x), V(f(a))]), 9 * S), mx, my, inset: 3.5 * S }); etch(R, q); }
+  return [T(A, true), T(R, false)];
 }

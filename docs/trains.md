@@ -89,6 +89,12 @@ Driving, walking, queues, medics, tape and late arrivals are the aircraft's own 
 - `CarToll`: the jolts of everybody aboard, for a car in one piece too. `TrainEvac`: people keep their own figures (`sp`, `sq` on their parts; `load.walk` makes `Load.sync` show them there).
 - `footing()`: the world as a walker finds it, with ballast and bridge decks. The lake counts only when the wreck lies in it.
 - The centre is the train, not what it hit, which may lie half a mile back. Crews come by the country's own roads; fences are taken down where they come through.
+- `seal()` closes free pockets between wreckage on the walking maps: whoever lies there is reached from the nearest place one can really walk to. The map spans all cars and everybody who fell off on the way.
+- The Rescue camera (`Cams.helpers`) takes what `rescue.view` proposes and goes round it until no wreckage (`among`), bush, wall or vehicle is in the way. The Director uses it for 14 of every 27 seconds once the wreck lies still.
+- Planning takes at most 2 ms of a picture (`work`, `pump`, `TrainEvac.step`), 5 ms if it is not done after five seconds.
+- `TrainEye` gives the shared director (jet/rescue-view.js) the wreckage of all cars.
+- In the mountain lake the aircraft's boats and helicopter come; `planSea` picks the open water they start from. A runaway gets there by itself: at the end of the line the rails end.
+- A building recipe for barn.js needs a roof at least 10 cm high: less gives sheets without size, a mass of NaN, and a wreck full of broken numbers.
 - The claim form is a button while there is something to watch and opens by itself once `settled`.
 - Live only: `pause()` clears the scene for a replay and brings everybody back. The recording ends when the crews are called and goes on if the wreck is touched.
 

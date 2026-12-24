@@ -11,17 +11,29 @@ import { Rescue } from '../jet/rescue.js';
 import { Evac } from '../jet/evac.js';
 import { Care } from '../jet/rescue-care.js';
 import { Boats } from '../jet/rescue-boats.js';
+import { Grid } from '../jet/rescue-route.js';
+import { Eye } from '../jet/rescue-view.js';
 import { Ways, rot } from '../jet/ways-out.js';
 import { Toll } from '../jet/triage.js';
 import { Cargo, GLASS } from '../jet/debris.js';
 import { DECK } from './solids.js';
-const { hypot, min, max, abs, floor, PI } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, STEP = .9;
+const { hypot, min, max, abs, floor, sin, cos, atan2, PI } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, STEP = .9;
 
 /* the world as somebody on foot finds it: ballast, bridge decks, and posts that stand in the way. Fences are taken down where people come through */
 function footing(world, L, look, deck, scene, wet) {
   const land = L.land, o = {}, w = Object.create(world), D = land.D.rail, on = (x, z) => D[(Math.round(z / 4) & 1023) << 10 | Math.round(x / 4) & 1023] < 9, lift = (f, x, z) => { const g = f.call(world, x, z); if (!on(x, z)) return g; const q = L.near(x, g + .8, z, undefined, o), a = abs(q.side), i = Math.round(q.s / L.h), k = L.Q[min(L.n, max(0, i))]; if (k === 3 || k === 4) return deck && a < DECK.w && look?.deck?.[i] ? L.Y[i] + DECK.y : g; if (a > 3.4) return g; const y = L.Y[min(L.n, max(0, i))] - .24 - max(0, a - 1.8) * .56; return y > g && y < g + 2 ? y : g; };
   w.height = (x, z) => lift(world.height, x, z); w.base = (x, z) => lift(world.base, x, z); const S = world.solids; w.solids = { get list() { return [...S.list, ...(S.posts || []).filter(b => look?.K.parts[b.part]?.tag !== 'fence')]; }, any: (x, y, z) => S.any(x, y, z) };
   /* the mountain's lake only matters to them when the wreck lies in it */ const Z = world.sea; w.sea = Z && wet ? Object.assign(Object.create(Z), { O: { ...Z.O, addWet: m => scene.add(m) } }) : null; return w;
+}
+/* little free pockets between the wreckage lead nowhere: whoever lies there is reached from the nearest place one can really walk to */
+function seal(G, R) {
+  const e = (R.cars.find(v => v.type === 'ambulance' && v.end) || R.cars.find(v => v.end))?.end, { n, m, b } = G, s = e && G.nearest(e[0], e[1], 60); if (!s) return; const on = new Uint8Array(n * m), q = [G.k(...s)]; on[q[0]] = 1; while (q.length) { const k = q.pop(), i = k % n; for (const e of [i ? k - 1 : -1, i < n - 1 ? k + 1 : -1, k - n, k + n]) if (e >= 0 && e < n * m && !b[e] && !on[e]) { on[e] = 1; q.push(e); } } let c = 0; for (const v of on) c += v; if (c < n * m * .1) return; /* that was a pocket itself */ for (let k = 0; k < n * m; k++) if (!on[k]) b[k] = 1;
+}
+/* the medics walk by the map of the whole train, not only of the middle of the scene */
+class TrainCare extends Care { /* they hurry while many are waiting */ step(dt, s) { super.step(dt * ((this.n_ = this.left) > 8 ? 1.5 : 1), s); } route(q, p, e) { const R = this.R, own = R.pg; R.pg = this.E.G || own; try { return super.route(q, p, e); } finally { R.pg = own; } } }
+/* the director of the scene, seeing the wreckage of every car and whatever has come out of it */
+class TrainEye extends Eye {
+  look() { const P = this.P = [], o = [0, 0, 0], L = this.R.shown || []; for (const e of L) { const c = e.c, n = c.S.nn, k = max(5, Math.ceil(n * L.length / 2400)); if (c.soft || c.free || c.shape) for (let i = 0; i < n; i += k) { c.node(i, o); P.push(o[0], o[1], o[2]); } if (e.load.loose) for (const q of e.load.items) if (q.on && !q.up && !q.sp && q.r > .4) P.push(q.p[0], q.p[1], q.p[2]); } }
 }
 /* how everybody in one car has come through: as in triage.js, but a car in one piece moves as a whole */
 class CarToll extends Toll {
@@ -76,7 +88,12 @@ class TrainEvac extends Evac {
   still(dt) { let v = 0; for (const e of this.crew) if (!e.c.still) v = max(v, hypot(...e.c.V)); this.quiet = v < .5 || this.t > 24 ? this.quiet + dt : 0; return this.quiet > 2.5; }
   rise(p, sec) { const L = p.P.parts, body = p.c.real; if (!body.on && !body.person.live) { p.c.e.load.ride(body); for (const q of L) if (q.up) p.c.e.load.ride(q); } p.c.e.load.walk = true; super.rise(p, sec); }
   leaf() { }
-  step(dt, fires) { super.step(dt, fires); if (this.up && dt > 0) for (const e of this.exits) { if (!e.st || e.why) continue; if (e.leaves && (e.k1 ?? 0) < 1) { e.k1 = min(1, (e.k1 || 0) + dt / 1.1); slide(e, e.k1 * e.k1 * (3 - 2 * e.k1)); } if (e.pane && !e.broke) { e.broke = true; this.smash(e); } } }
+  /* a walking map round all the cars. Like the crews' own, with everything they have parked on it */
+  grid() {
+    const { w, R: M } = this, C = this.crew.flatMap(e => [e.c.c, ...e.load.people.filter(P => P.body.on && hypot(P.body.p[0] - M.x, P.body.p[2] - M.z) < 260).map(P => P.body.p)]) /* also those who left the train on its way */, pad = 40, x0 = min(M.x - 60, ...C.map(c => c[0] - pad)), x1 = max(M.x + 60, ...C.map(c => c[0] + pad)), z0 = min(M.z - 60, ...C.map(c => c[2] - pad)), z1 = max(M.z + 60, ...C.map(c => c[2] + pad)), g = this.G = new Grid(w, { x0, z0, x1, z1, cell: max(1.5, max(x1 - x0, z1 - z0) / 115), pad: .9, slope: .75, bit: true }), it = g.rest, W = M.wreck;
+    g.rest = (function* () { yield* it; for (let i = 0; i < W.length; i += 2) { g.block(W[i], W[i + 1], 1.7); if (i % 400 === 398) yield; } for (const v of M.cars || []) if (v.end) g.block(v.end[0], v.end[1], 2.6); yield; seal(g, M); })();
+  }
+  step(dt, fires) { if (this.st === 'plan' && dt > 0) { this.t += dt; this.fires = this.ways.fires = fires; const t = performance.now(); while (performance.now() - t < 2) if (this.job.next().done) { this.st = 'go'; this.job = null; break; } return; } super.step(dt, fires); if (this.up && dt > 0) for (const e of this.exits) { if (!e.st || e.why) continue; if (e.leaves && (e.k1 ?? 0) < 1) { e.k1 = min(1, (e.k1 || 0) + dt / 1.1); slide(e, e.k1 * e.k1 * (3 - 2 * e.k1)); } if (e.pane && !e.broke) { e.broke = true; this.smash(e); } } }
   smash(e) { const w = e.pane, S = e.car.c.S; if (w.gone) return; w.gone = true; for (const t of w.t) S.torn[t] |= 8; S.topo = true; for (let i = 0; i < 40; i++) this.bits.add(GLASS, e.sill[0] + (Math.random() - .5) * 1.2, e.sill[1] + Math.random() * .7, e.sill[2] + (Math.random() - .5) * 1.2, e.out[0] * 2 + Math.random() - .5, 1 + Math.random() * 2, e.out[1] * 2 + Math.random() - .5, .03 + Math.random() * .06, 20); }
   hide(on) { super.hide(on); for (const e of this.crew) e.load.raw = on; }
   dispose() { for (const e of this.exits) if (e.leaves) slide(e, 0); for (const e of this.crew) { e.load.walk = e.load.raw = false; e.load.drawn = null; for (const P of e.load.people) for (const c of P.parts) c.sp = c.sq = null; e.toll = null; } super.dispose(); }
@@ -85,22 +102,33 @@ class TrainEvac extends Evac {
 function slide(e, k) { const L = e.car.load; for (const c of e.leaves) { if (c.on) continue; c.loc.add(L.v.set(c.door * k * .66 - (c.slid || 0), 0, 0).applyQuaternion(L.frame(c.a, L.S.x0).q.invert())); c.slid = c.door * k * .66; } L.shape = L.drawn = null; }
 
 export class TrainRescue extends Rescue {
-  constructor(o) { super({ scene: o.scene, world: o.world }); this.world = o.world; this.track = o.line; this.look = o.look; this.bits = o.bits; this.camera = o.camera; this.few = o.few; }
+  constructor(o) { super({ scene: o.scene, world: o.world }); this.world = o.world; this.track = o.line; this.look = o.look; this.bits = o.bits; this.camera = o.camera; }
   watch(crew, t) { for (const e of crew) if (e.load.people.length) { if (e.toll?.S !== e.c.S) e.toll = new CarToll(e); e.toll.step(t); } }
   start({ crew, fires, t }) {
     /* the middle of it: where most of the damage lies */
-    const shown = crew.filter(e => e.on !== false), train = shown.filter(e => !e.c.thing), bent = train.filter(e => e.c.soft || e.c.free || e.c.shape), main = bent.length ? bent : train.slice(0, 1); /* whatever was on the crossing may lie half a mile back: help goes to the people */ let x = 0, z = 0, n = 0, y = 0; for (const e of main) { const w = 1 + min(9, e.c.S.tears / 60); x += e.c.c[0] * w; z += e.c.c[2] * w; y += e.c.c[1] * w; n += w; } x /= n; z /= n; y /= n; { let b = main[0], d = 1e9; for (const e of main) { const q = hypot(e.c.c[0] - x, e.c.c[2] - z); if (q < d) { d = q; b = e; } } if (d > 14) { x = b.c.c[0]; z = b.c.c[2]; y = b.c.c[1]; } } const cars = shown.filter(e => hypot(e.c.c[0] - x, e.c.c[2] - z) < 82); /* cars further off stay as they are, their passengers are asked to remain seated */
-    const q = this.track.near(x, y, z, undefined, {}); this.w = footing(this.world, this.track, this.look, abs(q.side) < 6 && q.up > -4, this.scene, !!this.world.sea && this.world.base(x, z) < -1.3); const wreck = [], D = [], o = [0, 0, 0]; for (const e of cars) { const S = e.c.S, k = max(1, floor(S.nn / 160)); for (let i = 0; i < S.nn; i += k) { e.c.node(i, o); if (Number.isFinite(o[0])) wreck.push(o[0], o[2]); } for (const c of e.load.items) if (c.on && !c.up && !c.person) wreck.push(c.p[0], c.p[2]); } for (let i = 0; i < wreck.length; i += 2) D.push(hypot(wreck[i] - x, wreck[i + 1] - z)); D.sort((a, b) => a - b); const r = clamp(D[floor(D.length * .7)] || 12, 9, 48);
+    const shown = crew.filter(e => e.on !== false), train = shown.filter(e => !e.c.thing), bent = train.filter(e => e.c.soft || e.c.free || e.c.shape), main = bent.length ? bent : train.slice(0, 1); /* whatever was on the crossing may lie half a mile back: help goes to the people */ let x = 0, z = 0, n = 0, y = 0; for (const e of main) { const w = 1 + min(9, e.c.S.tears / 60); x += e.c.c[0] * w; z += e.c.c[2] * w; y += e.c.c[1] * w; n += w; } x /= n; z /= n; y /= n; { let b = main[0], d = 1e9; for (const e of main) { const q = hypot(e.c.c[0] - x, e.c.c[2] - z); if (q < d) { d = q; b = e; } } if (d > 14) { x = b.c.c[0]; z = b.c.c[2]; y = b.c.c[1]; } } const cars = shown.filter(e => hypot(e.c.c[0] - x, e.c.c[2] - z) < 230);
+    const q = this.track.near(x, y, z, undefined, {}); this.w = footing(this.world, this.track, this.look, abs(q.side) < 6 && q.up > -4, this.scene, !!this.world.sea && this.world.base(x, z) < -1.3); this.w.lens = this.camera; /* for the shape of the foam */ const wreck = [], D = [], o = [0, 0, 0]; for (const e of cars) { const S = e.c.S, k = max(1, floor(S.nn / 160)); for (let i = 0; i < S.nn; i += k) { e.c.node(i, o); if (Number.isFinite(o[0])) wreck.push(o[0], o[2]); } for (const c of e.load.items) if (c.on && !c.up && !c.person) wreck.push(c.p[0], c.p[2]); } for (let i = 0; i < wreck.length; i += 2) { const d = hypot(wreck[i] - x, wreck[i + 1] - z); if (d < 95) D.push(d); } D.sort((a, b) => a - b); const r = clamp(D[floor(D.length * .7)] || 12, 9, 48);
     const V = cars.flatMap(e => { if (!e.load.people.length) return []; if (e.toll?.S !== e.c.S) e.toll = new CarToll(e); if (!e.c.soft) e.c.spread(true); return e.toll.verdict(fires); }), need = { ok: 0, hurt: 0, lost: 0 }, survivors = []; for (const v of V) { need[v.how]++; const b = v.P.body; if (v.how !== 'ok' && b.on && hypot(b.p[0] - x, b.p[2] - z) < 70) survivors.push({ x: b.p[0], z: b.p[2], person: v.P }); } survivors.sort((a, b) => hypot(a.x - x, a.z - z) - hypot(b.x - x, b.z - z));
-    super.later({ x, z, r, fires, survivors, wreck, t, need, aboard: null }); /* everything the aircraft's rescue sets up for itself, then our own people */ const full = cars.filter(e => e.load.people.length); if (full.length) { this.evac = new TrainEvac({ crew: full, scene: this.scene, world: this.w, rescue: this, bits: this.bits }); this.care = new Care(this, this.evac); this.boats = new Boats(this, this.evac); } return need;
+    super.later({ x, z, r, fires, survivors, wreck, t, need, aboard: null }); /* everything the aircraft's rescue sets up for itself, then our own people */ const full = cars.filter(e => e.load.people.length); if (full.length) { this.evac = new TrainEvac({ crew: full, scene: this.scene, world: this.w, rescue: this, bits: this.bits }); this.care = new TrainCare(this, this.evac); this.boats = new Boats(this, this.evac); } this.shown = cars; this.eye = new TrainEye(this); return need;
+  }
+  /* the later parties are planned while the first is at work: two milliseconds a picture are enough */
+  pump(ms) { super.pump(min(ms, 2)); }
+  /* boats: the shared plan looks for a shore some way off and guesses when one is close, which in a mountain lake means a boat on dry land. So the
+     place to start from is chosen here, open water with a free way to the wreck, and for the moment of that search the land is shown accordingly */
+  *planSea() {
+    const { w, x, z } = this, base = w.base, deep = (X, Z) => base(X, Z) < -1.9 && base(X + 8, Z) < -1.4 && base(X - 8, Z) < -1.4 && base(X, Z + 8) < -1.4 && base(X, Z - 8) < -1.4; let S = null, c = 1e9; for (let a = 0; a < 6.28; a += .2) for (let d = 84; d < 330; d += 12) { if (!deep(x + cos(a) * d, z + sin(a) * d)) continue; let v = abs(d - 170) * .02; for (let k = 20; k < d; k += 8) if (base(x + cos(a) * k, z + sin(a) * k) > -1.4) v += 1; if (v < c) { c = v; S = [a, d]; } }
+    const it = super.planSea(); if (!S) { yield* it; return; } w.base = (X, Z) => { const d = hypot(X - x, Z - z), a = atan2(Z - z, X - x) - S[0]; return d > S[1] + 6 && abs(atan2(sin(a), cos(a))) < .1 ? 1 : -9; }; let q; try { q = it.next(); } finally { w.base = base; } if (!q.done) { yield; yield* it; }
+  }
+  /* only what a person can really be inside of: houses, platforms, the rock of a tunnel; not a post one is lying beside */
+  wall(x, y, z) {
+    const S = this.world.solids; if (!this.huts || this.hutsAt !== this.t0) { this.hutsAt = this.t0; this.huts = S.list.filter(q => q.hl > .7 && q.hw > .7 && hypot(q.x - this.x, q.z - this.z) < 320); } for (const q of this.huts) { const a = x - q.x, b = z - q.z; if (y > q.y0 && y < q.y1 && abs(a * q.c + b * q.s) < q.hl && abs(b * q.c - a * q.s) < q.hw) return true; } const L = this.track; if (!L.works.some(w => w.kind === 'tunnel')) return false; const n = L.near(x, y, z, undefined, this.wq ||= {}); return L.works.some(w => w.kind === 'tunnel' && n.s > w.s0 && n.s < w.s1) && abs(n.side) < 30 && n.up < 40 && (abs(n.side) > 2.6 || n.up > 5);
   }
   /* by road first: along the roads of this country, some way off, so that one sees them coming */
   starts() {
     const { x, z, r, w } = this, C = [], O = []; for (const q of this.track.land.roads) { const P = q.pts; for (let i = 0; i < P.length; i += 2) { const d = hypot(P[i][0] - x, P[i][1] - z); if (d > r + 90 && d < 620) C.push({ x: P[i][0], z: P[i][1], d: abs(d - r - 190), road: true }); } } C.sort((a, b) => a.d - b.d); for (let i = 0; i < C.length && O.length < 5; i++) if (!O.some(o => hypot(o.x - C[i].x, o.z - C[i].z) < 120)) O.push(C[i]); void w; return [...O, ...super.starts()];
   }
   tick(dt, t, fires) {
-    this.people(dt, fires); let news = false; if (this.job && this.work(t - this.t0 > 1.5 ? 12 : 5) && this.active) { news = true; this.fences(); } if (this.active) { this.step(dt, { fires }); this.pose(t);
-      /* small devices: only the first party casts shadows, and only while one can make them out */ if (this.few) { const c = this.camera.position; if (this.K?.mesh) this.K.mesh.castShadow = hypot(c.x - this.x, c.z - this.z) < this.r + 30; for (const P of this.late) if (P.K?.mesh) P.K.mesh.castShadow = false; } } return news;
+    this.people(dt, fires); let news = false; if (this.job && this.work(t - this.t0 > 5 ? 5 : 2) && this.active) { news = true; if (this.pg) seal(this.pg, this); this.fences(); } if (this.active) { this.step(dt, { fires }); this.pose(t); } return news;
   }
   /* the first thing they do is to take the fence down where they come through */
   fences() {

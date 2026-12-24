@@ -113,3 +113,4 @@ body[data-jreplay] .tools{display:none!important}@media(max-width:900px){.side-o
 @media(max-width:600px){#j-root #j-fails button{padding:0 2px;font-size:13.5px;letter-spacing:-.02em}}
 
 .nocams #cams{display:none}#cams{background:#0b1b1fe0;border-radius:6px;padding:4px;max-width:100%}#camb[aria-expanded=true]{background:var(--pink);color:var(--ink)}#camtag{position:fixed;left:50%;top:14px;transform:translateX(-50%);margin:0;padding:3px 10px;background:#0b1b1fb8;font-size:14px;font-weight:700;border-radius:3px;z-index:2}#camtag[hidden]{display:none}@media(min-width:901px){#run .deck{flex-wrap:wrap}#cams{flex:1 0 100%;max-width:760px}}@media(max-height:500px){body:not(.nocams) #run .deck>.strip:not(.acts){display:none}}
+@media(max-height:500px){#j-root #j-fails button{flex:1 1 auto;padding:0 2px;font-size:12.5px;letter-spacing:-.02em}}

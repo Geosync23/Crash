@@ -2,6 +2,7 @@
 // above aft half) so windows and rivets stay sharp; the sides get more rows of pixels than the crown and belly.
 import * as THREE from 'three';
 import { K } from '../airframe.js';
+import { etch, oval, soft } from './glass.js';
 import { XS, NA, NOSE, JOINTS, LAPS, KINK, AIL, AEND, M, prof, at } from './a320-airframe.js';
 const lerp = (a, b, t) => a + (b - a) * t;
 export const CUT = XS[at(18.7)], ROW = .3125, LEN = 19.05;
@@ -74,5 +75,9 @@ export function atlas(size) {
   tile(2, x0 => { fill(x0, ty, q4, th, teal, base); fill(x0, ty, q4 * .12, th, '#7d8486', rough(100, 160, 128)); fill(x0 + q4 * .1, ty, q4 * .17, th, '#dfe3e4', rough(24, 255, 128)); fill(x0 + q4 * .27, ty, q4 * .03, th, red); fill(x0 + q4 * .3, ty, q4 * .015, th, pink); fill(x0 + q4 * .94, ty, q4 * .06, th, '#8d8a86', rough(100, 230, 128));
     for (const v of [.4, .6, .8]) { J2(x0 + v * q4, ty, x0 + v * q4, ty + th, 2.4, .7); rv(x0 + v * q4 + 5 * S, ty, x0 + v * q4 + 5 * S, ty + th, 7); } for (const a of [.12, .5, .88]) J2(x0 + .3 * q4, ty + a * th, x0 + q4, ty + a * th, 2.4, .7); A.font = `900 ${58 * S}px Archivo, "Arial Black", Arial, sans-serif`; A.fillStyle = white; for (const [a, m] of [[.25, 0], [.75, 1]]) { A.save(); A.translate(x0 + .58 * q4, ty + a * th); A.scale(m ? 1 : -1, m ? -1 : 1); A.scale(1.15, .8); A.textAlign = 'center'; A.fillText('TLA', 0, 0); A.restore(); } });
   tile(3, x0 => { fill(x0, ty, q4, th, white, base); sweep(x0, [[.2, 0], [1, 0], [1, 1], [.34, 1]], red); sweep(x0, [[.62, 0], [1, 0], [1, 1], [.74, 1]], teal); fill(x0, ty, q4, th * .08, '#c3c9cb', rough(42, 225, 128)); for (const v of [1 / 3, 2 / 3]) rv(x0 + v * q4, ty, x0 + v * q4, ty + th, 9); });
-  const T = (c, srgb) => { const t = new THREE.CanvasTexture(c.canvas); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.flipY = false; return t; }; return [T(A, true), T(R, false)];
+  const T = (c, srgb) => { const t = new THREE.CanvasTexture(c.canvas); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.flipY = false; return t; }; 
+  { const q = [], mx = LEN / W, turn = (Y, a) => .542 / Math.abs(Y(a + .5) - Y(a - .5)); for (const r of rows) { const clip = r.f ? [0, ROW * W] : [ROW * W, 2 * ROW * W], { X, Y } = r; for (const m of [0, 1]) {
+    const win = (s, a, w, h) => { const my = turn(Y, m ? NA - a : a); q.push({ P: oval(X(s), Y(m ? NA - a : a), w * PX, h / my, w * PX * .42), mx, my, clip }); }; for (let i = 0; i < WIN.n; i++) if (hasWin(i)) win(winS(i), WIN.a, .25, .36); for (const s of DOORS) win(s, angOf(s, .62), .17, .22);
+    for (const P of PANES) { const L = soft(P, .12).flatMap((p, i, A) => { const b = A[(i + 1) % A.length], n = Math.max(1, Math.ceil(Math.abs(p[1] - b[1]) * 2)); return Array.from({ length: n }, (_, k) => [X(lerp(p[0], b[0], k / n)), Y(m ? NA - lerp(p[1], b[1], k / n) : lerp(p[1], b[1], k / n))]); }); q.push({ P: L, mx, my: turn(Y, P[0][1] < 1 ? 1 : 2.8), inset: 2.5 * S, clip }); } } } etch(R, q); }
+  return [T(A, true), T(R, false)];
 }
