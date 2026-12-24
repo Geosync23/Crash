@@ -1,4 +1,5 @@
 import { Replay, crashSpeed, boomSpeed } from './replay.js';
+import { Frames } from './frames.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { World, Body, H, PUSH, srand, rnd, boxStatic, poleStatic, rampStatic } from './physics.js';
@@ -270,7 +271,7 @@ function watch() {
 function leave() { if (!rep.on) return; rep.exit(); G.snap = true; setTs(G.tsUser); offAir(); }
 function offAir() { delete document.body.dataset.replay; }
 function toggle() { if (G.tsUser !== '0') { G.lastTs = G.tsUser; setTs('0'); } else { if (rep.on && rep.done) rep.want = Math.max(rep.T[0], rep.firstT - .8); setTs(G.lastTs || 'auto'); } }
-function nudge(d) { if (G.tsUser !== '0') toggle(); rep.want = clamp(rep.t + d, rep.T[0], rep.end); }
+let frames = null;
 let hudT = 0;
 function hud() {
   if (rep.on) { reel(); return; } if (W.time > 0) rep.stats(G.total, Math.max(0, ...G.cars.map(q => q.peakG)), G.bent);
@@ -293,8 +294,9 @@ function wire() {
   $('inspect').addEventListener('input', e => { if (e.target.id !== 'sp') return; const o = G.items[G.sel]; o.v = +e.target.value; o.car.speed = o.v; $('spo').textContent = `${spd(o.v)} ${unitName()}`; refresh(); });
   on('go', start); on('again', () => { G.boomReal = undefined; start(); }); on('again2', () => { G.boomReal = undefined; start(); }); on('edit', back); on('edit2', back); on('boom', detonate); on('hide', () => { $('report').hidden = true; document.body.classList.remove('rep'); });
   on('belts', () => { G.belts = !G.belts; ui(); save(); }); on('unit', () => { G.unit = G.unit === 'mph' ? 'kph' : 'mph'; store.set('unit', G.unit); ui(); });
-  addEventListener('keydown', e => { if (!app.on) return; const bar = e.target.id === 'scrub'; if ((e.target.tagName === 'INPUT' && !bar) || e.metaKey || e.ctrlKey) return; const k = e.key.toLowerCase(); if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (G.mode === 'run') toggle(); else if (G.mode === 'setup') start(); } else if (k === 'r' && G.mode === 'run') { G.boomReal = undefined; start(); } else if (k === 'v') rep.on ? leave() : watch(); else if (rep.on && !bar && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); nudge((k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? .05 : .005)); } else if (k === 'escape' && G.mode === 'run') rep.on ? leave() : back(); else if (k === 'x') detonate(); else if ('12345'.includes(k) && G.mode === 'run') setCam(CAMS[k - 1][0]); else if ((k === 'delete' || k === 'backspace') && G.mode === 'setup' && $('del')) $('del').click(); });
+  addEventListener('keydown', e => { if (!app.on) return; const bar = e.target.id === 'scrub'; if ((e.target.tagName === 'INPUT' && !bar) || e.metaKey || e.ctrlKey) return; const k = e.key.toLowerCase(); if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (G.mode === 'run') toggle(); else if (G.mode === 'setup') start(); } else if (k === 'r' && G.mode === 'run') { G.boomReal = undefined; start(); } else if (k === 'v') rep.on ? leave() : watch(); else if (rep.on && !bar && (k === 'arrowleft' || k === 'arrowright')) { e.preventDefault(); frames.step((k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 10 : 1)); } else if (k === 'escape' && G.mode === 'run') rep.on ? leave() : back(); else if (k === 'x') detonate(); else if ('12345'.includes(k) && G.mode === 'run') setCam(CAMS[k - 1][0]); else if ((k === 'delete' || k === 'backspace') && G.mode === 'setup' && $('del')) $('del').click(); });
   on('replay', watch); on('replay2', watch); on('live', leave); on('play', toggle); const e = $('scrub'); e.addEventListener('input', () => { rep.hold = true; rep.want = +e.value; }); for (const k of ['change', 'pointerup', 'blur']) e.addEventListener(k, () => { rep.hold = false; });
+  frames = new Frames($('reel'), { t: () => rep.t, zero: () => Math.max(rep.T[0], rep.firstT), range: () => [rep.T[0], rep.end], live: () => rep.on, go: t => { rep.want = t; }, pause: () => { if (G.tsUser !== '0') toggle(); } });
   addEventListener('resize', () => app.on && stage.resize());
 }
 /* the hall or the town. The town shares its land with the flying maps, so if one of those is open the page starts over */

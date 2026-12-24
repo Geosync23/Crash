@@ -13,6 +13,7 @@ Then go to http://localhost:8000. Add `?app=cars`, `jet`, `a320`, `dolphin` or `
 ## Where things are
 
 - `src/main.js`, `car.js`, `physics.js`, `view.js`, `fx.js`, `replay.js`: cars
+- `src/frames.js`: frame-by-frame stepping under every replay
 - `src/street.js`: Downtown for the cars, with the same breakable buildings the aircraft meet
 - `src/jet/airframe.js`, `shell.js`, `flight.js`: the jet's structure, tearing and flight
 - `src/jet/soil.js`: ground that digs, piles up and slumps
