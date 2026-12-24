@@ -37,13 +37,19 @@ const ACTS = ['brake', 'lockup', 'dodge', 'swerve', 'freeze', 'gas'];
 
 export function think(S, i, dt) {
   const D = S.dr[i], t = S.time, r = S.r, v = S.spd[i], L = S.lead, gap = L.gap[i], vl = L.v[i];
+  if (D.parked) { S.acc[i] = 0; S.spd[i] = 0; return; }
   if (D.out) { S.acc[i] = D.foot ?? -.6; return; }
+  if (D.after === 'halt' && t > D.till) { D.halt = true; act(S, i, 'lockup', 6); }
+  if (D.halt) { S.acc[i] = -9.5; return; }
+  if (S.slicks.length && S.mode[i] === 1) { /* something on the road: ice, fuel, a ball pit */
+    const x = S.P[i * 3], z = S.P[i * 3 + 2]; for (const q of S.slicks) if (D.slid !== q && abs(x - q.x) < q.rx && abs(z - q.z) < q.rz + .6) { D.slid = q; if (r() < (q.kind === 'ice' ? .85 : .6)) act(S, i, r() < .4 ? 'lockup' : r() < .6 ? 'swerve' : 'brake'); break; } }
+  if (D.touches && t > D.till && S.mode[i] === 2) { S.acc[i] = -3.6; return; }
   const v0 = S.limit * D.fast * (S.kindFast[i]) * S.slow(i);
   /* eyes: the road ahead is only sampled now and then; in between the driver carries on with the last picture */
   if (D.asleep) { D.gap = 1e3; D.vl = v; }
   else if (t >= D.look) {
-    D.gap = gap; D.vl = vl; let next = D.react * (.45 + r() * .5);
-    if (S.hot && r() < D.lapse / 60 * next * 2.2) next += 1.2 + r() * 2.4;
+    D.gap = gap; D.vl = vl; let next = D.react * (S.hot ? .65 + r() * .75 : .5);
+    if (S.hot && r() < D.lapse / 60 * next * 3) next += 1.2 + r() * 2.4;
     if (S.gawk(i) > .3 && r() < .35) next += .8 + r() * 1.4;
     D.look = t + next;
   } else D.gap += (D.vl - v) * dt;
@@ -52,7 +58,7 @@ export function think(S, i, dt) {
   /* car following: the intelligent driver model */
   const T = D.T * S.head, s0 = 2.2, dv = v - l, star = s0 + max(0, v * T + v * dv / 5.2), free = 1 - (v / max(1, v0)) ** 4;
   let a = 1.7 * (free - (g < 900 ? (star / max(g, .4)) ** 2 : 0));
-  if (D.asleep) { a = .1; D.want += (r() - .47) * dt * 1.2; S.aim[i] = S.lane0[i] + D.want; if (S.mode[i] === 1 && abs(D.want) > 2.6) S.promote(i, 'drift'); S.acc[i] = a; return; }
+  if (D.asleep) { a = .1; D.want += ((D.sway || 1) * .55 + (r() - .5) * .8) * dt; S.aim[i] = S.lane0[i] + D.want; if (S.mode[i] === 1 && abs(D.want) > 2.6) S.promote(i, 'drift'); S.acc[i] = a; return; }
   if (D.noBrakes) { S.acc[i] = max(a, -.35); if (a < -3 && t > D.till) act(S, i, r() < .7 ? 'swerve' : 'freeze'); return; }
   const need = dv > 0 ? dv * dv / (2 * max(g - .8, .25)) : 0, ttc = dv > .5 ? g / dv : 99;
   if (t < D.till) { S.acc[i] = ACT[D.act]?.(S, i, D, a, need) ?? a; return; }
@@ -77,6 +83,10 @@ export function act(S, i, name, secs) {
   S.promote(i, name);
 }
 /* after a knock */
+/* those who see it happen: some brake, some swerve, a few find the wrong pedal */
+export function alarm(S, x, side, sev) {
+  const r = S.r; for (let i = 0; i < S.NV; i++) { const D = S.dr[i]; if (!D || D.out || D.touches || D.parked || D.asleep || S.ramp[i] >= 0 || S.spd[i] < 7 || S.time < D.till || S.mode[i] === 3) continue; const c = (x - S.P[i * 3]) * S.dir[i], same = S.side[i] === side; if (c < -6 || c > (same ? 75 : 45)) continue;
+    if (r() < sev * (same ? .42 : .13) * (1 - max(0, c - 20) / 90)) { act(S, i, ACTS[pick(D.acts, r)]); if (r() < .35) D.look = S.time + D.react; } } }
 export function touched(S, i, dv) {
   const D = S.dr[i], r = S.r, t = S.time; if (!D || D.out) return; D.touches++; D.asleep = false;
   if (dv > 15 || (dv > 9 && r() < .3) || (!D.belt && dv > 9)) { D.out = true; D.foot = r() < .16 ? 2.5 : r() < .4 ? -5 : -.5; D.wheel = (r() - .5) * .5; return; }
