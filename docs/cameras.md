@@ -84,5 +84,6 @@ node docs/tools/pacing.mjs          # what the even clock does for a screen that
 - While a cutaway of the ship is shown, turning by hand is off: the sea is opened for one direction only.
 - In Downtown a tree can stand in front of a tripod; only houses, posts and the elevated line are looked at.
 - In a tunnel the trains' own cameras take over from the crew: there is only the bore to stand in.
-- Trackside cabinets of the railway are known to the drawing only; cameras keep 2.2 m above the ground there.
+- Trackside cabinets of the railway are thin and a sampled sight line steps over them. Where the world offers `solids.cut` the cameras use it; without it they keep 2.2 m above the ground.
+- The relay hut beside the level crossing is known to `src/train/spots.js` by the same formula as in `line-look.js`. Move one, move both.
 - Not judged on a real phone yet.
