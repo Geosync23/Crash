@@ -153,6 +153,8 @@ const places = new Places('ship'), host = new ShipHost(() => ({ M, I, G, O, tape
 const freeCam = () => G.cam === 'orbit' || G.cam === 'place' && places.setting, crewCam = () => G.cam === 'over' || G.cam === 'chase' || G.cam === 'place' && !places.setting || STYLED.has(G.cam) || G.cam === 'auto' && viewOf('auto') > 0;
 function crewed(rt) {
   if (G.cam === 'seat' && cams.odd(rt, 1)) { shakeIt(rt, .6); return true; } /* the passengers here have eyes of their own */
+  /* Action and Impact look in on the people now and then, once she has been hit and nothing worse is just about to happen */
+  if (G.cam === 'auto' && (viewOf('auto') === 1 || viewOf('auto') === 3) && M.hit >= 0 && M.time > M.hit + 6 && M.sunk < 0) { const V = G.visit ||= { from: G.real + 5, n: 0 }; if (G.real < V.from - 60) V.from = G.real + 5; if (G.real >= V.from) { if (G.real < V.from + 4.5 && !(V.on !== V.n && host.next(3).length)) { if (V.on !== V.n) { V.on = V.n; G.cut = true; } if (cams.crowd(rt, 'v' + V.n)) { crew.cut(); tag(null); shakeIt(rt, .4); return true; } } V.n++; V.from = G.real + 11; G.cut = true; } } else G.visit = null;
   if (G.cut) crew.cut(); const q = crew.frame(G.cam, viewOf(G.cam), { rt, real: G.real, now: M.time, speed: G.ts, aspect: camera.aspect, look: null }); crew.slow = q ? q.slow : 0; if (!q) { tag(null); return false; } wear(camera, q, tmp); tag(q.tag || null); G.cut = false; G.shot = 'crew'; shakeIt(rt, /^(top|news|over)$/.test(G.cam) ? 0 : .6); return true;
 }
 /* the hand on a director's picture, src/cams/grip.js */
