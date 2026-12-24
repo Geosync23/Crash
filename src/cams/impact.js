@@ -94,12 +94,12 @@ function blame(c) {
   let q = h.at(s.id); const v = hypot(q.vx, q.vz), stay = c.real - s.since;
   if (stay > 1.6) { let to = -1;
     for (const p of h.past(1.1)) if (p.t > (s.t0 ?? -9) && (p.a === s.id || p.b === s.id)) { const o = p.a === s.id ? p.b : p.a, O = o >= 0 && h.at(o); if (O && hypot(O.vx, O.vz) > v + .5) { to = o; s.t0 = p.t; } }
-    if (to < 0 && v < 2.5 && stay > 3) { let b = 1e9; for (const p of [...h.next(3), ...h.past(1.5)]) { const d = hypot(p.x - q.x, p.z - q.z), id = [p.a, p.b].map(i => [i, i >= 0 && h.at(i)]).filter(i => i[1]).sort((x, y) => hypot(y[1].vx, y[1].vz) - hypot(x[1].vx, x[1].vz))[0]; if (id && id[0] !== s.id && d < b && d < 50 * h.K && hypot(id[1].vx, id[1].vz) > 4) { b = d; to = id[0]; } } }
+    if (to < 0 && v < 2.5 && stay > 3) { let b = 1e9; for (const p of [...h.next(3), ...h.past(1.5)]) { const d = hypot(p.x - q.x, p.z - q.z), id = [p.a, p.b].map(i => [i, i >= 0 && h.at(i)]).filter(i => i[1]).sort((x, y) => hypot(y[1].vx, y[1].vz) - hypot(x[1].vx, x[1].vz))[0]; if (id && id[0] !== s.id && d < b && d < 36 * h.K && hypot(id[1].vx, id[1].vz) > 4) { b = d; to = id[0]; } } }
     if (h.sent?.(true)) to = h.star(); if (to >= 0 && to !== s.id && h.at(to)) { s.id = to; s.since = c.real; } }
   if (!this.shot.name) { this.newShot('blame'); this.shot.name = 'blame'; }
-  q = this.aim(s.id, 2.3); const u = this.dir(q), side = this.side, K = h.K, slow = soft(1 - q.speed / 8); s.w = (s.w || 0) + c.rt * .05 * c.speed;
+  q = this.aim(s.id, 3); const u = this.dir(q), side = this.side, K = h.K, slow = soft(1 - q.speed / 8); s.w = (s.w || 0) + c.rt * .05 * c.speed;
   const R = (12 + q.len * .7 + 3 * slow) * (c.aspect < 1 ? 1.25 : 1), a0 = atan2(u[1], u[0]) + PI - .62 * side; s.a = s.a === undefined ? a0 : s.a + clamp(near(a0 - s.a), -.5, .5) * (1 - exp(-c.rt * .8)); const a = s.a + s.w * side, y = (4.4 + q.high * .7 + 1.6 * slow) * (K < 1.5 ? 1 : sqrt(K)), P = [q.x + cos(a) * R, h.ground(q.x, q.z) + y, q.z + sin(a) * R]; if (q.y > P[1] + 6) P[1] = q.y + y * .5;
-  const look = [q.x, q.y + q.high * .2, q.z], d = dist(P, q.p); this.lead(look, q, P, d, 52, .18); this.shot.cv ||= q.v.slice(); return { pos: P, look, fov: c.aspect < 1 ? 62 : 52, vel: this.carry(q), stiff: 1.9, turn: 70, quick: 5, group: q.group, ride: 1, see: q.p, pad: 1.7 };
+  const look = [q.x, q.y + q.high * .2, q.z], d = dist(P, q.p); this.lead(look, q, P, d, 52, .18); this.shot.cv ||= q.v.slice(); return { pos: P, look, fov: c.aspect < 1 ? 62 : 52, vel: this.carry(q), stiff: 1.9, turn: 95, quick: 6.5, group: q.group, ride: 1, see: q.p, pad: 1.7 };
 }
 
 /* what there is to see while nothing happens: a slow three-quarter view, shared by the two above */

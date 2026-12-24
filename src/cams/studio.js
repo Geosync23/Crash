@@ -20,7 +20,7 @@
      stand(x, z)          may a person stand there without being run over?       axis(x, z)   [ux, uz] of the road, or null
      frameOf(id)          { p, x, y, z } place and axes (nose, roof, right) of a thing, for cameras bolted to it
      bolts(id)            [{ p, look, fov }] places on it for a camera, in its own axes       seats(id)   likewise for people inside, unharmed(id)  is the inside fit to be seen?
-     K                    size of things here: 1 for a car                       far(p)   optional: keep the lens inside the world */
+     watching(q)          optional: told whom we film, so that it can prepare        K   size of things here: 1 for a car                       far(p)   optional: keep the lens inside the world */
 import { sin, cos, tan, atan, atan2, hypot, abs, min, max, exp, PI, floor, sqrt, sign, D, clamp, mix, soft, near, dist, flat, add, blend, noise, spring, ease, Mount } from './kit.js';
 import { DIRECTING, calm } from './impact.js';
 
@@ -72,7 +72,7 @@ export class Studio {
   /* ---- the subject -------------------------------------------------------------------------------------------------------- */
   /* position of what we film; when the interest passes to something else within one shot, the aim glides over */
   aim(id, w = 3) {
-    const h = this.host, q = h.at(id), c = this.c; if (!q) return this.S;
+    const h = this.host, q = h.at(id), c = this.c; if (!q) return this.S; h.watching?.(q);
     if (this.S && id !== this.subject && !this.jump) { const L = this.S; this.slip = [0, 1, 2].map(k => ({ x: [L.x, L.y, L.z][k] - [q.x, q.y, q.z][k], v: 0 })); this.slipV = [L.vx - q.vx, L.vy - q.vy, L.vz - q.vz]; }
     if (this.jump) this.slip = null;
     this.subject = id;

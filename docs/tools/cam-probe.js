@@ -10,7 +10,7 @@
      turn, jerk     95th percentile of turning speed (degrees a second) and of how fast that changes, without the cuts
      inside         share of samples with the lens inside something
      plan           collisions the camera went to see, and how many of them took place in front of it
-     ms             mean time the cameras take for a picture }
+     ms, worst      mean and longest time the cameras take for a picture }
    Nothing here uses the cameras' own idea of what is visible: it traces its own rays. */
 const { hypot, abs, max, min, tan, acos, PI } = Math;
 const quant = (L, q) => L.length ? L.slice().sort((a, b) => a - b)[min(L.length - 1, L.length * q | 0)] : 0;
@@ -53,8 +53,8 @@ export async function run({ sec = 30, warm = 0, act, step = 1 / 30, sample = .1,
   const A = ad || ROAD(X), C = A.cam, G = X.G, project = p => { const v = C.position.clone().set(...p).project(C); return v; };
   G.noDraw = true; for (let t = 0; t < warm; t += step) X.tick(step); act?.(X);
   const O = { n: 0, hidden: 0, out: 0, small: 0, inside: 0, none: 0, impacts: 0, seen: 0 }, turn = [], jerk = [], cuts = [], names = {};
-  let q0 = C.quaternion.clone(), p0 = C.position.clone(), w0 = 0, last = 0, next = 0, ms = 0, frames = 0, f0 = C.fov, was = false, bn = A.bangs().length, b0 = A.now();
-  const T = A.cams, U = T?.update, st = T?.crew?.stats, s0 = st ? [st.planned, st.came] : [0, 0]; if (U) T.update = function (...a) { const t = performance.now(); U.apply(this, a); ms += performance.now() - t; };
+  let q0 = C.quaternion.clone(), p0 = C.position.clone(), w0 = 0, last = 0, next = 0, ms = 0, worst = 0, frames = 0, f0 = C.fov, was = false, bn = A.bangs().length, b0 = A.now();
+  const T = A.cams, U = T?.update, st = T?.crew?.stats, s0 = st ? [st.planned, st.came] : [0, 0]; if (U) T.update = function (...a) { const t = performance.now(); U.apply(this, a); const d = performance.now() - t; ms += d; if (d > worst) worst = d; };
   for (let t = 0; t < sec; t += step) {
     X.tick(step); frames++; C.updateMatrixWorld(); C.updateProjectionMatrix();
     const w = 2 * acos(min(1, abs(C.quaternion.dot(q0)))) * 180 / PI / step, s = A.subject(), mv = C.position.distanceTo(p0), v = s?.v ? hypot(...s.v) * step : 45 * step;
@@ -69,7 +69,7 @@ export async function run({ sec = 30, warm = 0, act, step = 1 / 30, sample = .1,
     if (s.r / d / tan(C.fov * PI / 360) < .03) O.small++;
   }
   const N = cuts.length + (last > 0 ? 1 : 0); cuts.push(sec - last); if (U) delete T.update; G.noDraw = false; const pc = k => +(O[k] / O.n * 100).toFixed(1);
-  return { hidden: pc('hidden'), out: pc('out'), small: pc('small'), inside: pc('inside'), none: pc('none'), impacts: O.impacts, seen: O.seen, cuts: N, shortest: +min(...cuts.slice(0, -1), 99).toFixed(2), mean: +(sec / (N + 1)).toFixed(1), turn: +quant(turn, .95).toFixed(0), jerk: +quant(jerk, .95).toFixed(0), ms: +(ms / frames).toFixed(3), plan: A.cams?.crew?.stats ? [A.cams.crew.stats.planned - s0[0], A.cams.crew.stats.came - s0[1]] : [0, 0], names: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, +v.toFixed(1)])) };
+  return { hidden: pc('hidden'), out: pc('out'), small: pc('small'), inside: pc('inside'), none: pc('none'), impacts: O.impacts, seen: O.seen, cuts: N, shortest: +min(...cuts.slice(0, -1), 99).toFixed(2), mean: +(sec / (N + 1)).toFixed(1), turn: +quant(turn, .95).toFixed(0), jerk: +quant(jerk, .95).toFixed(0), ms: +(ms / frames).toFixed(3), worst: +worst.toFixed(2), plan: A.cams?.crew?.stats ? [A.cams.crew.stats.planned - s0[0], A.cams.crew.stats.came - s0[1]] : [0, 0], names: Object.fromEntries(Object.entries(names).map(([k, v]) => [k, +v.toFixed(1)])) };
 }
 /* several cameras after each other in one page, each live and then in the replay of the same crash:
      suite({ cams: [['auto', 0], ['doc']], fail: 'jack', sec: 16, warm: 3 }) -> [[name, live, replay], ...]   (highway; ?seed= sets the traffic) */

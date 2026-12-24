@@ -6,11 +6,12 @@
 import { centre, slope, height, EDGE, END, RAMPS } from './lay.js';
 import { forecast } from '../cams/predict.js';
 const { abs, min, max, hypot, sqrt, floor, cos, sin, atan } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
-const LANE = 1, BODY = 2, FIXED = 4, THIN = new Set(['lamp', 'leg', 'sign']);
+const LANE = 1, BODY = 2, FIXED = 4, THIN = new Set(['lamp', 'leg']);
 export class RoadHost {
   constructor(get) { this.get = get; this.K = 1; this.doc = [125, 95, 70, 50]; this.phone = [24, 18, 34, 44]; this.hill = [48, 62, 80]; this.clear(); }
-  clear() { this.fT = -9; this.F = []; this.B = null; }
+  clear() { this.fT = -9; this.F = []; this.B = null; this.mid = undefined; this.Lt = NaN; }
   star() { return this.get().hero; }
+  watching(q) { if (q && abs(q.x - (this.mid ?? 1e9)) > 30) { this.mid = q.x; this.Lt = NaN; } }
   sent(take) { const g = this.get(), a = g.ask(take); return a; }
   at(i) {
     const { S, lag } = this.get(); if (!(i >= 0) || i >= S.N || !S.mode[i]) return null; const a = i * 3, m = i * 9, l = S.mode[i] === LANE || S.mode[i] === BODY ? lag : 0, vx = S.V[a], vy = S.V[a + 1], vz = S.V[a + 2]; let hx = S.R[m], hz = S.R[m + 6]; const n = hypot(hx, hz) || 1; hx /= n; hz /= n; const tow = S.tow[i] >= 0 && S.mode[S.tow[i]] ? S.half[S.tow[i] * 3] * 2 : 0;
@@ -20,7 +21,7 @@ export class RoadHost {
   /* ---- what is coming, what has been */
   next(sec) {
     const { S, tape } = this.get(); if (tape.on) { const t = tape.t, L = []; for (const q of tape.bangs) if (q.t > t && q.t < t + sec && q.dv > 4) L.push({ a: q.i, b: q.b ?? -1, t: q.t - t, x: q.x, y: q.y, z: q.z, speed: q.dv * 1.6, mass: q.i >= 0 ? S.mass[q.i] / 2 || 700 : 9000 }); return L.filter(q => q.a >= 0); }
-    if (S.time - this.fT > .1 || S.time < this.fT) { this.fT = S.time; this.F = S.forecast ? S.forecast(4.2).map(q => ({ ...q })) : this.own(4.2); for (const q of this.F) { q.at = S.time + q.t; q.sure ??= this.sure(q); } }
+    if (S.time - this.fT > .15 || S.time < this.fT) { this.fT = S.time; this.F = S.forecast ? S.forecast(4.2).map(q => ({ ...q })) : this.own(4.2); for (const q of this.F) { q.at = S.time + q.t; q.sure ??= this.sure(q); } }
     return this.F.filter(q => q.at > S.time && q.at - S.time < sec && q.sure > .1).map(q => ({ ...q, t: q.at - S.time }));
   }
   /* How likely it is. Somebody awake who still has room will brake, and nothing comes of it; a wreck across the lane does not
@@ -31,8 +32,8 @@ export class RoadHost {
     return S.hot ? k : k * .1;
   }
   own(sec) {
-    const { S } = this.get(), B = this.B ||= Object.fromEntries('id x y z vx vz ax az hx hz mass group'.split(' ').map(k => [k, new Float64Array(S.N)])); let n = 0; const x0 = S.scene ? S.scene.x : 0;
-    for (let i = 0; i < S.NV; i++) { const m = S.mode[i]; if (m !== LANE && m !== BODY && !(m && S.spec[i])) continue; const a = i * 3, o = i * 9; if (abs(S.P[a] - x0) > 420) continue; const vx = S.V[a], vz = S.V[a + 2], v = hypot(vx, vz), D = S.dr[i]; let br = 0; if (m === LANE) br = S.acc[i]; else if (m === BODY && v > 1) br = S.inv[i] && (!D || D.out) || S.lock[i] ? -6 : clamp(S.acc[i], -8, 2); const k = v > .5 ? br / v : 0, c = abs(S.R[o]), s = abs(S.R[o + 6]);
+    const { S } = this.get(), B = this.B ||= Object.fromEntries('id x y z vx vz ax az hx hz mass group'.split(' ').map(k => [k, new Float64Array(S.N)])); let n = 0; const x0 = S.scene?.x ?? this.mid ?? 0;
+    for (let i = 0; i < S.NV; i++) { const m = S.mode[i]; if (m !== LANE && m !== BODY && !(m && S.spec[i])) continue; const a = i * 3, o = i * 9; if (abs(S.P[a] - x0) > 280) continue; const vx = S.V[a], vz = S.V[a + 2], v = hypot(vx, vz), D = S.dr[i]; let br = 0; if (m === LANE) br = S.acc[i]; else if (m === BODY && v > 1) br = S.inv[i] && (!D || D.out) || S.lock[i] ? -6 : clamp(S.acc[i], -8, 2); const k = v > .5 ? br / v : 0, c = abs(S.R[o]), s = abs(S.R[o + 6]);
       B.id[n] = i; B.x[n] = S.P[a]; B.y[n] = S.P[a + 1]; B.z[n] = S.P[a + 2]; B.vx[n] = vx; B.vz[n] = vz; B.ax[n] = vx * k; B.az[n] = vz * k; B.hx[n] = c * S.half[a] + s * S.half[a + 2]; B.hz[n] = s * S.half[a] + c * S.half[a + 2]; B.mass[n] = S.mass[i]; B.group[n] = S.group[i]; n++; }
     B.n = n; return forecast(B, sec);
   }
@@ -46,18 +47,22 @@ export class RoadHost {
   trees() { /* crowns of the trees along the road, sorted into pieces of 40 m: read once from what has been planted */
     if (this.T) return this.T; const T = this.T = new Map(), g = this.get().W?.group; let M = null; g?.traverse(o => { if (o.isInstancedMesh && o.material.vertexColors && o.count > 60) M = o; }); if (!M) return T; const e = M.instanceMatrix.array; for (let i = 0; i < M.count; i++) { const o = i * 16, x = e[o + 12], z = e[o + 14], s = hypot(e[o], e[o + 1], e[o + 2]), t = hypot(e[o + 4], e[o + 5], e[o + 6]); if (abs(z - centre(x)) > 90) continue; const k = floor(x / 40); if (!T.has(k)) T.set(k, []); T.get(k).push([x, e[o + 13] + 3.4 * t, z, 2.1 * s, 2.5 * t]); } return T;
   }
+  /* only what is anywhere near the action is looked at: numbers of those bodies, renewed whenever the world has moved */
+  about() {
+    const { S, tape, hero } = this.get(), now = tape.on ? tape.t : S.time; if (this.L && this.Lt === now && this.Lh === hero && this.LS === S) return this.L; const L = this.L ||= []; L.length = 0; this.Lt = now; this.Lh = hero; this.LS = S; const x = this.mid ?? (hero >= 0 ? S.P[hero * 3] : S.scene?.x ?? 0);
+    for (let i = 0; i < S.N; i++) if (S.mode[i] && abs(S.P[i * 3] - x) < 190 + S.rad[i]) L.push(i); return L;
+  }
   inside(p, pad = .5, ahead = 0, group = -1) {
     const { S } = this.get(), [x, y, z] = p; if (y < height(x, z) + .2) return true;
-    for (let i = 0; i < S.N; i++) { if (!S.mode[i] || group >= 0 && S.group[i] === group) continue; const a = i * 3, r = S.rad[i] + pad, dx = x - S.P[a] - S.V[a] * ahead, dz = z - S.P[a + 2] - S.V[a + 2] * ahead, dy = y - S.P[a + 1]; if (dx > r || dx < -r || dz > r || dz < -r || dy > r || dy < -r) continue; const m = i * 9, R = S.R; let ok = true; for (let k = 0; k < 3 && ok; k++) { const q = R[m + k] * dx + R[m + 3 + k] * dy + R[m + 6 + k] * dz; if (q < S.lo[a + k] - pad || q > S.hi[a + k] + pad) ok = false; } if (ok) return true; }
+    for (const i of this.about()) { if (group >= 0 && S.group[i] === group) continue; const a = i * 3, r = S.rad[i] + pad, dx = x - S.P[a] - S.V[a] * ahead, dz = z - S.P[a + 2] - S.V[a + 2] * ahead, dy = y - S.P[a + 1]; if (dx > r || dx < -r || dz > r || dz < -r || dy > r || dy < -r) continue; const m = i * 9, R = S.R; let ok = true; for (let k = 0; k < 3 && ok; k++) { const q = R[m + k] * dx + R[m + 3 + k] * dy + R[m + 6 + k] * dz; if (q < S.lo[a + k] - pad || q > S.hi[a + k] + pad) ok = false; } if (ok) return true; }
     const k = floor(x / 40), T = this.trees(); for (let j = k - 1; j <= k + 1; j++) for (const [a, b, c, r, h] of T.get(j) || []) if ((a - x) ** 2 + (c - z) ** 2 < (r + pad) ** 2 && abs(y - b) < h + pad) return true; return false;
   }
-  /* three lines, to the foot, the middle and the roof of what is to be seen */
-  ray(a, b, group, ahead = 0) { let n = 0; for (const u of [-.3, .5, 1.1]) if (this.line1(a, b[0], b[1] + u, b[2], group, ahead)) n++; return n / 3; }
+  /* one line over the land and three past whatever stands on it, to the foot, the middle and the roof of what is to be seen */
+  ray(a, b, group, ahead = 0) { let n = 0; const x = b[0] - a[0], y = b[1] + .4 - a[1], z = b[2] - a[2]; for (const t of [.06, .16, .3, .46, .62, .78, .92]) if (height(a[0] + x * t, a[2] + z * t) > a[1] + y * t) return 1; for (const u of [-.3, .5, 1.1]) if (this.line1(a, b[0], b[1] + u, b[2], group, ahead)) n++; return n / 3; }
   line1(a, bx, by, bz, group, ahead) {
     const { S } = this.get(), [ax, ay, az] = a, dx = bx - ax, dy = by - ay, dz = bz - az, l2 = dx * dx + dz * dz || 1;
-    for (const t of [.04, .12, .22, .34, .46, .58, .7, .8, .88, .94]) if (height(ax + dx * t, az + dz * t) > ay + dy * t) return true;
-    for (let i = 0; i < S.N; i++) {
-      if (!S.mode[i] || S.group[i] === group || S.mode[i] === FIXED && THIN.has(S.kind[i])) continue; const o = i * 3, r = S.rad[i], px = ax - S.P[o] - S.V[o] * ahead, pz = az - S.P[o + 2] - S.V[o + 2] * ahead; const u = clamp(-(px * dx + pz * dz) / l2), ex = px + dx * u, ez = pz + dz * u; if (ex * ex + ez * ez > r * r) continue;
+    for (const i of this.about()) {
+      if (S.group[i] === group || S.mode[i] === FIXED && THIN.has(S.kind[i])) continue; const o = i * 3, r = S.rad[i], px = ax - S.P[o] - S.V[o] * ahead, pz = az - S.P[o + 2] - S.V[o + 2] * ahead; const u = clamp(-(px * dx + pz * dz) / l2), ex = px + dx * u, ez = pz + dz * u; if (ex * ex + ez * ez > r * r) continue;
       const py = ay - S.P[o + 1], m = i * 9, R = S.R; let t0 = 0, t1 = .97, ok = true; for (let k = 0; k < 3; k++) { const q = R[m + k] * px + R[m + 3 + k] * py + R[m + 6 + k] * pz, v = R[m + k] * dx + R[m + 3 + k] * dy + R[m + 6 + k] * dz; let A = (S.lo[o + k] - q) / v, B = (S.hi[o + k] - q) / v; if (A > B) { const t = A; A = B; B = t; } if (A > t0) t0 = A; if (B < t1) t1 = B; if (t0 > t1) { ok = false; break; } } if (ok) return true;
     }
     const T = this.trees(), k0 = floor((min(ax, bx) - 4) / 40), k1 = floor((max(ax, bx) + 4) / 40); for (let k = k0; k <= k1; k++) for (const [x, y, z, r, h] of T.get(k) || []) { const u = clamp(((x - ax) * dx + (z - az) * dz) / l2); if (hypot(ax + dx * u - x, az + dz * u - z) < r && abs(ay + dy * u - y) < h) return true; } return false;

@@ -8,11 +8,11 @@ import { placed } from './place.js';
 
 /* a tripod somewhere about: rings of places, judged like all others */
 function tripod(S, q, { rings, eye = 2, person, T = 3, from = 0, ahead = 14 }) {
-  const h = S.host, K = h.K, u = S.dir(q), a0 = atan2(u[1], u[0]) + from, k = min(1, q.speed / 12), X = q.x + u[0] * ahead * k * K, Z = q.z + u[1] * ahead * k * K; let best = null, bs = 1e9;
-  for (const r of rings) for (let i = 0; i < 14; i++) {
-    const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .44, x = X + cos(a) * r * K, z = Z + sin(a) * r * K, P = [x, h.ground(x, z) + eye, z]; let w = abs(near(a - a0)) * .5 + S.rnd() * .5; if (person && h.stand && !h.stand(x, z)) w += 7; if (h.far?.(P)) w += 40;
-    if (h.inside(P, 1, 0)) w += 20; for (const t of [0, 1, 2, T]) { w += h.ray(P, add([q.x, q.y + q.high * .5, q.z], q.v, t), q.group, t) * 4; if (h.inside(P, .9, t)) w += 4; if (w > bs) break; } if (w < bs) { bs = w; best = P; }
-  }
+  const h = S.host, K = h.K, u = S.dir(q), a0 = atan2(u[1], u[0]) + from, eyes = [].concat(eye), k = min(1, q.speed / 12), X = q.x + u[0] * ahead * k * K, Z = q.z + u[1] * ahead * k * K; let best = null, bs = 1e9;
+  for (const [j, up] of eyes.entries()) for (const r of rings) { if (bs < 1.6) break; for (let i = 0; i < 14; i++) {
+    const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .44, x = X + cos(a) * r * K, z = Z + sin(a) * r * K, P = [x, h.ground(x, z) + up, z]; let w = j * .6 + abs(near(a - a0)) * .5 + S.rnd() * .5; if (person && h.stand && !h.stand(x, z)) w += 7; if (h.far?.(P)) w += 40;
+    if (h.inside(P, 1, 0)) w += 20; for (const t of [0, 1, 2, T]) { w += h.ray(P, add([q.x, q.y + q.high * .5, q.z], q.v, t), q.group, t) * 4; if (h.inside(P, .9, t)) w += 4; if (t < 1.5) w += S.clutter(P, [q.x + q.vx * t, q.y, q.z + q.vz * t], t, q.group) * 1.5; if (w > bs) break; } if (w < bs) { bs = w; best = P; }
+  } }
   return best;
 }
 /* who to follow: stay with one until it is over for them, or the person asks for something else */
@@ -38,7 +38,7 @@ export const STYLE = {
   /* ---- a documentary crew on a hill, a very long lens. Ten seconds a shot, nothing hurried */
   doc(c) {
     const h = this.host, K = h.K, s = this.s, q = who(this, 7); if (!q) return null; const hot = h.past(8).length > 0;
-    if (!this.shot.at || s.next || over(this, hot ? 9 : 13)) { s.next = false; const P = tripod(this, q, { rings: h.doc || [120, 85, 60], eye: 3.2, from: this.side * 1.05, person: true, T: 6 }); this.newShot('long'); if (P) this.shot = { at: P }; else return null; }
+    if (!this.shot.at || s.next || over(this, hot ? 9 : 13)) { s.next = false; const P = tripod(this, q, { rings: h.doc || [120, 85, 60], eye: [3.2, 9], from: this.side * 1.05, person: true, T: 6 }); this.newShot('long'); if (P) this.shot = { at: P }; else return null; }
     const z = this.shot; this.aside(q, z); const d = dist(z.at, q.p), w = d * .0022, look = [q.x + noise(c.real * .7, 1) * w, q.y + q.high * .1 + noise(c.real * .8, 5) * w, q.z + noise(c.real * .6, 9) * w], wide = (17 + this.age * .35) * K + q.len * .5, fov = lensFor(wide, d, c.aspect, 2.4, 40);
     this.lead(look, q, z.at, d, fov, .3); return { pos: z.at, look, fov, stiff: 1, turn: 130, quick: 4.4, zoomer: .9, group: q.group };
   },
@@ -66,7 +66,7 @@ export const STYLE = {
   cctv(c) {
     const h = this.host, K = h.K, s = this.s, q = who(this, 5); if (!q) return null; const z0 = this.shot; let gone = false;
     if (z0.at) { const v = [q.x - z0.at[0], q.y - z0.at[1], q.z - z0.at[2]], l = hypot(...v), g = z0.look.map((x, k) => x - z0.at[k]), a = (v[0] * g[0] + v[1] * g[1] + v[2] * g[2]) / l / hypot(...g); gone = a < cos(z0.fov * D * .5 * (c.aspect < 1 ? .6 : 1.15)) || l > 95 * K; watch(this, q, z0.at); }
-    if (!z0.at || (s.next || gone) && this.age > 1.6 || over(this, 16)) { s.next = false; const t = q.speed > 4 ? 1.3 : 0, F = { ...q, x: q.x + q.vx * t, z: q.z + q.vz * t }, P = tripod(this, F, { rings: [22, 30, 38], eye: 8.5 * (K < 1 ? K : 1), from: this.side * .9 + (this.n % 3 - 1) * .5, T: 3.5, ahead: 6 }); this.newShot('box'); if (!P) return null; const L = [F.x, F.y, F.z]; this.shot = { at: P, look: L, fov: lensFor(40 * K, dist(P, L), c.aspect, 40, 74) }; s.cam = 1 + (this.n * 3 + 1) % 7; }
+    if (!z0.at || (s.next || gone) && this.age > 1.6 || over(this, 16)) { s.next = false; const t = q.speed > 4 ? 1.3 : 0, F = { ...q, x: q.x + q.vx * t, z: q.z + q.vz * t }, P = tripod(this, F, { rings: [22, 30, 38], eye: 8.5 * min(1, K), from: this.side * .9 + (this.n % 3 - 1) * .5, T: 3.5, ahead: 6 }); this.newShot('box'); if (!P) return null; const L = [F.x, F.y, F.z]; this.shot = { at: P, look: L, fov: lensFor(40 * K, dist(P, L), c.aspect, 40, 74) }; s.cam = 1 + (this.n * 3 + 1) % 7; }
     const z = this.shot; this.out.tag = 'CAM ' + s.cam; return { pos: z.at, look: z.look, fov: z.fov, roll: .02, stiff: 1, turn: 20, group: q.group };
   },
   /* ---- bolted on. When that part of the story is over, it is somebody else's bumper */

@@ -35,7 +35,7 @@ export function failList(all) { const b = k => `<button data-rfail="${k}">${FAIL
 /* trays: failures and the touch tools share a place, so do the others */
 export class Trays {
   constructor(root, on) { this.root = root; this.on = on; this.open = new Set(['fail']); for (const b of root.querySelectorAll('[data-open]')) b.addEventListener('click', () => this.toggle(b.dataset.open)); this.show(); }
-  toggle(k, on = !this.open.has(k)) { if (on) { const pair = { fail: ['touch', 'traffic', 'speed'], touch: ['fail', 'traffic', 'speed'], traffic: ['fail', 'touch', 'speed'], speed: ['fail', 'touch', 'traffic'], cams: innerWidth < 700 ? ['fail', 'traffic'] : [] }[k]; for (const p of pair) this.open.delete(p); this.open.add(k); } else this.open.delete(k); this.show(); }
+  toggle(k, on = !this.open.has(k)) { if (on) { const pair = { fail: ['touch', 'traffic', 'speed', ...innerHeight < 500 ? ['cams'] : []], touch: ['fail', 'traffic', 'speed'], traffic: ['fail', 'touch', 'speed'], speed: ['fail', 'touch', 'traffic'], cams: innerWidth < 700 || innerHeight < 500 ? ['fail', 'traffic'] : [] }[k]; for (const p of pair) this.open.delete(p); this.open.add(k); } else this.open.delete(k); this.show(); }
   show() { for (const t of this.root.querySelectorAll('[data-tray]')) t.classList.toggle('out', this.open.has(t.dataset.tray)); for (const b of this.root.querySelectorAll('[data-open]')) b.setAttribute('aria-expanded', this.open.has(b.dataset.open)); this.on?.(); }
 }
 export function mount() { if (document.getElementById('r-root')) return; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const r = document.createElement('div'); r.id = 'r-root'; r.innerHTML = HTML; document.body.append(r); }

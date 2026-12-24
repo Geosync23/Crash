@@ -9,7 +9,7 @@ Code: `src/road/`. `sim.js`, `lay.js`, `drivers.js`, `failures.js`, `loose.js`, 
 - **Traffic**: density from Sunday to bank holiday, speed limit from 36 to 94 mph, both adjustable while it runs.
 - **Failures**: 27 of them, from a flipped car to a meteor. Every one warns the drivers who can see it, and if nothing has come of it after some seconds a nearby driver makes sure that it does (`start()` in `failures.js`, `S.fate`).
 - **Touch**: flip, shove, burst a tyre, stop dead, detonate. Without the tool, a tap picks the vehicle to follow.
-- **Cameras**: Director (Classic, Action, Wide), Free with tracking on or off, Drone along the queue, Chase, In the car, Dashcam, Overhead, Trackside, Rescue.
+- **Cameras**: the same as in every mode, see [cameras.md](cameras.md). The director follows the front of the chain reaction; *Impact* and *Impact, drone* work out who is about to meet whom and are there first; *Blame* is one long shot that goes from whoever hits to whoever is hit. A camera of your own can stand beside the road or ride on a vehicle.
 - **Replay** with marks and frame stepping, a claim form, and the emergency services of the flying maps.
 
 ## How it works
@@ -26,7 +26,8 @@ Code: `src/road/`. `sim.js`, `lay.js`, `drivers.js`, `failures.js`, `loose.js`, 
 | `highway.js` | Sky, road, city edge, trees, signs and lamps |
 | `road-fx.js` | Smoke, sparks, tyre marks; crumbs of glass, whose whole flight is worked out at birth and played by the graphics chip from the clock |
 | `road-tape.js` | Recorder; writes old states back into the simulation's own arrays |
-| `cams.js`, `road-ui.js`, `main.js` | Cameras; markup and styles; the mode itself |
+| `cams.js`, `cam-host.js` | The free camera; the highway as the shared camera crew (`src/cams`) sees it: vehicles, sight lines, what will collide |
+| `road-ui.js`, `main.js` | Markup and styles; the mode itself |
 
 A vehicle is in one of these states: `LANE` (follows the road and the car in front, costs next to nothing), `BODY` (a rigid body on sprung wheels with a friction circle for each tyre), `SLEEP` (at rest until hit again), `FIXED` (lamps, signs, piers, until they break off). `promote()` and `demote()` change between the first two.
 
@@ -42,6 +43,8 @@ node test/road.mjs quiet 3 4        # a minute of traffic without an accident, f
 node test/road.mjs brake            # same seed, same accident; stopping distances; head-on crashes
 node test/road.mjs pile 1 4         # random pileups: no invalid numbers, nothing clamped
 ```
+
+`node docs/tools/forecast.mjs` compares what the Impact cameras expect with what then happens.
 
 `node tools/road/test.mjs` checks the car pack by itself, and `node tools/road/serve.mjs` opens a showroom of it.
 
