@@ -50,7 +50,7 @@ export class Crew {
   // ---- every 8 physics steps; true if the flight has been flown here, false to leave it to the old autopilot
   run(dt) {
     const { F, gear } = this, { S } = F; F.state(); this.dt = dt; this.t = S.time; S.air = this.air(F.pos[1]); this.q = .6 * S.air * F.spd * F.spd; const old = Object.keys(F.t0).length > 0; this.trouble.step(dt);
-    if (F.o.pilots === 'classic' && F.goal.mode !== 'manual' && !F.out && !gear.wow && (F.goal.mode === 'cruise' || old)) { this.trouble.classic(dt); gear.step(dt, this.q); this.fumes(); return false; }
+    if (F.o.pilots === 'classic' && F.goal.mode !== 'manual' && !F.out && !F.ko && !gear.wow && (F.goal.mode === 'cruise' || old)) { this.trouble.classic(dt); gear.step(dt, this.q); this.fumes(); return false; }
     if (this.P.tail) { const T = this.tails ||= ['elevL', 'elevR'].flatMap(k => (F.J.sets[k] || []).map(n => [n, S.cl[n]])), g = 1 + (this.P.tail - 1) * clamp((94 - this.cas) / 10, 0, 1); if (abs(g - (this.tg ?? 1)) > .02) { this.tg = g; for (const [n, c0] of T) S.cl[n] = c0 * g; } } /* slow, the whole tailplane trims and does more than the elevator alone; fast, that would shake it to bits */
     this.touching(); if (!F.gone) F.settle(dt); F.progress(dt); this.trouble.floorHyd(); this.sense(dt);
     if (!F.gone) { this.think(dt); this.hands(dt); } else { this.cmd.brake = F.crew ? .8 : 0; gear.brake = this.cmd.brake; this.cmd.spoil = 1; this.spoil = 1; gear.want = gear.pos > .5 ? 1 : 0; }
@@ -67,7 +67,7 @@ export class Crew {
   }
   // ---- deciding
   think(dt) {
-    const { F, cmd } = this, g = F.goal; cmd.brake = cmd.spoil = cmd.rev = cmd.turn = cmd.asym = cmd.diff = cmd.yaw = cmd.pedal = 0; this.wantPitch = null; this.wantBank = 0; this.raw = null; this.dA = 0; if (F.out || !F.crew) { this.nobody(dt); return; }
+    const { F, cmd } = this, g = F.goal; cmd.brake = cmd.spoil = cmd.rev = cmd.turn = cmd.asym = cmd.diff = cmd.yaw = cmd.pedal = 0; this.wantPitch = null; this.wantBank = 0; this.raw = null; this.dA = 0; if (F.out || !F.crew) { this.nobody(dt); return; } if (F.ko) { this.nobody(dt, true); return; }
     if (g.mode === 'manual') { this.manual(dt); return; } if (this.awake < .12) { this.nobody(dt, true); return; }
     if (F.o.pilots === 'try') this.worry(dt); const m = g.mode; if (m === 'parked' || this.ph === 'stop') { cmd.brake = 1; cmd.gear = true; cmd.thr.L = cmd.thr.R = this.thr = 0; this.halted(dt); return; }
     if (m === 'taxi') this.taxi(dt); else if (m === 'takeoff') this.depart(dt); else if (m === 'land' && g.runway) this.arrive(dt, g.runway); else this.cruise(dt); }
@@ -151,7 +151,7 @@ export class Crew {
   fail(kind) { return this.trouble.start(kind); } // true: handled here
   eject(cargo, claim) { return this.trouble.eject(cargo, claim); }
   say(text, level = 0) { this.said = text; this.saidAt = this.t; this.saidL = level; }
-  status() { const { F, trouble: T, gear } = this, kt = v => Math.round(v * 1.944); if (F.gone) return [{ text: F.crew ? 'Crew: assessing the damage' : 'No crew to comment', level: 2 }]; if (F.out) return [{ text: 'No crew aboard. Their seats went with them', level: 2 }]; const L = T.status(); if (this.said && this.t - this.saidAt < 6) L.unshift({ text: `Crew: ${this.said}`, level: this.saidL });
+  status() { const { F, trouble: T, gear } = this, kt = v => Math.round(v * 1.944); if (F.gone) return [{ text: F.crew ? 'Crew: assessing the damage' : 'No crew to comment', level: 2 }]; if (F.out) return [{ text: F.t0.eject !== undefined ? 'No crew aboard. Their seats went with them' : 'Nobody is flying the aircraft', level: 2 }]; const L = T.status(); if (this.said && this.t - this.saidAt < 6) L.unshift({ text: `Crew: ${this.said}`, level: this.saidL });
     const w = { join: 'positioning for the runway', final: F.goal.runway && F.goal.runway.rough ? 'aiming for the flat bit' : 'on final', flare: 'flaring', roll: 'braking', run: 'rolling', rotate: 'rotating', climb: 'climbing out', cruise: 'cruising', around: 'going around', reject: 'stopping', stop: 'stopped', taxi: 'taxiing', parked: 'parked' }[this.ph], tail = `, ${kt(this.ias)} kt${gear.pos > .02 && gear.pos < .98 ? ', gear moving' : gear.pos >= .98 && !this.wow ? ', gear down' : ''}`; L.push(this.ph === 'asleep' ? { text: 'No reply from the flight deck', level: 2 } : { text: (this.ph === 'manual' ? 'You have control' : `Crew: ${w || 'busy'}`) + tail, level: 0 }); return L.slice(0, 4); }
 }
 const opts_ = o => o.x !== undefined;
