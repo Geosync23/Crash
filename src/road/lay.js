@@ -8,10 +8,29 @@
      laneD(i) -> |d| of lane i, 0 next to the ditch, 3 at the shoulder
      grip(x, z) -> friction of the bare surface, soft(x, z) -> true on grass
      RAMPS  four slip roads, each { kind:'exit'|'entry', dir, pts:[{x,y,z,h}], len } sampled every metre from start to end
+     COND  the weather's leftovers: 'dry' | 'wet' | 'plowed' | 'snow'; setCond(name) changes the land under everyone's feet
+     ZONES  stretches of road, each { key, name, x, a, b, wall, bowl }: with or without sound barriers, and with a shallow ditch or
+            one shaped like a half pipe, whose banks throw a car across into the oncoming lanes
      STATICS  piers, lamp posts, signs and gantries, as boxes: { kind, x, z, y, h:[..], yaw, hold, mass }                */
 export const LANE = 3.66, LANES = 4, END = 640, XO = 250;
 export const DITCH = 8, INNER = 10.2, OUTER = INNER + LANE * LANES, EDGE = OUTER + 3.4, DEEP = 1.65, DECK = 6.5;
-export const CROSS = [-300, -20, 420];
+export const CROSS = [-440, -240, 420];
+/* grip of the road and of the land beside it, what rolling costs, how much slower and further apart people drive */
+export const CONDS = {
+  dry: { name: 'Dry', road: .88, land: .52, drag: 1, pace: 1, room: 1, snow: 0, wet: 0 },
+  wet: { name: 'Wet', road: .60, land: .40, drag: 1.2, pace: .95, room: 1.05, snow: 0, wet: 1 },
+  plowed: { name: 'Snow, plowed', road: .46, land: .34, drag: 1.5, pace: .82, room: 1.12, snow: 1, wet: .5 },
+  snow: { name: 'Snow, unplowed', road: .29, land: .26, drag: 5, pace: .64, room: 1.2, snow: 2, wet: 0 } };
+export const LAY = { cond: 'dry', c: CONDS.dry };
+export function setCond(k) { LAY.cond = CONDS[k] ? k : 'dry'; LAY.c = CONDS[LAY.cond]; }
+export const ZONES = [
+  { key: 'pipe', name: 'Walls and half pipe', x: -520, a: -700, b: -442, wall: true, bowl: true },
+  { key: 'bowl', name: 'Half pipe', x: -340, a: -442, b: -242, wall: false, bowl: true },
+  { key: 'wall', name: 'Sound barriers', x: -135, a: -232, b: -42, wall: true, bowl: false },
+  { key: 'open', name: 'Open', x: 10, a: -42, b: 72, wall: false, bowl: false },
+  { key: 'exit', name: 'Interchange', x: 185, a: 72, b: 428, wall: false, bowl: false },
+  { key: 'far', name: 'Far walls', x: 520, a: 436, b: 700, wall: true, bowl: false }];
+export const WALL = EDGE + 1.15;
 const { abs, max, min, sin, cos, atan2, hypot, floor, PI } = Math;
 const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -30,18 +49,21 @@ const street = a => DECK - 2.3 * smooth(62, 150, a);
 
 export function height(x, z) {
   const d = z - centre(x), a = abs(d);
-  if (a >= DITCH && a <= OUTER) return 0;
+  const plow = LAY.cond === 'plowed';
+  if (a >= DITCH && a <= OUTER) return plow && a < 9.5 ? .42 * smooth(9.5, 8.7, a) : 0;
   let h = 0;
   if (a < DITCH) {
-    h = -DEEP * (1 - smooth(1.1, 7.8, a));
+    const w = smooth(-222, -262, x); /* the half pipe: a parabola, steepest where it meets the road */
+    h = -DEEP * (1 - smooth(1.1, 7.8, a)) * (1 - w) - 2.05 * (1 - a * a / 64) * w;
     for (let i = 0; i < CROSS.length; i++) {
       const q = abs(x - CROSS[i]);
       if (q < 13) h *= smooth(4, 13, q);
     }
-    return h;
+    return plow ? h + .42 * smooth(7.0, 8, a) : h;
   }
   if (a > EDGE) h = -.55 * smooth(EDGE, 33, a) + 4.75 * smooth(37, 72, a);
   const q = abs(x - XO);
+  if (plow && q > R0 + 6 && a > OUTER + 2.6 && a < EDGE + 2.6) h += .8 * smooth(OUTER + 2.6, EDGE + .5, a) * smooth(EDGE + 2.6, EDGE + 1, a);
   if (q < R0) {
     if (q > R1 - 6) {
       const u = (R0 - q) / (R0 - R1), rd = rampD(u), y = rampY(u);
@@ -53,7 +75,7 @@ export function height(x, z) {
 }
 export function normal(x, z, o) {
   const a = abs(z - centre(x));
-  if (a > DITCH + .3 && a < OUTER - .3) { o[0] = o[2] = 0; o[1] = 1; return 0; }
+  if (a > (LAY.cond === 'plowed' ? 9.6 : DITCH + .3) && a < OUTER - .3) { o[0] = o[2] = 0; o[1] = 1; return 0; }
   const e = .25, h = height(x, z), nx = -(height(x + e, z) - h) / e, nz = -(height(x, z + e) - h) / e;
   const l = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
   o[0] = nx * l; o[1] = l; o[2] = nz * l;
@@ -64,8 +86,10 @@ const onRamp = (x, a) => {
   if (q >= R0 || q < R1 - 6) return q < 7 && a > 31;
   return abs(a - rampD((R0 - q) / (R0 - R1))) < 3.7;
 };
-export const soft = (x, z) => { const a = abs(z - centre(x)); return a < DITCH || (a > EDGE && !onRamp(x, a)); };
-export const grip = (x, z) => soft(x, z) ? .52 : .92;
+/* the half pipe is a drain lined with smooth concrete, always damp: whatever slides in keeps its speed and leaves by the other bank */
+export const pipe = (x, z) => x < -244 && abs(z - centre(x)) < DITCH - .1;
+export const soft = (x, z) => { const a = abs(z - centre(x)); return (a < DITCH && !(x < -244 && a < DITCH - .1)) || (a > EDGE && !onRamp(x, a)); };
+export const grip = (x, z) => pipe(x, z) ? .09 : soft(x, z) ? LAY.c.land : LAY.c.road;
 
 /* ---- slip roads as paths ------------------------------------------------------------------------------------------- */
 function ramp(kind, dir) {
@@ -122,5 +146,10 @@ for (const g of GANTRY) {
 }
 for (const [x, dir, text] of [[-430, 1, 'SPEED LIMIT 65'], [-250, 1, 'KEEP RIGHT'], [-20, 1, 'EXIT 15 1/4 MILE'], [-110, 1, 'ADOPT THIS ROAD'],
   [520, -1, 'SPEED LIMIT 65'], [0, -1, 'KEEP RIGHT'], [-200, -1, 'NO STOPPING'], [-400, -1, 'THANK YOU, DRIVE ON']]) {
-  put('sign', x, dir * (EDGE + 1), 1.6, [.05, 1.6, .7], { hold: 1500, mass: 38, text, dir });
+  put('sign', x, dir * (EDGE + (ZONES.some(Z => Z.wall && x > Z.a && x < Z.b) ? .35 : 1)), 1.6, [.05, 1.6, .7], { hold: 1500, mass: 38, text, dir });
+}
+/* sound barriers: one panel of four metres after the other, each on its own two posts */
+for (const Z of ZONES) if (Z.wall) for (let x = Z.a + 2; x < Z.b - 1; x += 4) for (const s of [-1, 1]) {
+  const z = centre(x) + s * WALL;
+  put('wall', x, s * WALL, height(x, z) + 1.55, [1.97, 1.62, .1], { hold: 15000, mass: 1050 });
 }

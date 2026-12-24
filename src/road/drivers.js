@@ -44,28 +44,30 @@ export function think(S, i, dt) {
   if (S.slicks.length && S.mode[i] === 1) { /* something on the road: ice, fuel, a ball pit */
     const x = S.P[i * 3], z = S.P[i * 3 + 2]; for (const q of S.slicks) if (D.slid !== q && abs(x - q.x) < q.rx && abs(z - q.z) < q.rz + .6) { D.slid = q; if (r() < (q.kind === 'ice' ? .85 : .6)) act(S, i, r() < .4 ? 'lockup' : r() < .6 ? 'swerve' : 'brake'); break; } }
   if (D.touches && t > D.till && S.mode[i] === 2) { S.acc[i] = -3.6; return; }
-  const v0 = S.limit * D.fast * (S.kindFast[i]) * S.slow(i);
+  const C = S.cond, v0 = S.limit * D.fast * S.kindFast[i] * C.pace * S.slow(i), hot = S.hotFor(i);
   /* eyes: the road ahead is only sampled now and then; in between the driver carries on with the last picture */
   if (D.asleep) { D.gap = 1e3; D.vl = v; }
   else if (t >= D.look) {
-    D.gap = gap; D.vl = vl; let next = D.react * (S.hot ? .65 + r() * .75 : .5);
-    if (S.hot && r() < D.lapse / 60 * next * 3) next += 1.2 + r() * 2.4;
-    if (S.gawk(i) > .3 && r() < .35) next += .8 + r() * 1.4;
+    D.gap = gap; D.vl = vl; let next = D.react * (hot ? .65 + r() * .75 : .5);
+    if (hot && r() < D.lapse / 60 * next * 3) next += 1.2 + r() * 2.4;
+    if (S.gawk(i) > .3 && r() < .3) next += .6 + r() * 1.1;
     D.look = t + next;
   } else D.gap += (D.vl - v) * dt;
   let g = D.gap, l = D.vl;
-  if (!S.hot || S.calm(i)) { g = gap; l = vl; } /* nothing has gone wrong yet: nobody is caught out by ordinary traffic */
+  if (!hot || S.calm(i)) { g = gap; l = vl; } /* nothing has gone wrong yet: nobody is caught out by ordinary traffic */
   /* car following: the intelligent driver model */
-  const T = D.T * S.head, s0 = 2.2, dv = v - l, star = s0 + max(0, v * T + v * dv / 5.2), free = 1 - (v / max(1, v0)) ** 4;
+  const T = D.T * S.head * C.room, s0 = 2.2, dv = v - l, star = s0 + max(0, v * T + v * dv / 5.2), free = 1 - (v / max(1, v0)) ** 4;
   let a = 1.7 * (free - (g < 900 ? (star / max(g, .4)) ** 2 : 0));
   if (D.asleep) { a = .1; D.want += ((D.sway || 1) * .55 + (r() - .5) * .8) * dt; S.aim[i] = S.lane0[i] + D.want; if (S.mode[i] === 1 && abs(D.want) > 2.6) S.promote(i, 'drift'); S.acc[i] = a; return; }
   if (D.noBrakes) { S.acc[i] = max(a, -.35); if (a < -3 && t > D.till) act(S, i, r() < .7 ? 'swerve' : 'freeze'); return; }
   const need = dv > 0 ? dv * dv / (2 * max(g - .8, .25)) : 0, ttc = dv > .5 ? g / dv : 99;
   if (t < D.till) { S.acc[i] = ACT[D.act]?.(S, i, D, a, need) ?? a; return; }
-  if (S.hot && v > 5 && (need > 4.2 || (ttc < 1.15 && need > 2.2))) { act(S, i, ACTS[pick(D.acts, r)]); S.acc[i] = ACT[D.act](S, i, D, a, need); return; }
-  S.acc[i] = clamp(a, S.hot ? -8 : -6.5, 2.2);
-  if (S.hot && a < -5.2 && v > 4) S.promote(i, 'brake');
+  if (hot && v > 5 && (need > 4.2 || (ttc < 1.15 && need > 2.2))) { act(S, i, ACTS[pick(D.acts, r)]); S.acc[i] = ACT[D.act](S, i, D, a, need); return; }
+  S.acc[i] = clamp(a, hot ? -8 : -6.5, 2.2);
+  if (hot && a < -5.2 && v > 4) S.promote(i, 'brake');
 }
+/* where a panicking hand sends the car: beside the half pipe it is, more often than not, the half pipe */
+const flee = (S, i, s, m) => { const d = S.dist(i), r = S.r; if (S.P[i * 3] < -244 && d < 18 && r() < .5) return -3; return clamp(d + s * m, 2, 31); };
 /* what the feet do during an act */
 const ACT = {
   brake: (S, i, D, a, need) => -clamp(need * 1.25, 4.5, 8.6), lockup: () => -9.5, dodge: (S, i, D, a, need) => -clamp(need * .6, 1, 5), swerve: () => -4.5,
@@ -73,7 +75,7 @@ const ACT = {
 export function act(S, i, name, secs) {
   const D = S.dr[i], r = S.r, t = S.time; D.act = name; D.lag = .14; D.gain = 1; D.kick = 0;
   if (name === 'dodge') { const q = S.escape(i, true); if (q) { S.aim[i] = q; D.till = t + 1.8; } else { D.act = 'brake'; D.till = t + 1.2; } }
-  else if (name === 'swerve') { const s = r() < .5 ? -1 : 1; S.aim[i] = clamp(S.dist(i) + s * (2.6 + r() * 2.6), 3, 30.5); D.till = t + 1.1 + r() * .9; D.gain = 1.5 + (1 - D.skill) * 1.6; D.lag = .1; }
+  else if (name === 'swerve') { const s = r() < .5 ? -1 : 1; S.aim[i] = flee(S, i, s, 2.6 + r() * 2.6); D.till = t + 1.1 + r() * .9; D.gain = 1.5 + (1 - D.skill) * 1.6; D.lag = .1; }
   else if (name === 'freeze') D.till = t + .5 + r() * 1.1;
   else if (name === 'gas') D.till = t + .7 + r() * .8;
   else if (name === 'lockup') { D.till = t + 1.6 + r(); D.kick = (r() - .5) * .16 * (1.3 - D.skill); }
@@ -85,15 +87,15 @@ export function act(S, i, name, secs) {
 /* after a knock */
 /* those who see it happen: some brake, some swerve, a few find the wrong pedal */
 export function alarm(S, x, side, sev) {
-  const r = S.r; for (let i = 0; i < S.NV; i++) { const D = S.dr[i]; if (!D || D.out || D.touches || D.parked || D.asleep || S.ramp[i] >= 0 || S.spd[i] < 7 || S.time < D.till || S.mode[i] === 3) continue; const c = (x - S.P[i * 3]) * S.dir[i], same = S.side[i] === side; if (c < -6 || c > (same ? 75 : 45)) continue;
-    if (r() < sev * (same ? .42 : .13) * (1 - max(0, c - 20) / 90)) { act(S, i, ACTS[pick(D.acts, r)]); if (r() < .35) D.look = S.time + D.react; } } }
+  const r = S.r; for (let i = 0; i < S.NV; i++) { const D = S.dr[i]; if (!D || D.out || D.touches || D.parked || D.asleep || S.ramp[i] >= 0 || S.spd[i] < 7 || S.time < D.till || S.mode[i] === 3) continue; if (S.side[i] !== side) continue; const c = (x - S.P[i * 3]) * S.dir[i]; if (c < -6 || c > 75) continue;
+    if (r() < sev * .42 * (1 - max(0, c - 20) / 90)) { act(S, i, ACTS[pick(D.acts, r)]); if (r() < .35) D.look = S.time + D.react; } } }
 export function touched(S, i, dv) {
   const D = S.dr[i], r = S.r, t = S.time; if (!D || D.out) return; D.touches++; D.asleep = false;
   if (dv > 15 || (dv > 9 && r() < .3) || (!D.belt && dv > 9)) { D.out = true; D.foot = r() < .16 ? 2.5 : r() < .4 ? -5 : -.5; D.wheel = (r() - .5) * .5; return; }
   if (t < D.calmAt) return;
   D.calmAt = t + .5; const s = S.neighbour(i) || (r() < .5 ? -1 : 1), q = r();
-  if (q < .34) { D.act = 'over'; D.gain = 2.4 + r() * 1.6; D.lag = .30; S.aim[i] = clamp(S.dist(i) + s * (1.5 + r() * 3), 2, 31); D.till = t + 1.4 + r() * 1.4; }
-  else if (q < .56) { D.act = 'swerve'; D.gain = 2; D.lag = .1; S.aim[i] = clamp(S.dist(i) + s * (3 + r() * 3), 2, 31); D.till = t + 1 + r(); }
+  if (q < .34) { D.act = 'over'; D.gain = 2.4 + r() * 1.6; D.lag = .30; S.aim[i] = flee(S, i, s, 1.5 + r() * 3); D.till = t + 1.4 + r() * 1.4; }
+  else if (q < .56) { D.act = 'swerve'; D.gain = 2; D.lag = .1; S.aim[i] = flee(S, i, s, 3 + r() * 3); D.till = t + 1 + r(); }
   else if (q < .78) { D.act = 'lockup'; D.lockUp = !D.abs; D.kick = s * r() * .3; D.till = t + 1.5 + r() * 1.5; }
   else if (q < .87) { D.act = 'gas'; D.kick = s * r() * .12; D.till = t + .8 + r(); }
   else { D.act = 'hold'; D.foot = -1; D.kick = s * r() * .35; D.till = t + .8 + r(); }
