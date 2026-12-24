@@ -320,7 +320,7 @@ function wheel(M, w, i, L, q, at = null) { // modelled at the origin with the ax
 function pieces(v, L, q, M, G) {
   const near = q === 2;
   for (const p of L) {
-    if (p.d > q) continue; M.reset(); M.set({ bone: p.p, col: p.col, r: p.r, k: p.k, dent: p.k === MAT.PAINT ? .2 * (v.look.dents || 0) : 0, wear: p.k === MAT.PAINT ? v.look.rust || 0 : 0 }); const n = m => (near ? m : q ? Math.max(5, Math.ceil(m * .55)) : Math.max(4, Math.ceil(m * .35)));
+    if (p.d > q) continue; M.reset(); M.set({ bone: p.p, col: p.col, r: p.r, k: p.k, dent: p.k === MAT.PAINT ? .2 * (v.look.dents || 0) : 0, wear: p.k === MAT.PAINT ? v.look.rust || 0 : 0 }); M.still = p.s === 'sign' || p.s === 'box' && Math.max(...p.h) > .7 ? 1 : 0; /* large plain sheets have too few corners to ripple; they crease by shading */ const n = m => (near ? m : q ? Math.max(5, Math.ceil(m * .55)) : Math.max(4, Math.ceil(m * .35)));
     switch (p.s) {
       case 'box': M.box(p.c, p.h, near && p.b >= .008 ? p.b : p.b > .1 ? p.b : 0, p); break;
       case 'cyl': M.cyl(p.a, p.b, p.r0, p.r1, n(p.n), p); break;

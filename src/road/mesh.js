@@ -21,7 +21,7 @@ const BENT = Array.from({ length: 25 }, (_, n) => Array.from({ length: n + 1 }, 
 
 export class Mesh {
   constructor(cap = 6000) { this.n = 0; this.ni = 0; this.cap = 0; this.icap = 0; this.grow(cap); this.igrow(cap * 4); this.o = [0, 0, 0]; this.turn = 0; this.sy = 1; this.reset(); }
-  reset() { this.bone = 0; this.pane = 0; this.k = 0; this.r = .6; this.ao = 1; this.dent = 0; this.buckle = 0; this.c = rgb('#888888'); this.wear = 0; return this; }
+  reset() { this.bone = 0; this.pane = 0; this.k = 0; this.r = .6; this.ao = 1; this.dent = 0; this.buckle = 0; this.still = 0; this.c = rgb('#888888'); this.wear = 0; return this; }
   clear() { this.n = this.ni = 0; this.o = [0, 0, 0]; this.turn = 0; return this.reset(); }
   grow(c) { const old = this.cap ? this : null; const f = (T, k, a) => { const b = new T(c * k); if (a) b.set(a); return b; }; this.pos = f(Float32Array, 3, old && this.pos); this.nrm = f(Int8Array, 4, old && this.nrm); this.color = f(Uint8Array, 4, old && this.color); this.meta = f(Uint8Array, 4, old && this.meta); this.aux = f(Uint8Array, 4, old && this.aux); this.uv = f(Uint16Array, 2, old && this.uv); this.cap = c; }
   igrow(c) { const b = new Uint32Array(c); if (this.icap) b.set(this.index); this.index = b; this.icap = c; }
@@ -33,7 +33,7 @@ export class Mesh {
     this.nrm[b] = nx * l * t; this.nrm[b + 1] = ny * l; this.nrm[b + 2] = nz * l * t; this.nrm[b + 3] = Math.min(127, this.wear * 127);
     this.color[b] = this.c[0]; this.color[b + 1] = this.c[1]; this.color[b + 2] = this.c[2]; this.color[b + 3] = this.r * 255;
     this.meta[b] = this.bone; this.meta[b + 1] = this.pane; this.meta[b + 2] = this.k; this.meta[b + 3] = this.ao * 255;
-    let d = this.dent; if (d > .02) d *= Math.max(0, noise(x * 2.1 + 9, y * 2.6, z * 2.1) * 2.4 - 1.05); this.aux[b] = d > 1 ? 255 : d * 255; this.aux[b + 1] = this.buckle * 255;
+    let d = this.dent; if (d > .02) d *= Math.max(0, noise(x * 2.1 + 9, y * 2.6, z * 2.1) * 2.4 - 1.05); this.aux[b] = d > 1 ? 255 : d * 255; this.aux[b + 1] = this.buckle * 255; this.aux[b + 2] = this.still * 255;
     this.uv[i * 2] = u * 65535; this.uv[i * 2 + 1] = w * 65535; return i;
   }
   t(a, b, c) { if (this.ni + 3 > this.icap) this.igrow(this.icap * 2); this.index[this.ni++] = a; this.index[this.ni++] = b; this.index[this.ni++] = c; }

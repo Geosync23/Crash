@@ -51,7 +51,7 @@ void bend() {
       vec3 cu = cross(Js, Jt); float dt = dot(cu, Ju); gN = normalize(cross(Jt, Ju) * cn.x + cross(Ju, Js) * cn.y + cu * cn.z + n * 1e-6) * (dt < 0. ? -1. : 1.);
       if (A.w < .9) { vec4 b = hot(${FRAME + 1}, s); gP += rq(b, A.xyz + rq(Q, position) - position); gN = rq(b, rq(Q, n)); }
       float d = smoothstep(.05, .8, gDm) * (meta.z > 13.5 && meta.z < 14.5 ? .15 : 1.); gP += gN * aux.y * smoothstep(.06, .6, gDm) * .42;
-      gDm = max(gDm, aux.x); d = max(d, aux.x * .75);
+      gDm = max(gDm, aux.x); d = max(d, aux.x * .75) * (1. - aux.z);
       if (d > .01 && meta.z < 31.) { float r = ns(position * 3.7), k = 1. - abs(ns(position * 7.5) * 2. - 1.); gP += gN * ((r - .56) * .17 + (k - .6) * .055 + (meta.z > 1.5 && meta.z < 8.5 ? .06 : 0.)) * d; }
     }
   }
