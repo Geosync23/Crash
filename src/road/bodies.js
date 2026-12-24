@@ -117,7 +117,7 @@ export function body(t, R) {
     H: [[hl, hood], [hl - bon * .3, lerp(hood, cowl, .42)], [hl - bon * .72, lerp(hood, cowl, .84)], [xA, cowl], [lerp(xA, xC, .5), lerp(cowl, tail, .45) + belt], [xC, tail], [-hl, tail - (t.rear === 'deck' ? R.in(-.02, .06) : 0)]],
     xA, xRF, xC, xRR, yRF: yR - R.in(0, .02), yRR: yR - (t.rear === 'deck' || t.sub === 'fast' ? R.in(.0, .05) : R.in(-.01, .02)), roofUp: t.prof === 'flat' || heavy ? .01 : R.in(.02, .06), zR: W / 2 * (t.prof === 'flat' || heavy ? .955 : t.kind === 'suv' || t.kind === 'pickup' ? R.in(.76, .84) : R.in(.68, .76)), roofTaper: t.prof === 'flat' || heavy ? .01 : R.in(.04, .1),
     flare: heavy ? 0 : f(E.flare) + (t.wide ? .07 : 0), flareBox: !!(t.wide || R.yes(t.box ?? E.box ?? 0) && !heavy), power: R.yes(.7) ? t.power || 0 : 0 };
-  if (t.sub === 'fast' || t.sub === 'gt') d.xRR = Math.min(xRF - .5, xC + t.rr * R.in(.9, 1.2));
+  if (t.sub === 'fast' || t.sub === 'gt') d.xRR = Math.min(xRF - .75, xC + t.rr * R.in(.9, 1.2));
   // the wings must cover the wheels: lift the bonnet and belt line where an arch would cut through
   for (const x of [xF, xR]) for (let k = 0; k < 6; k++) {
     const need = r + d.archR + (heavy ? .1 : .055), rows = d.H; let i = 0; while (i < rows.length - 2 && rows[i + 1][0] > x) i++;

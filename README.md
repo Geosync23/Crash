@@ -38,6 +38,7 @@ Then go to http://localhost:8000. Add `?app=cars`, `jet`, `a320`, `dolphin` or `
 - `src/jet/cams.js`, `sight.js`, `follow.js`: the directors and other cameras, their line-of-sight check, and which piece to follow
 - `src/jet/deck.js`, `panel.js`, `stick.js`: the bottom bar and its trays, the side menu, the flying controls
 - `src/ship/`: the ship, ocean, icebergs and flooding; each file documents its interface at the top
+- `src/road/`: the vehicles of the Highway mode, put together from modular parts; `fleet.js` documents the interface. `node tools/road/test.mjs` checks them, `node tools/road/serve.mjs` opens a showroom
 - `android/`: builds the offline Android app (`./android/build.sh <version> <code>`)
 
 ## Versions
