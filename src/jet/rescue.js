@@ -5,7 +5,8 @@
 //
 //   const R = new Rescue({ scene, world });
 //   R.call(Rescue.survey({ S, other, cargo, fires, world, x, z, t }))   plans everything; t is simulation time
-//   R.pose(t)                         puts everyone where they are at that moment; any order, any speed: replay can scrub it
+//   R.pose(t)                         puts everyone where they are at that moment; any order, any speed
+//   R.pause(true | false)             a replay begins or ends: everybody away, everybody back as they were
 //   R.step(dt, { fires })             live only: foam takes fuel out of the fires it lands on, crews move on to the next one
 //   R.view(k, t) -> { p, t, fov }     somewhere to watch from: 1 the press line, 2 the investigators, 3 the whole scene from above
 //   R.status(t) -> text for a caption;   R.focus(t) -> [x, y, z] the leading vehicle, for a camera;   R.active, R.t0
@@ -22,7 +23,10 @@ const yaw = (q, h) => q.setFromAxisAngle(Y, -h), rz = (q, a) => q.setFromAxisAng
 
 let Party;
 export class Rescue {
-  constructor({ scene, world }) { this.scene = scene; this.w = world; this.active = false; }
+  constructor({ scene, world }) { this.scene = scene; this.w = world; this.up = this.away = false; }
+  /* called, planned and to be seen. A replay sends everybody away (pause) and brings them back as they were: it shows what was recorded, and nobody recorded this */
+  get active() { return this.up && !this.away; }
+  pause(on) { if (this.away === on) return; this.away = on; if (on) for (const R of [this, ...this.late || []]) for (const m of [R.K?.mesh, R.cloth, R.spray, R.glow, R.fm]) if (m) m.visible = false; }
   // everything the crews need to know about a wreck that has stopped moving
   static survey({ S, other, cargo, fires = [], world, x, z, t }) {
     const wreck = [], add = (p, n, k) => { for (let i = 0; i < n; i += k) wreck.push(p[i * 3], p[i * 3 + 2]); }; add(S.p, S.nn, max(1, floor(S.nn / 900))); if (other?.S) add(other.S.p, other.S.nn, max(1, floor(other.S.nn / 500))); const survivors = [], people = []; for (const c of [cargo, other?.cargo]) if (c) { for (const q of c.items) if (q.on && !q.up && !q.person) wreck.push(q.p[0], q.p[2]); for (const P of c.people || []) { const b = P.body; if (b.on && hypot(...b.v) < 1.5) people.push(P); } }
@@ -30,13 +34,13 @@ export class Rescue {
   }
 
   // ---- planning ----------------------------------------------------------------
-  call(o) { this.clear(); for (const _ of this.plan(o)); if (this.more) for (const _ of this.more); this.more = null; return this.active; }
+  call(o) { this.clear(); for (const _ of this.plan(o)); if (this.more) for (const _ of this.more); this.more = null; return this.up; }
   // the same, a few milliseconds per picture: later() starts it, work() carries on and says when there is news
   later(o) { this.clear(); this.job = this.plan(o); }
-  work(ms = 4) { const t = performance.now(); while (this.job) { if (this.job.next().done) { this.job = null; return true; } if (performance.now() - t > ms) break; } return false; }
+  work(ms = 4) { const t = performance.now(); while (this.job && !this.away) { if (this.job.next().done) { this.job = null; return true; } if (performance.now() - t > ms) break; } return false; }
   *plan({ x, z, r = 15, fires = [], survivors = [], wreck = null, t = 0 }) {
     const w = this.w; this.t0 = t; this.x = x; this.z = z; this.r = r; if (!wreck) { wreck = []; for (let a = 0; a < 6.28; a += .3) for (let k = 0; k <= r * .8; k += 3) wreck.push(x + cos(a) * k, z + sin(a) * k); } this.wreck = wreck; this.sea = !!w.sea && w.base(x, z) < -1.3; this.fire = fires.filter(f => !f.out && hypot(f.x - x, f.z - z) < 90).map(f => ({ x: f.x, z: f.z, kg: f.kg || 1 })).sort((a, b) => b.kg - a.kg); this.hurt = survivors.slice(); this.cars = []; this.men = []; this.jets = []; this.hoses = []; this.cots = []; this.cones = []; this.blobs = []; this.heli = null; this.taken = []; this.late = []; this.more = this.grid = this.site = this.lateS = null;
-    if (this.sea) yield* this.planSea(); else yield* this.planLand(); yield; yield* this.build(); this.active = this.cars.length > 0; if (this.active) this.more = this.rest();
+    if (this.sea) yield* this.planSea(); else yield* this.planLand(); yield; yield* this.build(); this.up = this.cars.length > 0; if (this.up) this.more = this.rest();
   }
   // the second and the third turnout, planned while the first is on its way
   *rest() { Party ||= later(Rescue); for (const k of [0, 1]) { const P = new Party(this, k); this.late.push(P); yield* P.plan(); yield; } }
@@ -145,7 +149,7 @@ export class Rescue {
   aim(j, s, e) { const o = va, H = this.ground(e.x, e.z); if (j.turret) { const v = j.v, [a, b, c] = VEH[v.type].turret; o.set(a, b + .35, c).applyQuaternion(v.q); o.x += v.x; o.y += v.by ?? v.y; o.z += v.z; } else { const m = j.man; o.set(m.x + cos(m.h) * .75, m.y + 1.12, m.z + sin(m.h) * .75); } const sw = j.turret ? 1.6 : .9, tx = e.x + sin(s * 1.1 + (j.man?.i || 0)) * sw, tz = e.z + cos(s * .83) * sw, D = max(1, hypot(tx - o.x, tz - o.z)), th = j.turret ? .52 : .40, dy = H + .3 - o.y, den = 2 * cos(th) ** 2 * (D * Math.tan(th) - dy), sp = Math.sqrt(G * D * D / max(.5, den)), h = atan2(tz - o.z, tx - o.x); return { o: [o.x, o.y, o.z], v: [cos(h) * cos(th) * sp, sin(th) * sp, sin(h) * cos(th) * sp], T: D / (sp * cos(th)), h, th }; }
   pose(t) {
     if (!this.active) return; const s = this.s = t - this.t0, K = this.K, on = s >= 0; for (const m of [K.mesh, this.cloth, this.spray, this.glow, this.fm]) if (m) m.visible = on; if (!on) return;
-    for (const P of this.late) { P.replaying = this.replaying; P.pose(t); } if (this.more) this.pump(this.late.length < 2 || s > 6 ? 5 : 3); for (const v of this.cars) this.vehicle(v, s); for (const m of this.men) this.human(m, s); for (const c of this.cots) this.cot(c, s); for (const c of this.cones) { const u = ease((s - c.t) * 3); if (s < c.t) { K.hide(c.c); K.hide(c.p); } else { const y = this.ground(c.x, c.z); K.set(c.c, c.x + .45, y, c.z, qa.identity(), max(.01, u)); K.set(c.p, c.x, y - .02, c.z, qa, max(.01, u)); } }
+    for (const P of this.late) P.pose(t); if (this.more) this.pump(this.late.length < 2 || s > 6 ? 5 : 3); for (const v of this.cars) this.vehicle(v, s); for (const m of this.men) this.human(m, s); for (const c of this.cots) this.cot(c, s); for (const c of this.cones) { const u = ease((s - c.t) * 3); if (s < c.t) { K.hide(c.c); K.hide(c.p); } else { const y = this.ground(c.x, c.z); K.set(c.c, c.x + .45, y, c.z, qa.identity(), max(.01, u)); K.set(c.p, c.x, y - .02, c.z, qa, max(.01, u)); } }
     this.foam(s); this.ropes(s); K.flush(t); this.last = s;
   }
   vehicle(v, s) {
@@ -176,11 +180,11 @@ export class Rescue {
     const u = ease((s - lift) / 1.5); if (this.grab(c, s) && s >= lift) this.carry(P, c.from, va, qc, u); if (s > lift + 1.2) { vb.set(-.28 + .42, .2, 0).applyQuaternion(qc); K.set(c.bl, p[0] + vb.x, g + y + vb.y, p[1] + vb.z, qc, max(.01, ease((s - lift - 1.2) * 2))); } else K.hide(c.bl);
   }
   // remember how the person lay when they were picked up; before that moment the simulation (or the tape) has them
-  grab(c, s) { const P = c.u?.person; if (!P) return null; if (s < c.lift) { if (!this.replaying) c.from = null; return c.from; } return c.from ||= P.parts.map(q => ({ p: q.p.slice(), q: q.q.slice() })); }
-  // lay them out straight, on their back, head towards the front of `q`
+  grab(c, s) { const P = c.u?.person; if (!P) return null; if (s < c.lift) return c.from = null; return c.from ||= P.parts.map(q => ({ p: (q.sp || q.p).slice(), q: (q.sq || q.q).slice() })); }
+  // lay them out straight, on their back, head towards the front of `q`. Only what is drawn is moved (sp, sq): the simulation and the tape keep the body where it came to rest
   carry(P, from, o, q, u, sit = 0) {
     const B = P.body, R = this.rl ||= new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(Y, X, new V(0, 0, -1))), tq = qa.copy(q).multiply(sit ? qb.identity() : R), pose = this.lp ||= new Map(); pose.clear(); vb.set(sit ? 0 : .32, sit ? .2 : .2, 0).applyQuaternion(q).add(o); pose.set(B, [vb.clone(), tq.clone()]); for (const c of P.parts) if (c.up) { const [pp, pq] = pose.get(c.up) || [], ty = c.type.slice(c.type.lastIndexOf('-') + 1, -1), bend = c.mass === 5 ? 0 : sit ? 0 : ty === 'th' || ty === 'fa' ? -PI / 2 : 0; if (!pp) continue; const base = pose.get(B)[1], cq = base.clone().multiply(rz(qb, bend)), a = new V(...c.ja).applyQuaternion(pq), b = new V(...c.jb).applyQuaternion(cq); pose.set(c, [pp.clone().add(a).sub(b), cq]); }
-    P.parts.forEach((c, i) => { const f = from[i], t = pose.get(c); if (!f || !t) return; qb.set(...f.q); qb.slerp(t[1], u); c.p[0] = lerp(f.p[0], t[0].x, u); c.p[1] = lerp(f.p[1], t[0].y, u) + sin(u * PI) * .12; c.p[2] = lerp(f.p[2], t[0].z, u); c.q[0] = qb.x; c.q[1] = qb.y; c.q[2] = qb.z; c.q[3] = qb.w; c.asleep = true; c.v[0] = c.v[1] = c.v[2] = 0; c.w[0] = c.w[1] = c.w[2] = 0; c.gy = this.w.height(c.p[0], c.p[2]); }); P.asleep = true;
+    P.parts.forEach((c, i) => { const f = from[i], t = pose.get(c); if (!f || !t) return; qb.set(...f.q); qb.slerp(t[1], u); const p = c.sp ||= [0, 0, 0], r = c.sq ||= [0, 0, 0, 1]; p[0] = lerp(f.p[0], t[0].x, u); p[1] = lerp(f.p[1], t[0].y, u) + sin(u * PI) * .12; p[2] = lerp(f.p[2], t[0].z, u); r[0] = qb.x; r[1] = qb.y; r[2] = qb.z; r[3] = qb.w; });
   }
   foam(s) {
     const g = this.spray, A = g.a.array, B = g.b.array; let n = 0; this.jets.forEach((j, ji) => { const N = j.turret ? 150 : 90; for (let i = 0; i < 150; i++) A[(ji * 150 + i) * 4 + 3] = 0; const e = this.jetAt(j, s); if (!e || (j.v && j.v.hid)) return; const off = e.off ? e.t : 1e9, src = e.off ? j.log.filter(q => !q.off && q.t < e.t).pop() : e; if (!src || s > off + 4) return; const q = this.aim(j, s, src); for (let i = 0; i < N; i++) { const r1 = (i * .754877) % 1, r2 = (i * .569840) % 1, r3 = (i * .41421) % 1, ag = ((s * 1.15 / q.T + i / N) % 1) * q.T * 1.02, w = ag / q.T; if (s - j.on < ag || s - ag > off) continue; const o = (ji * 150 + i) * 4, sp = w * (j.turret ? 1.5 : .8), vy = q.v[1] - G * ag; A[o] = q.o[0] + q.v[0] * ag + (r1 - .5) * sp; A[o + 1] = q.o[1] + q.v[1] * ag - G * ag * ag / 2 + (r2 - .5) * sp; A[o + 2] = q.o[2] + q.v[2] * ag + (r3 - .5) * sp; A[o + 3] = (j.turret ? .12 : .06) + w * (j.turret ? .62 : .34) * (.6 + r2 * .7); B[o] = q.v[0]; B[o + 1] = vy; B[o + 2] = q.v[2]; B[o + 3] = (.62 - w * .34) * (.7 + r1 * .5); } n++; }); g.geometry.instanceCount = this.jets.length * 150; g.visible = n > 0; g.a.needsUpdate = g.b.needsUpdate = true; this.glow.geometry.instanceCount = this.cars.length * 6; this.glow.a.needsUpdate = this.glow.b.needsUpdate = true;
@@ -203,7 +207,7 @@ export class Rescue {
   view(k, t) { return this.late.reduce((v, P) => P.active ? P.look(k, t - this.t0) || v : v, null); }
   status(t) { if (!this.active) return ''; const s = t - this.t0, a = this.cars[0], t1 = a.path ? a.path.t1 : a.t1; if (s < 2) return 'Emergency services called'; if (s < t1) return `Emergency services ${Math.ceil(t1 - s)} s away`; if (this.jets.some(j => { const e = this.jetAt(j, s); return e && !e.off; })) return 'Fire crews laying foam'; { const q = this.late.map(P => P.news(s)).filter(Boolean).pop(); if (q) return q; } if (this.men.some(m => m.role === 'assessor' && m.on)) return 'The assessor has arrived. It does not look good'; return 'Scene secured'; }
   focus() { const v = this.cars.find(c => !c.hid) || this.cars[0]; return v && v.x !== undefined ? [v.x, (v.by ?? v.y) + 1.5, v.z] : [this.x, 0, this.z]; }
-  clear() { this.job = this.more = null; for (const P of this.late || []) P.clear(); this.late = []; this.grid = this.pg = null; this.active = false; this.s = this.last = undefined; this.from = null; if (!this.K?.mesh) { this.K = null; return; } this.K.dispose(); this.K = null; for (const m of [this.cloth, this.spray, this.glow, this.fm]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); } this.cloth = this.spray = this.glow = this.fm = null; }
+  clear() { this.job = this.more = null; for (const P of this.late || []) P.clear(); this.late = []; this.grid = this.pg = null; this.up = this.away = false; this.s = this.last = undefined; this.from = null; if (!this.K?.mesh) { this.K = null; return; } this.K.dispose(); this.K = null; for (const m of [this.cloth, this.spray, this.glow, this.fm]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); } this.cloth = this.spray = this.glow = this.fm = null; }
   dispose() { this.clear(); }
 }
 const kxz = (st, side, hx) => [st[0] + cos(side) * .25 + cos(hx) * 1.5, st[1] + sin(side) * .25 + sin(hx) * 1.5];

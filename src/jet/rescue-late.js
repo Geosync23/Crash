@@ -7,7 +7,7 @@
 // At sea: a third lifeboat and a police launch, then a press boat and a press helicopter. Where nothing on wheels gets
 // through, only the helicopter comes. What cannot be reached or parked decently is left out.
 //
-// Everything is a function of the time since the call, like the first party, so replays can scrub it. The first party is
+// Everything is a function of the time since the call, like the first party. The first party is
 // never touched: these cars wait for a gap in its traffic, and nothing here draws from its random numbers.
 //
 //   const Party = later(Rescue);  const P = new Party(rescue, 0 | 1);  yield* P.plan();  P.pose(t);  P.news(s);  P.look(k, s)
@@ -48,7 +48,7 @@ export const later = Base => class Party extends Base {
     const M = this.M; for (const k of ['t0', 'x', 'z', 'r', 'wreck', 'sea', 'fire', 'hurt', 'grid', 'pg', 'shore']) this[k] = M[k]; this.cars = []; this.men = []; this.jets = []; this.hoses = []; this.cots = []; this.cones = []; this.blobs = []; this.marks = []; this.flashers = []; this.heli = null; this.n0 = 40 + this.wave * 7;
     this.base = max(20, ...M.cars.map(c => c.path ? c.path.t1 : c.t1), ...M.late.filter(P => P !== this).flatMap(P => P.cars.map(c => c.path ? c.path.t1 : c.t1)));
     if (this.sea) yield* this.seaParty(); else if (this.grid && this.pg) { this.S = M.lateS ||= yield* this.gate(); this.from = { ...this.S, station: false }; if (this.wave) yield* this.pressParty(); else yield* this.helpParty(); } else if (this.wave) yield* this.pressHeli();
-    if (!this.cars.length) return; this.first = min(...this.cars.map(c => c.path ? c.path.t0 : c.t0)); yield; yield* this.build(); this.active = true;
+    if (!this.cars.length) return; this.first = min(...this.cars.map(c => c.path ? c.path.t0 : c.t0)); yield; yield* this.build(); this.up = true;
   }
   // where the later ones come from: the same road as the first; not out of the fire station, though
   *gate() { const M = this.M, S = M.from, g = this.grid; if (!S.station) return S; let b = null, bd = 0; for (const o of M.starts()) { const d = hypot(o.x - this.x, o.z - this.z); if (!o.station && d > bd && d < 420 && g.nearest(o.x, o.z, 12) && g.route(o.x, o.z, S.x, S.z)) { b = o; bd = d; } yield; } return b || { x: S.x + 44, z: S.z }; }

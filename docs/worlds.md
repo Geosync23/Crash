@@ -77,7 +77,7 @@ Classic crews do none of this. They hold their line and lose in the end.
 - `Rescue.survey()` collects what the crews need to know: wreckage, fires, survivors.
 - `later()` and `work(ms)` plan over many pictures, a few milliseconds each: where to start (fire station within 950 m, else a road, else open ground), where to park, routes by A* over a cost grid (`rescue-route.js`), who walks where.
 - Two or three fire engines, one or two ambulances, a van with cones and tape, and last the assessor. At sea, lifeboats and a helicopter; the helicopter also comes on land when nothing on wheels gets through.
-- `pose(t)` places everybody as a pure function of the time since the call. A replay can therefore be scrubbed in any direction.
+- `pose(t)` places everybody as a pure function of the time since the call.
 - `step()` runs live only: foam really takes fuel out of the fires.
 - The claim form waits until the crews have been at work for a while, 110 seconds after the call at the latest.
 
@@ -85,7 +85,7 @@ Classic crews do none of this. They hold their line and lose in the end.
 
 All vehicles and people are one mesh; `rescue-models.js` stores the place of every moving part in a small texture.
 
-Planning is done live. A replay in the same session shows the crews again from that plan. The plan is not written to replay files, so a replay opened from a file or the library has no crews.
+Planning is done live. No replay shows the crews: entering one clears the scene, leaving it brings everybody back as they were (see [replay.md](replay.md)).
 
 Rule for later additions to this scene: add new arrivals after the existing ones and leave the existing times alone.
 
@@ -93,7 +93,7 @@ Rule for later additions to this scene: add new arrivals after the existing ones
 
 - Six more flying maps are being built on another branch; the table of families will grow with them.
 - Terminal and tower of the airport are solid boxes.
-- Rescue works in the aircraft mode only, and is missing from replays opened from a file.
+- Rescue works in the aircraft mode only.
 
 ## The six countries
 

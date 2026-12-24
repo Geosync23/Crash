@@ -67,6 +67,12 @@ Rules:
 
 The ship's rescue service keeps its own track, `guard.tr` in `src/ship/coastguard.js`; see [ship.md](ship.md).
 
+### What is not in a replay
+
+Whoever comes after the crash (crews, evacuation, tape, press, foam) is live only. `rescue.pause(true)` in `rescueTick()` sends everybody away while a replay is open and brings them back where they were on leaving; the clock and any unfinished planning wait meanwhile. People who are carried or walk off are only *drawn* elsewhere (`sp`, `sq` on a cargo item, ignored while `cargo.raw` is set), so the simulated body, and the recording, stay where the crash left them.
+
+Once the wreck has been at rest for three seconds and the rescue is on, `tape.still` stops the recording. It goes on if somebody wakes the wreck again.
+
 ## The file format
 
 `src/jet/tape-file.js`. Layout: the text `TLREPLAY`, major and minor version, two zero bytes, the length of the index, the index as JSON, then sections. Each section is squeezed with the browser's own deflate if that helps. Positions are stored as differences in steps of 1/512 m.
@@ -100,7 +106,7 @@ In a browser, `exportFile()` tries the save dialog, then a download, and offers 
 ## Known gaps
 
 - Cars store closures for one-time events, so saving would need the same change as the aircraft tape once had.
-- The rescue scene is not part of a saved file.
+- The soil may still be slumping when a replay is opened within the first seconds; the last fraction of that slump is lost on return.
 - When the memory limit of the aircraft or car recorder is reached, the end of the crash is missing from the replay. There is no message.
 
 ## Going back to a mark
