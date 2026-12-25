@@ -32,7 +32,32 @@ The Rescue view has a director of its own, `src/jet/rescue-view.js`, used by the
 
 ## Turning by hand
 
-While a director or a style is at work, a drag turns round the subject, or turns the head in a view from on board; pinch or wheel go nearer and farther. It stays that way until the next cut, which is held back while a finger is down and for 1.5 s after, for ten seconds at most. Choosing another camera ends it at once. It works while paused and in the replay. In Touch mode the finger belongs to the tool. `src/cams/grip.js` does this on the finished picture, so directors need not know.
+While any camera that films by itself is at work (directors, styles, Chase, Ground, Drone, Overhead, Rescue), in every mode, live, paused and in the replay:
+
+| Fingers | Mouse | What it does |
+|---|---|---|
+| one | left button | turns round the subject; in a view from on board, turns the head |
+| two, dragged | right or middle button, or Shift with the left | moves the picture sideways and up or down |
+| two, pinched (in the same gesture) | wheel | nearer and farther |
+
+It stays that way and rides along with the shot until the next cut, which is held back while a finger is down and for 1.5 s after, for ten seconds at most. Chase, Drone and Overhead hardly ever cut: there it stays until another camera is chosen. `src/cams/grip.js` does this on the finished picture, so directors need not know.
+
+- What is moved is kept in heights of the director's picture where the subject is, in the axes of the director's own lens. So the subject keeps its place when the shot moves or the lens changes, and turning and zooming go on round the middle of the picture.
+- A finger counts for what it has moved since its own last event, shared among all that are down. So nothing jumps when one comes or goes.
+- The picture is not moved into the ground, a hull, a wall or a hill: it stops there while the finger is down. If something comes to stand there later, the camera steps back on its way and returns once it is clear.
+- On board there is no room: two fingers lean the head by 30 cm at most (20 cm in aircraft).
+- In Touch mode the first finger on the metal belongs to the tool. A finger elsewhere, or two, move the camera, with a director too. While flying by hand, fingers on the stick do not count.
+- A mode tells the hand where it may not go (`hull`, `solid`, `ground`) and what is looked at when that is not the subject (`eye`). `on()` says for which cameras it works; the free camera, placed cameras and the rooms on board (Cabin, Cab, Saloons ...) have gestures of their own.
+
+It did not work before because `grip.js` took only the distance between two fingers and threw away where they went, because it did not listen to the right mouse button, and because it was switched off in Chase, Ground, Drone and Overhead of the ship, the highway and the cars, and everywhere in Touch mode.
+
+## What the free camera follows
+
+**Aircraft** (`Lead` in `src/jet/follow.js`, the same for all of them): the piece that carries the cockpit, as long as it is still a real part of the aircraft, at least 12 percent of all sheet metal. A cockpit torn off on its own is 7 to 8 percent of a jet; with the first rows of the cabin it is 12. After that the largest piece left. The cockpit is given up once and for good, and the piece followed after it only for one more than twice as large, so it cannot go back and forth. A change glides over in about a second. Before, it was the densest heap of scraps, looked for twice a second.
+
+Every choice is written down with its time (`lead` in the replay). A replay looks up the one that belongs to the time shown, so direction and speed do not matter; for files from before, the choices are worked out when the file is opened. It only looks at the wreck: the flight model has its own idea of where the aircraft is (`follow()`), and crashes are the same as before. The directors go by that one.
+
+**Trains**: always the leading car. **Highway**: the vehicle the accident is about. **Cars**: the middle of the wrecks. **Ship**: the ship, or the larger part of her.
 
 ## Place
 
@@ -72,6 +97,8 @@ A style: a function in `STYLE` that returns `{ pos, look, fov, ... }`, a line in
 node docs/tools/shot.mjs road /tmp/x "import('/docs/tools/cam-probe.js').then(m => m.suite({ cams: [['auto', 0]], fail: 'jack' }))"
 node docs/tools/shot.mjs jet /tmp/x "import('/docs/tools/smooth.js').then(m => m.suite([['news'], ['cabin', 1]]))"
 node docs/tools/shot.mjs jet /tmp/x "__jet.fail('wing')" "drag .5 .4 .8 .4" shot release "wheel 300" shot
+node docs/tools/fingers.mjs ship live,paused auto:0,news  # real fingers and the mouse on a director's picture
+node docs/tools/lead.mjs a320 3     # what the free camera follows after every failure, and how evenly
 node docs/tools/forecast.mjs        # do the predictions come true?
 node docs/tools/pacing.mjs          # what the even clock does for a screen that misses frames
 ```

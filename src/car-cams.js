@@ -13,7 +13,7 @@ import { Grip } from './cams/grip.js';
 import { Tray } from './cams/tray.js';
 import { wear, setHere } from './cams/wear.js';
 import { forecast } from './cams/predict.js';
-import { DIRECTORS, STYLED } from './cams/list.js';
+import { DIRECTORS } from './cams/list.js';
 import { trail } from './cams/steady.js';
 import { Pan } from './cams/pan.js';
 const { abs, min, max, hypot, PI } = Math, unit = v => { const l = hypot(...v) || 1; return v.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -54,7 +54,7 @@ class Host {
 export class CarCams {
   constructor(x) { this.pan = new Pan();
     this.x = x; this.host = new Host(x); this.crew = new Studio(this.host); this.places = this.crew.places = new Places('cars'); this.slow = 0; this.tag = ''; this.eyes = null; this.v = new THREE.Vector3(); this.track = true; this.G = x.G; this.G.view = { auto: 0 }; this.aim = new THREE.Vector3();
-    this.grip = new Grip(x.controls.domElement, { on: () => this.G.mode === 'run' && (this.G.cam === 'auto' || STYLED.has(this.G.cam)), key: () => this.G.cam + this.view(), K: () => .7 });
+    this.grip = new Grip(x.controls.domElement, { on: () => this.G.mode === 'run' && !this.free && this.G.cam !== 'place' && this.G.cam !== 'inside', key: () => this.G.cam + this.view(), K: () => .7 });
   }
   views(id) { return id === 'auto' ? DIRECTORS : id === 'chase' ? ['Standard', 'Close, low', 'High, far', 'Looking back'] : id === 'ground' ? ['Passer-by', 'In its path', 'From the back'] : id === 'inside' ? (this.G.cars[this.host.star()]?.T.dummies || []).map((_, i) => i ? 'Passenger' + (i > 1 ? ' ' + i : '') : 'Driver') : []; }
   view(id = this.G.cam) { return min(this.G.view[id] || 0, max(0, this.views(id).length - 1)); }
@@ -70,6 +70,6 @@ export class CarCams {
   }
   /* the free camera: tracking keeps the cars in the middle, evenly */
   fly(rt, focus) { const t = this.x.controls.target, a = this.aim; if (a.distanceTo(focus) > 6 + rt * 110) { a.copy(focus); } /* farther than anything drives in one long picture: another car */ if (this.track) { const P = this.pan, o = P.off; if (P.on) o.add(P.a.copy(t).sub(P.end)); for (const k of ['x', 'y', 'z']) t[k] = trail(t[k], a[k] + o[k], focus[k] + o[k], 2, rt); P.a.copy(t); this.x.controls.update(); o.add(P.a.subVectors(t, P.a)); if (t.y < .1) { o.y += .1 - t.y; t.y = .1; } P.end.copy(t); P.on = true; } else this.x.controls.update(); a.copy(focus); }
-  hold(rt) { const h = this.host, a = this.crew.subject, F = this.x.focus; const mine = this.owns && !this.eyes; this.grip.after(this.x.stage.camera, rt, { id: mine ? a : -1, at: i => { if (i < 0) return [F.x, F.y, F.z]; const q = h.at(i); return q && [q.x, q.y, q.z]; }, inside: !!this.eyes || !!this.crew.out.q && this.G.cam === 'wreck', frame: i => { const f = h.frameOf(this.eyes?.[0] ?? max(0, i)); return f && new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(this.v.set(...f.x), new THREE.Vector3(...f.y), new THREE.Vector3(...f.z))).toArray(); }, ground: () => 0, solid: p => h.inside(p, .3) }); }
+  hold(rt) { const h = this.host, a = this.crew.subject, F = this.x.focus; const mine = this.owns && !this.eyes; this.grip.after(this.x.stage.camera, rt, { id: mine ? a : -1, cut: mine && this.crew.out.cut, eye: !mine && this.G.cam === 'auto' && this.G.look ? this.G.look.toArray() : null, hull: p => p[1] > h.ceil, at: i => { if (i < 0) return [F.x, F.y, F.z]; const q = h.at(i); return q && [q.x, q.y, q.z]; }, inside: !!this.eyes || !!this.crew.out.q && this.G.cam === 'wreck', frame: i => { const f = h.frameOf(this.eyes?.[0] ?? max(0, i)); return f && new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(this.v.set(...f.x), new THREE.Vector3(...f.y), new THREE.Vector3(...f.z))).toArray(); }, ground: () => 0, solid: p => h.inside(p, .3) }); }
   tray(el, set) { this.T = new Tray(el, { ids: IDS, views: id => this.views(id), get: () => ({ cam: this.G.cam, view: this.view(), track: this.track }), set, track: () => this.setTrack(!this.track), places: this.places, setHere: () => setHere(this.x.stage.camera, this.places, this.host, this.host.star(), this.v), placing: () => set('place'), vehicle: 'vehicle' }); return this.T; }
 }

@@ -36,6 +36,8 @@ export class JetHost {
   past(sec) { this.note(); const t = this.get().S.time; return this.known().filter(q => q.t <= t && q.t > t - sec); }
   help() { const r = this.get().rescue; return r?.active ? r.focus() : null; }
   /* ---- land, trees, buildings: the same eyes as all other cameras of the aircraft (sight.js) */
+  /* right at the metal, inside or out: nothing the picture may be moved into by hand */
+  metal(p) { const { S, craft } = this.get(), P = S.p, r = craft.len * .055, e = r * r; for (let i = 0, n = S.nn * 3; i < n; i += 3) { const x = P[i] - p[0], y = P[i + 1] - p[1], z = P[i + 2] - p[2]; if (x * x + y * y + z * z < e) return true; } return false; }
   ground(x, z) { return this.get().world.height(x, z); }
   watching(q) { const { sight, G } = this.get(); if (q.y - this.ground(q.x, q.z) > 900) { this.high = true; return; } this.high = false; sight.props(G.real, q.x, q.z); sight.near(q.x, q.z, G.real); }
   inside(p, pad = .5, ahead = 0, group = -1) { const { sight, focus, F, craft, world } = this.get(), [x, y, z] = p; if (y < world.height(x, z) + .3) return true; if (group !== 0 && hypot(focus.x + F.vel[0] * ahead - x, focus.y + F.vel[1] * ahead - y, focus.z + F.vel[2] * ahead - z) < craft.len * .52 + pad) return true; return !this.high && y - world.height(x, z) < 90 && sight.lens({ x, y, z }); }
