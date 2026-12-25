@@ -23,5 +23,5 @@ export class Turn {
 }
 export class Clock {
   constructor() { this.mean = 0; this.owed = 0; }
-  even(d) { if (!this.mean || d > .045 && this.mean < .03) { this.mean = d; this.owed = 0; return d; } this.mean += (d - this.mean) * .08; const x = this.mean + this.owed * .06; this.owed += d - x; if (abs(this.owed) > .06) { const all = this.owed; this.owed = 0; return min(.05, x + all); } return x; }
+  even(d, most = .05) { if (!this.mean || d > .045 && this.mean < .03) { this.mean = d; this.owed = 0; return d; } this.mean += (d - this.mean) * .08; const x = this.mean + this.owed * .06; this.owed += d - x; if (abs(this.owed) > .06) { const all = this.owed; this.owed = 0; return min(most, x + all); } return x; }
 }

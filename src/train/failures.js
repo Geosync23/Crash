@@ -32,6 +32,9 @@ export const FAILS = {
   head: ['Head-on', 'Second train, head-on', ['Another train has the same idea, in reverse.'], 900000, T => T.second('head')], rear: ['Rear-end', 'Second train, stationary', ['The train in front is resting.'], 900000, T => T.second('rear')], wagon: ['Car left behind', 'Railway car, forgotten', ['Somebody has miscounted the cars.'], 60000, T => T.second('wagon')],
   gates: ['Gates out of order', 'Crossing gates, undecided', ['The gates have stopped taking sides.'], 7000, T => { if (!T.look) return false; T.G.gates = false; T.look.gates(false, false); /* and somebody trusts them */ T.thing(pick(['car', 'car', 'caravan', 'bus', 'tanker'])); }] };
 export const OBJECTS = Object.entries(KINDS).map(([k, f]) => [k, f[0]]);
-export const LIST = Object.entries(FAILS).map(([k, f]) => [k, f[0]]);
+export const GROUPS = [['track', 'Track'], ['train', 'Train'], ['load', 'On board'], ['land', 'Weather and hillside'], ['others', 'Other trains']], IN = { rail: 'track', buckle: 'track', wash: 'track', points: 'track', gates: 'track', pier: 'track', bomb: 'load', leak: 'load', shift: 'load', rocks: 'land', slide: 'land', wind: 'land', head: 'others', rear: 'others', wagon: 'others' };
+/* on the main screen, unless somebody has made a list of their own. What a place does not offer is made up from the rest */
+export const QUICK = ['fast', 'brakes', 'rail', 'wash', 'bomb', 'head', 'axle', 'pier'];
+export const LIST = Object.entries(FAILS).map(([k, f]) => ({ id: k, text: f[0], group: IN[k] || 'train' }));
 export function fire(k, T) { if (KINDS[k]) return T.thing(k); const f = FAILS[k]; if (!f || f[5] && !f[5](T)) return false; T.train.rough = Math.max(T.train.rough || 1, T.rr(1.5, 2.4)); if (f[4](T) === false) return false; T.mark(f[0]); T.claim(f[1], f[3]); T.note(pick(f[2])); return true; }
 export const offered = (k, T) => !!KINDS[k] || !FAILS[k][5] || FAILS[k][5](T);

@@ -23,7 +23,7 @@ The order in which the causes were found, each by measuring, not by guessing:
 4. **Drawing what nobody sees.** Furniture and people were 218,000 triangles, twice with shadows, also from outside. Merged meshes are sorted (outside, people, large, small) and drawn up to a limit that depends on distance; only outside parts cast shadows; people have a light version.
    The aircraft had the same fault in another place: every popped rivet was drawn with 44 triangles, up to 300,000 in one picture, each of them two pixels wide. Nobody had suspected rivets; a list of all meshes by triangles (`docs/tools/triangles.js`) showed it at once.
 5. **Transforms every frame.** The sea is computed 15 times a second per wave patch, staggered, and blended; the difference is at most 2 mm.
-6. **Jerks.** When a device cannot keep up, time runs evenly slower (`pace`) instead of stopping and jumping.
+6. **Jerks.** When a device cannot keep up, time runs evenly slower instead of stopping and jumping. `src/pace.js` decides for all modes: by itself the game keeps about thirty pictures a second; a speed chosen by hand is kept down to ten. The first version gave physics a fixed 13 ms per picture, which slowed time without need whenever drawing was slow, and followed every measurement, which made everything lurch. Tests ran with the pacer switched off, so nobody saw it: try `docs/tools/pacing-phone.mjs`.
 7. **Resolution** is lowered only when the graphics chip is the limit.
 
 A later lesson from the crowd on the ship: people who collect well over a hundred properties one by one turn into slow dictionaries inside the engine. Declaring them all in one class (`src/ship/person.js`) made the crowd several times cheaper without touching what it does. Declare new properties of a person there.
@@ -53,6 +53,8 @@ Changes 3 to 5 took the ship from "running pretty poorly" to "pretty smooth" on 
 - A director's place is chosen by score (distance, angle, clear sight, nothing in front of the lens) and then left alone; few cuts, slow drift.
 - At a hit the order is: contact from outside, the room behind the tear, along the damage, then the consequences.
 - One slim bar with trays in every mode. Whole rows of buttons covered a third of an upright phone before.
+- **A hand that has learned one mode knows them all.** Eight fixed places, the same words and icons; a place never moves, it goes grey or empty. Replay and Exit share a place, so the thumb goes in and out at the same spot.
+- On a phone one tray at a time: two of them hid the crash.
 - Choosing a speed while paused only chooses. Marks: *Back to mark* returns and plays, because that is what marks are for.
 
 ## Humour and tone
@@ -65,6 +67,7 @@ The frame is an insurance claim: running total, feed of dry entries, a form with
 - **Feature there, nobody saw it.** The press had worked for two versions, but the claim form covered it and no camera turned to it. Check when and where a player looks, not only whether something exists.
 - **A strict order beats distance rules.** Queues in which everybody stops for whoever is close lock up. Row, aisle, exit, and always the one nearer to being out first: no cycles, no deadlock.
 - **People are drawn elsewhere, not moved.** The simulated bodies stay where the crash left them, so nothing afterwards can alter the physics or the tape.
+- **The injured who can walk, walk.** More stretchers did not help at a train wreck, the ways are too long. Those able to stand go along with the next stretcher, in small groups.
 
 ## Testing without a graphics card
 
