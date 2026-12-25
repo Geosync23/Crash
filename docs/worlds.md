@@ -81,7 +81,7 @@ Classic crews do none of this. They hold their line and lose in the end.
 - At sea, lifeboats and a helicopter; the helicopter also comes on land when nothing on wheels gets through.
 - `pose(t)` places everybody as a pure function of the time since the call.
 - `step()` runs live only: foam really takes fuel out of the fires.
-- While the scene is going on, the claim form is only a button. It opens by itself when things have calmed down after the press has come (`rescue.settled`): everybody out, nobody left to carry, or four minutes at the latest. It used to cover the press, which is why nobody ever saw them.
+- While the scene is going on, the claim form is only a button. It opens by itself when things have calmed down after the press has come (`rescue.settled`): everybody out, nobody left to carry, or four minutes at the latest. With minibuses it waits until the last one has left, but never longer than five minutes. It used to cover the press, which is why nobody ever saw them.
 
 `rescue-late.js` adds two later parties, each with its own mesh and its own slow planning: more ambulances and two police cars, then news vans, reporters held back by officers, and investigators with markers. The first party's vehicles, times and random numbers are never touched by it.
 
@@ -98,12 +98,13 @@ Planning is done live. No replay shows the crews: entering one clears the scene,
 - **Doors need somebody** (`stewards.js`). The cabin crew get up from their jump seats, open the doors within reach, stand beside them and leave last. Without them a pilot does it, else after 15 to 25 seconds a passenger who sits next to a door, and then not at every door; the exits over the wing are opened by the people in that row. A door nobody can open stays shut, and so does its slide. In a severe crash with almost nobody able nothing opens, and the rescuers have to.
 - **Pilots** leave through the flight deck door when the cabin is nearly empty. If the way is blocked, they climb out of a side window, if it is broken or (A320) still slides; otherwise they wait to be cut out. Whoever comes round later gets up later.
 - **Nobody goes through closed skin.** `hull-check.js` sorts the sheets of the wreck into boxes and counts what a straight line crosses; aisle, exits and the first steps outside are checked with it. Whoever is shut in is freed through a hole that is cut and drawn.
-- **Outside** (`gather.js`) people first run clear near their own exit, then a member of the crew leads them round to one place outside the tape line, on the side the help comes from.
+- **Outside** (`gather.js`) people first run clear near their own exit, then a member of the crew leads them round to one place outside the tape line, on the side the help comes from. An officer and a medic with blankets look after them.
 - The A320 has slides, at doors higher than 0.95 m, if she is upright and there is room. Jet and helicopter use their doors.
 - Over water the slides lie flat as rafts, tied to the sill: people sit down in two rows from the far end, swimmers climb aboard, and those without a raft tread water until a boat comes. `Ways.drift()` keeps all of it with a wreck that moves.
 - `rescue-view.js` directs the rescue camera's first view: exits in use, stretchers, the tape, the crowd, and the press and the investigators as soon as they have come.
 - `rescue-care.js`: pairs of medics fetch those who cannot walk, through the same exits, the living first; those beyond help are covered and carried away last.
 
+- **Fetched** (`rescue-bus.js`, the third later party): from two and a half minutes after the call, and after the press, minibuses stop beside the gathering place, one for every thirteen people, or lorries where help did not come by road. People queue, are counted, climb in; the door closes and the bus drives back the way it came, in reverse if it is boxed in. If there are more people than seats, one comes again. Ambulances leave once they carry three, and return while somebody is still waiting. Where only the helicopter gets through, nobody is fetched.
 - `rescue-boats.js`: at sea every lifeboat hauls in whoever is within 75 m, from rafts or out of the water, the hurt first, three at a time, eight to a boat; then it takes them ashore and comes back to wherever somebody is still waiting.
 - With "Emergency services" switched off people still get out by themselves (`rescue.alone()`); nobody comes for the others.
 
@@ -116,6 +117,8 @@ The highway does this today (`help()` in `src/road/main.js`). Nothing in `Rescue
 3. **A person** is what `people.js` makes: `parts` (chest first) with `p`, `q`, `mass`, `type`, `up`, `ja`, `jb`, and `body`. The crews never move `p` and `q`. They write `sp` and `sq` to the parts: whoever draws people shows them there instead, except in a replay.
 4. **Every picture**: `pause(replayOpen)`; when live, `step(dt, { fires })` and then, if `active`, `pose(time)`. `clear()` on a restart.
 5. **Camera**: `view(0, time)` returns `{ p, t, fov, id }` or null (then film `focus()`); a new `id` is a cut. `status(time)` is the caption.
+
+The gathering place and the minibuses come with an evacuation: a mode that sets `rescue.evac` and calls `rescue.people(dt, fires)` every picture gets both, as the trains do. On the highway nobody leaves a car on foot, so there are none.
 
 The evacuation (`evac.js`) is for aircraft: it needs a `Shell`, its cargo, and an entry in `CABIN` (`ways-out.js`). For anything else, let those who can walk be, and hand over the others as survivors.
 
