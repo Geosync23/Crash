@@ -18,7 +18,14 @@ def frag(x,lo=.12,hi=1.6):
 WHOLE=('crash','blast','rumble','debris','pane','skid','skids','horn','alarm','road','truck','car','roll','scree','trainhorn','wire','grind'); B={}
 for d in sorted(glob.glob('pick/*')):
     k=os.path.basename(d); F=[load(f) for f in sorted(glob.glob(d+'/*.wav'))]; B[k]=[norm(trim(x)) for x in F] if k in WHOLE else [q for x in F for q in frag(x,.1,2.2)]
-_K=glob.glob('src/lib/sounds/**/kenney_impactsounds/Audio',recursive=True)[0]; ken=lambda k:[norm(trim(load(f))) for f in sorted(glob.glob(f'{_K}/{k}_*.ogg'))]; B['plate']=ken('impactPlate_medium')+ken('impactPlate_light')+ken('impactMetal_medium'); B['heavy']=ken('impactPlate_heavy')+ken('impactMetal_heavy'); B['rivet']+=ken('impactMetal_light')+ken('impactTin_medium'); B['soft']=ken('impactSoft_medium')+ken('impactPlank_medium')
+def ring(x):
+    """how much a sound rings like a bell: share of its energy above 350 Hz that sits in a few narrow tones, after the first strike"""
+    y=x[int(.02*SR):int(.5*SR)]; 
+    if len(y)<2400: y=x
+    S=np.abs(np.fft.rfft(y*np.hanning(len(y)),max(len(y),24000)))**2; f=np.fft.rfftfreq(max(len(y),24000),1/SR); S=S*(f>350); T=S.sum()+1e-12; got=0
+    for _ in range(4): i=int(np.argmax(S)); w=(f>f[i]*.985)&(f<f[i]*1.015); got+=S[w].sum(); S[w]=0
+    return got/T
+for k in ('rivet','plate','heavy','soft','body','tear'): n=len(B[k]); B[k]=[x for x in B[k] if ring(x)<.4]; print(k,n,'->',len(B[k]))
 pick=lambda k:B[k][rng.integers(len(B[k]))]
 lp=lambda x,f,o=2:sosfilt(butter(o,min(f,SR*.45),'low',fs=SR,output='sos'),x).astype(np.float32); hp=lambda x,f,o=2:sosfilt(butter(o,f,'high',fs=SR,output='sos'),x).astype(np.float32)
 def rate(x,p): n=int(len(x)/p); return np.interp(np.arange(n)*p,np.arange(len(x)),x).astype(np.float32)
