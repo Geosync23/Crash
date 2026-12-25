@@ -186,3 +186,7 @@ Saved flight replays are in IndexedDB, database `total-loss-replays`.
 
 - The two large `main.js` files hold interface, cameras, effects and loop together. Splitting them would help, but every branch in progress touches them.
 - A mode, once loaded, is never unloaded. Opening all three keeps three renderers in memory. How a phone copes with that has not been measured.
+
+## When a part does not arrive
+
+The web version loads its modules while starting. If one fails (a gap in the connection, or a new version put up at that moment), `stuck()` in `app.js` starts the page over by itself up to three times and then offers *Try again* and *Main menu*. A failed module cannot be asked for again within the same page.
