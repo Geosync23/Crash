@@ -24,7 +24,7 @@ export class Cams {
   constructor(o) { Object.assign(this, o); this.pan = new Pan(); this.gap = new Gap(); /* another car, or a car that has come apart: the aim glides over */ this.focus = new V3(); this.look = new V3(); this.p = new V3(); this.t = new V3(); this.x = new V3(); this.y = new V3(); this.z = new V3(); this.f = new V3(); this.last = new V3(); this.seat = { yaw: 0, pitch: 0 }; this.q = new THREE.Quaternion(); this.m = new THREE.Matrix4(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.q2 = new THREE.Quaternion(); this.shot = ''; this.o = {}; this.n = 0; this.at = 0; this.stand = null; this.jolt = new V3();
     /* the shared crew (src/cams) beside the cameras in here: three of the directors, all styles, chase, overhead, placed cameras */
     const G = this.G; this.host = new TrainHost(this, { ask: t => { const a = !!G.ask; if (t) G.ask = false; return a; } }); this.crew = new Studio(this.host); this.places = this.crew.places = new Places('train'); this.slow = 0; this.tag = '';
-    this.grip = new Grip(this.ctl.domElement, { on: () => (G.cam === 'auto' || STYLED.has(G.cam)) && G.active, key: () => G.cam + (G.view[G.cam] || 0), K: () => 1.6 }); }
+    this.grip = new Grip(this.ctl.domElement, { on: () => !this.free_ && !this.bolted && G.cam !== 'place' && G.active, key: () => G.cam + (G.view[G.cam] || 0), K: () => 1.6 }); }
   get free_() { const { G } = this; return G.cam === 'orbit' || G.cam === 'place' && this.places.setting; }
   get crewed_() { const { G } = this; return !this.free_ && (['place', 'chase', 'over'].includes(G.cam) || STYLED.has(G.cam) || G.cam === 'auto' && (G.view.auto || 0) > 2); }
   setHere() { return setHere(this.camera, this.places, this.host, this.host.star(), this.x); }

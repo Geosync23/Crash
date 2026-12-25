@@ -12,6 +12,7 @@
    It works on the finished picture, so no director has to know about it. If one cuts while the hand is on it, the old shot goes on, still
    following the same subject, until 1.5 s after the hand is off, or for ten seconds at most. Cuts are recognised by the jump. */
 import { Quaternion, Vector3 } from 'three';
+import { inverted, look } from './invert.js';
 const { exp, log, hypot, abs, min, max, acos, PI } = Math, clamp = (x, a, b) => x < a ? a : x > b ? b : x, UP = new Vector3(0, 1, 0), REST = 1.5, MOST = 10;
 export class Grip {
   constructor(cv, x) {
@@ -19,8 +20,8 @@ export class Grip {
     const end = e => { if (!this.f.delete(e.pointerId)) return; this.gap = 0; if (!this.f.size) { if (this.moved) this.off = this.t; this.moved = false; } };
     cv.addEventListener('pointerdown', e => { if (e.button || !x.on()) return; if (!this.f.size) this.moved = false; this.f.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY]); this.gap = 0; });
     addEventListener('pointermove', e => {
-      const p = this.f.get(e.pointerId); if (!p) return; if (!x.on()) { this.f.clear(); return; } const dx = e.clientX - p[0], dy = (e.clientY - p[1]) * (x.flip?.() ? -1 : 1); /* flip: up and down the other way round, as many like it while flying */ if (!this.moved && this.f.size === 1 && hypot(e.clientX - p[2], e.clientY - p[3]) < 7) return; /* a tap is not a drag */ this.moved = true; p[0] = e.clientX; p[1] = e.clientY;
-      if (this.f.size === 1) { const k = 1 / min(innerWidth, innerHeight), W = this.want; if (this.in) { W.yaw = clamp(W.yaw + dx * k * 1.7, -2.7, 2.7); W.pit = clamp(W.pit + dy * k * 1.5, -1.1, 1.1); } else { W.yaw -= dx * k * 4; W.pit += dy * k * 2.6; } }
+      const p = this.f.get(e.pointerId); if (!p) return; if (!x.on()) { this.f.clear(); return; } const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (!this.moved && this.f.size === 1 && hypot(e.clientX - p[2], e.clientY - p[3]) < 7) return; /* a tap is not a drag */ this.moved = true; p[0] = e.clientX; p[1] = e.clientY;
+      if (this.f.size === 1) { const k = 1 / min(innerWidth, innerHeight), W = this.want; if (this.in) { W.yaw = clamp(W.yaw + dx * k * 1.7, -2.7, 2.7); W.pit = clamp(W.pit + look(dy) * k * 1.5, -1.1, 1.1); } else { W.yaw -= dx * k * 4; W.pit += (inverted() ? -dy : dy) * k * 2.6; } }
       else { const [a, b] = [...this.f.values()], g = hypot(a[0] - b[0], a[1] - b[1]); if (this.gap > 8 && g > 8) this.zoom(this.gap / g); this.gap = g; }
     });
     for (const k of ['pointerup', 'pointercancel']) addEventListener(k, end); addEventListener('blur', () => { this.f.clear(); this.moved = false; });
