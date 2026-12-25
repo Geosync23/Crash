@@ -131,14 +131,15 @@ Two lanes up and two down on a hillside: 1.7 km between two tunnels, 118 m of cl
 | `hill-view.js` | Drawing: a ribbon along the road, a coarser net round it, tunnels, rails, trees, boulders |
 | `hill-cam.js`, `hill-main.js` | What the cameras, the emergency services and the claim form need to know |
 
-- **Traffic**: bends limit the speed (`VMAX`, 0.32 g), with braking in good time; heavy trucks crawl uphill by their weight and hold back coming down. The speed limit is stored apart (45 mph at first).
-- **Gravity**: drivers hold the hill with the pedals (`foot()`). Whoever has no brakes, or is out, does not. A truck without brakes gathers speed until a bend is too much for it, or steers for the gravel ramp above the upper hairpin.
+- **Traffic**: bends limit the speed (`VMAX`, 0.49 g), with braking in good time; heavy trucks crawl uphill by their weight and hold back coming down. The speed limit is stored apart (58 mph at first). Traffic averages 35 mph, about 39 between the bends; the queues behind the hairpins hold it down, not the limit.
+- **Gravity**: drivers hold the hill with the pedals (`foot()`). Whoever has no brakes, or is out, does not. 
+- **Brakes fail** takes the heaviest vehicle coming down that has some road ahead of it and a hairpin below. The driver finds the wrong pedal, passes what can be passed, sometimes against the traffic, and does not brake after a hit either; the wheels smoke. Above the upper hairpin some steer for the gravel ramp. `hill.mjs star brakes`, 20 seeds: top speed 58 mph, 34 vehicles involved after 25 s, always five or more, somebody beyond the rail in 75 % and the truck itself in 55 %. *Missing rail*: somebody over in 80 %.
 - **Guardrail**: pieces of 4 m that hold a scrape, bend, and tear out with their posts; the next ones then hold less. `node docs/tools/hill.mjs rail`: a sedan at 45 mph is held at 12 degrees and stopped among torn posts at 20; at 60 mph and 25 degrees it goes through, and so do trucks and buses. Everything torn out stays where it lands.
 - **Trees and boulders** a vehicle can reach are solid (`give`, looked up by place). Trees break off and lie where they fall.
 - **Failures** that differ: *Over the edge* takes the place of the ditch, *Merging bus* leaves the lay-by, *Brakes fail* and *Runaway wheel* go downhill. Only here: *Rockslide* and *Missing rail*.
 - **Cameras**: heights count from the level of the road (`level()`), so that a camera beside the drop hovers over the valley; `ground()` keeps the lens clear of rock faces.
 
-`node docs/tools/hill.mjs quiet | rail | fail <key | all> [seeds]` checks it without graphics: no invalid numbers, nothing below the ground, no energy from nowhere.
+`node docs/tools/hill.mjs quiet | rail | star <key> [from] [to] | fail <key | all> [seeds]` checks it without graphics: no invalid numbers, nothing below the ground, no energy from nowhere.
 
 Counted at quality `phone` in an upright picture, both maps in the same run: hill 50 to 54 draw calls and 0.14 to 0.19 million triangles, flat map 45 to 49 and 0.18 to 0.34. Script about the same, 2 to 4 ms a picture.
 
