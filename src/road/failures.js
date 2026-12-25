@@ -11,7 +11,7 @@ import { HILLS } from './hill-failures.js';
 const { abs, sin, cos, sign, atan, hypot, max, min, PI } = Math;
 const drives = (S, i) => S.mode[i] === LANE && S.dr[i] && S.ramp[i] < 0 && S.spd[i] > 6;
 export function victim(S, X, test = () => true, far = 160) {
-  let b = -1, bs = 1e9; for (let i = 0; i < S.NV; i++) { if (!drives(S, i) || !test(i)) continue; const d = S.sx(i) - X.x, s = abs(d + S.dir[i] * 14) + (S.side[i] !== (X.side || 1) ? 25 : 0) + abs(S.lat[i] - laneD(1)) * 1.5; if (s < bs && abs(d) < far + 300) { bs = s; b = i; } } return b; }
+  let b = -1, bs = 1e9; for (let i = 0; i < S.NV; i++) { if (!drives(S, i) || !test(i)) continue; const d = S.sx(i) - X.x, s = abs(d + S.dir[i] * 14) + (S.side[i] !== (X.side || 1) ? 25 : 0) + abs(S.lat[i] - laneD(1)) * 1.5 - S.company(i); if (s < bs && abs(d) < far + 300) { bs = s; b = i; } } return b; }
 const kinds = (S, ...k) => i => k.includes(S.kind[i]);
 /* a push across the road, m newton seconds to the right of the way uphill or east */
 export const aside = (S, i, up, m) => { if (!LAY.hill) return [0, up, m]; const t = dirAt(S.sx(i)); return [-sin(t) * m, up, cos(t) * m]; };
@@ -49,7 +49,9 @@ export const FAILS = {
 export const constable = b => { b.color = '#f2f4f3'; if (b.look) { b.look.paint = '#f2f4f3'; b.look.two = '#1b2f55'; } b.police = true; };
 const spill = (S, X, i, what) => { i = i >= 0 ? i : victim(S, X, what === 'sofa' || what === 'boat' ? kinds(S, 'pickup', 'van', 'suv') : kinds(S, 'pickup', 'box', 'semi', 'van', 'minibus'), 500); if (i < 0) return; S.begin(S.sx(i)); return X.spill(what, i); };
 /* start a failure, warn those who can see it, and make sure that it comes to something */
-export function start(S, X, k, i = -1) { const q = failOf(k)[2](S, X, i); if (!q || q.none) return q; const j = q.i ?? -1; if (['phones', 'fog'].includes(k)) { S.heat(1); S.heat(-1); } const x = j >= 0 ? S.sx(j) : LAY.hill ? X.x : q.x ?? X.x, side = q.side || (j >= 0 ? (S.sd(j) > 0 ? 1 : -1) : X.side || 1); if (!['fog', 'phones', 'deer', 'police', 'bus', 'asleep', 'brakes', 'wrong', 'rocks'].includes(k)) S.alarm(x, side, .8); S.heat(side); S.fate = { x, side, t: S.time + ({ wrong: 9, police: 9, bus: 7, asleep: 6, brakes: 6, fog: 7, meteor: 5, crane: 5, wheel: 6, rocks: 7 }[k] || 3.5) }; return q; }
+const AHEAD = { deer: 5, ice: 50, fog: 60, crane: 60, meteor: 38, police: 20, phones: 0, glare: 0 }; /* metres in front of whoever is going to meet it */
+export function start(S, X, k, i = -1) { let see = -1; if (S.duty < 1 && AHEAD[k] !== undefined) { see = victim(S, X); if (see >= 0) { const x = max(-END + 60, min(END - 60, S.sx(see) + S.dir[see] * AHEAD[k])), side = S.side[see]; X = Object.create(X, { x: { value: x }, side: { value: side } }); } } /* thin traffic: where the next bunch is, not on an empty road */
+  const q = failOf(k)[2](S, X, i); if (!q || q.none) return q; if (see >= 0) q.see = see; const j = q.i ?? -1; if (['phones', 'fog'].includes(k)) { S.heat(1); S.heat(-1); } const x = j >= 0 ? S.sx(j) : LAY.hill ? X.x : q.x ?? X.x, side = q.side || (j >= 0 ? (S.sd(j) > 0 ? 1 : -1) : X.side || 1); if (!['fog', 'phones', 'deer', 'police', 'bus', 'asleep', 'brakes', 'wrong', 'rocks'].includes(k)) S.alarm(x, side, .8); S.heat(side); S.fate = { x, side, t: S.time + ({ wrong: 9, police: 9, bus: 7, asleep: 6, brakes: 6, fog: 7, meteor: 5, crane: 5, wheel: 6, rocks: 7 }[k] || 3.5) * S.mood.soon }; S.woke = S.time; return q; }
 /* on the other map some failures are different, and some exist only there (hill-failures.js) */
 export const failOf = k => (LAY.hill && HILLS[k]) || FAILS[k];
 export const listed = () => LAY.hill ? Object.entries({ ...FAILS, ...HILLS }) : Object.entries(FAILS);

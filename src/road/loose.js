@@ -11,10 +11,12 @@ export class Loose {
   constructor(S, max = 700) { this.S = S; this.max = max; this.items = []; this.onBreak = null; this.bins = new Map(); }
   add(o) { if (this.items.length >= this.max) return null; const c = { type: 'part', h: [.2, .2, .2], r: 0, m: 5, p: [0, 0, 0], q: [0, 0, 0, 1], v: [0, 0, 0], w: [0, 0, 0], on: 1, still: 0, e: .25, ...o, i: this.items.length }; c.rad = c.r || hypot(...c.h); this.items.push(c); return c; }
   step(h) {
-    const S = this.S, B = this.bins; let any = false; for (const c of this.items) if (c.on === 1) { any = true; break; } if (!any && !(S.tick % 24 === 0)) return; for (const L of B.values()) L.length = 0;
-    for (let i = 0; i < S.N; i++) { const m = S.mode[i]; if (m === FREE || (m === FIXED && S.kind[i] === 'deck')) continue; for (let x = floor(S.wlo[i * 3] / 6); x <= floor(S.whi[i * 3] / 6); x++) { let L = B.get(x); if (!L) B.set(x, L = []); L.push(i); } }
-    for (const c of this.items) { if (c.on === 2) { if ((S.tick + c.i) % 24 < 2) this.stir(c); continue; } if (c.on !== 1) continue; this.move(c, h); }
+    const S = this.S, B = this.bins; let any = false, x0 = 1e9, x1 = -1e9; for (const c of this.items) if (c.on === 1) { any = true; const x = c.p[0]; if (x < x0) x0 = x; if (x > x1) x1 = x; } if (!any && !(S.tick % 24 === 0)) return; /* those at rest look round now and then, the others only need what is near them */ if (S.tick % 24 < 2) { x0 = -1e9; x1 = 1e9; } else { x0 -= 14; x1 += 14; } for (const L of B.values()) L.length = 0;
+    for (let i = 0; i < S.N; i++) { const m = S.mode[i]; if (m === FREE || (m === FIXED && S.kind[i] === 'deck') || S.whi[i * 3] < x0 || S.wlo[i * 3] > x1) continue; for (let x = floor(S.wlo[i * 3] / 6); x <= floor(S.whi[i * 3] / 6); x++) { let L = B.get(x); if (!L) B.set(x, L = []); L.push(i); } }
+    for (const c of this.items) { if (c.on === 2) { if ((S.tick + c.i) % 24 < 2) this.stir(c); continue; } if (c.on !== 1) continue; this.move(c, h); if ((S.tick + c.i) % 120 === 0 && c.on === 1) this.settle(c); }
   }
+  /* small flat things, mirrors above all, can tremble on the spot for ever: after three seconds within two centimeters they are at rest */
+  settle(c) { const { p, v } = c, a = c.at ||= [1e9, 0, 0], d = hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]); a[0] = p[0]; a[1] = p[1]; a[2] = p[2]; c.dull = d < .02 && hypot(...v) < .4 ? (c.dull || 0) + 1 : 0; if (c.dull < 3) return; c.dull = 0; c.on = 2; const w = c.w; v[0] = v[1] = v[2] = w[0] = w[1] = w[2] = 0; }
   stir(c) { const S = this.S, L = this.bins.get(floor(c.p[0] / 6)); if (!L) return; for (const i of L) { if (S.mode[i] !== BODY && S.mode[i] !== LANE) continue; const a = i * 3; if (c.p[0] > S.wlo[a] - .1 && c.p[0] < S.whi[a] + .1 && c.p[2] > S.wlo[a + 2] && c.p[2] < S.whi[a + 2] && abs(S.V[a]) + abs(S.V[a + 2]) > 1) { c.on = 1; c.still = 0; return; } } }
   move(c, h) {
     const { p, q, v, w } = c, S = this.S; v[1] -= 9.81 * h; const sp = hypot(...v), dr = 1 / (1 + h * .012 * sp / max(.3, sqrt(c.m / 8))); for (let k = 0; k < 3; k++) { v[k] *= dr; p[k] += v[k] * h; w[k] *= 1 - h * .4; }
