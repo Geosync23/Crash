@@ -15,7 +15,7 @@ def frag(x,lo=.12,hi=1.6):
         if len(s)<lo*SR*.6: continue
         f=min(len(s)//3,2400); s[-f:]*=np.linspace(1,0,f)**1.5; L.append(norm(s))
     return L or [norm(trim(x))]
-WHOLE=('crash','blast','rumble','debris','pane','skid','skids','horn','alarm','road','truck','car','roll','scree','trainhorn','wire','grind'); B={}
+WHOLE=('crash','blast','rumble','debris','pane','skid','skids','horn','alarm','road','truck','car','roll','scree','trainhorn','wire','grind','splash','cabin','launch'); B={}
 for d in sorted(glob.glob('pick/*')):
     k=os.path.basename(d); F=[load(f) for f in sorted(glob.glob(d+'/*.wav'))]; B[k]=[norm(trim(x)) for x in F] if k in WHOLE else [q for x in F for q in frag(x,.1,2.2)]
 def ring(x):

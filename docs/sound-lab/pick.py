@@ -18,7 +18,7 @@ for fam,L in P.items():
         sf.write(f'pick/{fam}/{k}.wav',x/np.abs(x).max()*.9,SR); cred[k]=dict(title=info[k]['title'],by=info[k]['uploader'],licence='CC0',src=f'freesound.org/s/{k}, by way of FSD50K')
 json.dump(cred,open('credits.json','w'),indent=1); print({f:len(os.listdir('pick/'+f)) for f in P})
 # ---- the road and the rails
-Q=dict(skid=['178889'],skids=['233558','233557'],horn=['399828','235363','87275'],alarm=['54086'],road=['84909'],truck=['333917'],car=['432654'],roll=['396982'],scree=['95067','382586'],trainhorn=['91559'],wire=['395626'],grind=['164747','368258','348326'])
+Q=dict(skid=['178889'],skids=['233558','233557'],horn=['399828','235363','87275'],alarm=['54086'],road=['84909'],truck=['333917'],car=['432654'],roll=['396982'],scree=['95067','382586'],trainhorn=['91559'],wire=['395626'],splash=['316744','378262','364701','269271','148317'],cabin=['325844'],launch=['249298'],grind=['164747','368258','348326'])
 for fam,L in Q.items():
     os.makedirs(f'pick/{fam}',exist_ok=True)
     for k in L:

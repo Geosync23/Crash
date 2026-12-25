@@ -6,6 +6,7 @@
      E.one(family, { t, g, p, pan, d, low, big })      one recording: seconds from now, gain, pitch, left/right, distance in metres
      E.smash({ k, d, pan, earth, glass, fire, dry })   a crash of size k (.1 a bump, 1 a car against a truck, 1.7 an aircraft against the ground)
      E.hush(seconds)                  everything holds its breath: call it just before something very large
+     E.inside(0..1)                   heard from inside a cabin: the world outside is dull
      E.stop()                         silence, for a new start
 
    Three buses: beds, details, and big moments. When something big happens the other two make room by themselves. At the end stands a limiter. */
@@ -18,7 +19,7 @@ export class Sound {
     const curve = (k, n = 1024) => { const c = new Float32Array(n * 2 + 1); for (let i = 0; i <= n * 2; i++) { const x = i / n - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); } return c; };
     /* the end of the line: rumble too low for any speaker goes, then a limiter, then a soft edge for what slips through it */
     const soft = ctx.createWaveShaper(), lim = this.lim = ctx.createDynamicsCompressor(); soft.curve = curve(1.6); soft.oversample = '2x'; lim.threshold.value = -13; lim.knee.value = 6; lim.ratio.value = 14; lim.attack.value = .002; lim.release.value = .16;
-    this.vol = G(1); this.sum = G(1); line(this.sum, F('highpass', 28), lim, G(.95), soft, this.vol, ctx.destination);
+    this.vol = G(1); this.loud_ = G(1); this.sum = G(1); this.wall = F('lowpass', 20000); line(this.sum, this.wall, F('highpass', 28), lim, G(.95), soft, this.vol, this.loud_, ctx.destination);
     /* open air: a dark answer from the hills */
     this.air = ctx.createConvolver(); this.wet = G(.16); this.pre = ctx.createDelay(.3); this.pre.delayTime.value = .08; line(this.pre, this.air, this.wet, this.sum);
     /* the buses; each has five places from left to right */
@@ -29,11 +30,13 @@ export class Sound {
     const fat = ctx.createWaveShaper(); fat.curve = curve(3); this.fat = G(.30); body.connect(line(F('lowpass', 420), fat, F('lowpass', 1500), F('highpass', 110), this.fat, this.sum)); this.F = F; this.G = G;
   }
   async load(url) { const a = await (await fetch(url)).arrayBuffer(); return this.open(a); }
-  async open(a) {
-    const n = new DataView(a).getUint32(0, true), I = JSON.parse(new TextDecoder().decode(new Uint8Array(a, 4, n))), o = 4 + n; this.B = {};
+  /* only the families that a mode asks for are unpacked: unpacked sound is large */
+  async open(a, only) {
+    const n = new DataView(a).getUint32(0, true), I = JSON.parse(new TextDecoder().decode(new Uint8Array(a, 4, n))).filter(q => !only || q[0] === 'rumble' || only.includes(q[0])), o = 4 + n; this.B = {};
     for (let i = 0; i < I.length; i += 16) await Promise.all(I.slice(i, i + 16).map(async ([k, at, len, loop], j) => { const b = await this.ctx.decodeAudioData(a.slice(o + at, o + at + len)); (this.B[k] ||= [])[I.slice(0, i + j).filter(q => q[0] === k).length] = { b, loop }; }));
     const r = this.B.rumble[0].b, sr = this.ctx.sampleRate, N = round(1.9 * sr), c = this.ctx.createBuffer(2, N, sr), s = r.getChannelData(0), off = round(.9 * sr); for (let ch = 0; ch < 2; ch++) { const d = c.getChannelData(ch); let q = 0; for (let i = 0; i < N; i++) { q += (s[off + i + ch * 370] - q) * .2; d[i] = q * exp(-6 * i / N); } } this.air.buffer = c; this.ready = true; return this;
   }
+  level(v) { this.loud_.gain.setTargetAtTime(v, this.ctx.currentTime, .05); }
   /* never the same recording twice in a row */
   pick(k) { const L = this.B[k]; if (!L) return null; let i = random() * L.length | 0; if (L.length > 1 && i === this.turn[k]) i = (i + 1) % L.length; this.turn[k] = i; return L[i].b; }
   get slow() { return max(.24, pow(max(.001, this.ts), .42)); }       /* how far recordings are slowed */
@@ -43,7 +46,7 @@ export class Sound {
     this.ts = ts; const f = this.slow; for (const v of this.live) v.s.playbackRate.setTargetAtTime(v.p * f, now, .05); for (const k in this.beds) { const b = this.beds[k]; b.s.playbackRate.setTargetAtTime(b.p * f, now, .07); } this.dull.frequency.setTargetAtTime(max(700, 20000 * pow(ts, .8)), now, .08);
   }
   bed(k, gain, pitch = 1, side = 0) {
-    let b = this.beds[k]; const src = this.B[k.split('~')[0]]?.[0], now = this.ctx.currentTime; if (!src) return; if (!b) { if (gain < .004) return; const s = this.ctx.createBufferSource(), g = this.G(0); s.buffer = src.b; s.loop = true; s.loopStart = .1; s.loopEnd = .1 + src.loop; s.connect(g); g.connect(this.bed_.in[clamp(round(side * 2) + 2, 0, 4)]); s.playbackRate.value = pitch * this.slow; s.start(now, u(.1, src.loop)); b = this.beds[k] = { s, g, p: pitch, v: 0, off: 0 }; }
+    let b = this.beds[k]; const src = this.B[k.split('~')[0]]?.[0], now = this.ctx.currentTime; if (!src) return; if (!b) { if (gain < .004 || this.held) return; const s = this.ctx.createBufferSource(), g = this.G(0); s.buffer = src.b; s.loop = true; s.loopStart = .1; s.loopEnd = .1 + src.loop; s.connect(g); g.connect(this.bed_.in[clamp(round(side * 2) + 2, 0, 4)]); s.playbackRate.value = pitch * this.slow; s.start(now, u(.1, src.loop)); b = this.beds[k] = { s, g, p: pitch, v: 0, off: 0 }; }
     if (abs(gain - b.v) > .004 || gain === 0 && b.v) { b.v = gain; b.g.gain.setTargetAtTime(gain, now, .06); } if (abs(pitch - b.p) > .004) { b.p = pitch; b.s.playbackRate.setTargetAtTime(max(.05, pitch * this.slow), now, .09); }
     if (gain < .004) { if (!b.off) b.off = now; else if (now - b.off > 1) { b.s.stop(); b.g.disconnect(); delete this.beds[k]; } } else b.off = 0;
   }
@@ -66,5 +69,6 @@ export class Sound {
   /* beds and details step back while something big is going on */
   room(k, dry) { const n = this.ctx.currentTime, low = clamp(.75 - .6 * k, .10, .8); for (const [b, q] of [[this.bed_, low], [this.det, .4 + .6 * low]]) { b.room.cancelScheduledValues(n); b.room.setTargetAtTime(q, n, .015); b.room.setTargetAtTime(1, n + (.3 + .8 * k) / dry, .5 + .5 * k / dry); } }
   hush(t = .3) { const n = this.ctx.currentTime; for (const b of [this.bed_, this.det]) { b.room.cancelScheduledValues(n); b.room.setTargetAtTime(.2, n, t * .3); b.room.setTargetAtTime(1, n + t + .5, .3); } }
+  inside(v) { if (abs(v - (this.in_ || 0)) < .02) return; this.in_ = v; this.wall.frequency.setTargetAtTime(20000 * pow(.055, v), this.ctx.currentTime, .06); }
   stop() { for (const v of [...this.live]) this.end(v); const n = this.ctx.currentTime; for (const k in this.beds) { const b = this.beds[k]; b.g.gain.setTargetAtTime(0, n, .02); b.s.stop(n + .15); } this.beds = {}; for (const b of [this.bed_, this.det]) { b.room.cancelScheduledValues(n); b.room.setTargetAtTime(1, n, .05); } this.last = -9; }
 }
