@@ -54,7 +54,7 @@ import { Sight } from './sight.js';
 import { retire, lightUp } from './spare.js';
 import { sample as gearSample } from './gear-mesh.js';
 import { Pacer, LONG, ASKED } from '../pace.js';
-import { flip, look as turn } from '../cams/invert.js';
+import { flip, look as turn, piloting } from '../cams/invert.js';
 
 const $ = id => document.getElementById('j-' + id), clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, R = Math.random, rr = (a, b) => a + (b - a) * R(), V3 = THREE.Vector3;
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('tl-jet-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('tl-jet-' + k, JSON.stringify(v)); } catch { } } };
@@ -543,7 +543,7 @@ function again() { if (tape.on) leave(); reset(); if (innerWidth < 900) panel.cl
 /* take the controls, or hand them back */
 function control(on) {
   if (on && !G.manual) { G.seat = null; if (store.get('flyview', 'game') === 'game') { G.seat = { cam: G.cam, ts: G.tsUser === '0' ? 'auto' : G.tsUser }; bar.touch(false); setCam('chase', 0, true); setTs('1'); } } else if (!on && G.seat) { const q = G.seat; G.seat = null; if (G.cam === 'chase') setCam(q.cam); if (G.tsUser === '1') setTs(q.ts); }
-  if (on) bar.touch(false); G.manual = on; modes(); stick.set(on); document.body.classList.toggle('flying', on); $('fly').setAttribute('aria-pressed', on); if (!on) { if (F.goal?.mode === 'manual') F.goal.mode = G.before || 'cruise'; } else if (!F.goal) { reset(); note('You have control.'); } else grab(); panel?.refresh();
+  if (on) bar.touch(false); G.manual = on; piloting(on); modes(); stick.set(on); document.body.classList.toggle('flying', on); $('fly').setAttribute('aria-pressed', on); if (!on) { if (F.goal?.mode === 'manual') F.goal.mode = G.before || 'cruise'; } else if (!F.goal) { reset(); note('You have control.'); } else grab(); panel?.refresh();
 }
 function grab() { if (G.manual && F.goal && F.goal.mode !== 'manual') { G.before = F.goal.mode; stick.take(F); F.goal.mode = 'manual'; note('You have control.'); } }
 function setTool(v) { hand.tool = v; store.set('tool', v); }
