@@ -28,7 +28,7 @@ function coarse(parts, cell) {
 const MADE = new Map(); /* kind of thing -> its versions. People are built anew for each flight, but the same name with the same number of corners is the same person */
 const versions = type => {
   const parts = TYPES[type][3], key = type + parts.map(g => g.attributes.position.count).join(); let q = MADE.get(key); if (q) return q;
-  q = CELLS.map(c => coarse(parts, c)); for (let l = 1; l < LV; l++) if (!q[l].idx.length || q[l].idx.length >= q[l - 1].idx.length) q[l] = q[l - 1]; MADE.set(key, q); return q;
+  q = parts.lod ? parts.lod.map(s => ({ pos: s.p, nor: s.normals, col: s.c, rm: s.m, idx: s.i })) : CELLS.map(c => coarse(parts, c)); /* people bring their own */ for (let l = 1; l < LV; l++) if (!q[l].idx.length || q[l].idx.length >= q[l - 1].idx.length) q[l] = q[l - 1]; MADE.set(key, q); return q;
 };
 
 const INNER = /^(cabin|cock|bay|bin|ceil|hold)$/, BELOW = /^(bay|hold)$/, GEAR = /wh|wheel|leg|strut/, SHIN = /(sh|th)[LR]$/;
@@ -39,7 +39,7 @@ class Hold extends Herd {
     const lists = T.map((q, i) => q.map((v, l) => { const b = at[i][l]; if (!l || v !== q[l - 1]) { P.set(v.pos, b * 3); N.set(v.nor, b * 3); C.set(v.col, b * 3); M.set(v.rm, b * 2); I.fill(i, b, b + v.pos.length / 3); } return Uint32Array.from(v.idx, k => k + b); }));
     const g = new THREE.BufferGeometry(), a = (k, d, n) => g.setAttribute(k, new THREE.BufferAttribute(d, n)); a('position', P, 3); a('normal', N, 3); a('color', C, 3); a('rm', M, 2); a('sid', I, 1); cargo.m.geometry.dispose(); cargo.m.geometry = g;
     super(cargo.m, cargo.data, lists, L.map(c => c.r)); this.c = cargo; this.whole = whole; this.S = cargo.S;
-    this.inner = L.map(c => INNER.test(c.how) || !!c.up && INNER.test(c.person?.body.how ?? c.how)); this.under = L.map(c => BELOW.test(c.how) && !GEAR.test(c.type)); this.shin = L.map(c => !!c.up && SHIN.test(c.type));
+    this.people([...cargo.people.map(P => P.parts.map(c => L.indexOf(c))), ...L.map((c, i) => /^pax[A-Z]$/.test(c.type) ? [i] : null).filter(Boolean)]); this.inner = L.map(c => INNER.test(c.how) || !!c.up && INNER.test(c.person?.body.how ?? c.how)); this.under = L.map(c => BELOW.test(c.how) && !GEAR.test(c.type)); this.shin = L.map(c => !!c.up && SHIN.test(c.type));
   }
   before(p) { this.w = !!this.whole?.(); this.shut = false; if (!this.w) return; const D = this.data; let near = 1e9; for (let i = 0; i < this.inner.length; i++) if (this.inner[i]) { const o = i * 8, x = D[o] - p.x, y = D[o + 1] - p.y, z = D[o + 2] - p.z; near = min(near, x * x + y * y + z * z); } this.shut = near > 36; }
   rule(i, d) {
