@@ -1,5 +1,6 @@
 // What the eye makes of a fast rotor: each blade drags a fading smear over the arc it swept while the shutter was open,
 // and the tail fan melts into a disc. In slow motion the arcs shrink to nothing and only the real blades are left.
+import { retire } from '../spare.js';
 import * as THREE from 'three';
 import { FAN } from './dolphin-airframe.js';
 const SEG = 10, SHUT = 1 / 45; // seconds of smear at full speed
@@ -16,5 +17,5 @@ export class Blur {
     const D = J.duct, on = !F.gone && (!F.noFan || F.stuck) ? .34 * Math.min(1, speed) : 0, N = D.inR.length; for (let i = 0; i < m; i++) { const h = i / m * N - .5, k = Math.floor(h + N) % N, k2 = (k + 1) % N, u = h - Math.floor(h); for (let r = 0; r < 2; r++) { const o = n + i * 2 + r, f = r ? .97 : .2; for (let j = 0; j < 3; j++) { const c = (P[J.fanAx[0] * 3 + j] + P[J.fanAx[1] * 3 + j]) / 2, e = (q => (P[D.inR[q] * 3 + j] + P[D.inL[q] * 3 + j]) / 2), v = e(k) * (1 - u) + e(k2) * u; p[o * 3 + j] = c + (v - c) * f - [ox, oy, oz][j]; } a[o * 2] = on; a[o * 2 + 1] = 0; } }
     this.P.needsUpdate = this.A.needsUpdate = true;
   }
-  dispose() { this.mesh.removeFromParent(); this.g.dispose(); this.mesh.material.dispose(); }
+  dispose() { this.mesh.removeFromParent(); this.g.dispose(); retire(this.mesh.material); }
 }

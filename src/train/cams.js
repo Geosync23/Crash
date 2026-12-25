@@ -10,7 +10,7 @@ import { Studio } from '../cams/studio.js';
 import { Places } from '../cams/place.js';
 import { Grip } from '../cams/grip.js';
 import { wear, setHere } from '../cams/wear.js';
-import { trail } from '../cams/steady.js';
+import { trail, Gap } from '../cams/steady.js';
 import { Pan } from '../cams/pan.js';
 import { DIRECTORS, STYLED, row } from '../cams/list.js';
 const V3 = THREE.Vector3, { min, max, abs, hypot, sin, cos, exp, atan2 } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t;
@@ -21,7 +21,7 @@ export const VIEWS = { auto: DIRECTORS, chase: ['Standard', 'Close, low', 'High,
 const UPRIGHT = { Locomotive: [.95, 1.75] };
 const SEAT = { cab: [[[8.05, 2.55, -.35], [14, 2.0, -.2], 74], [[6.9, 2.75, .1], [14, 1.9, 0], 70]], inside: [[-7.6, 2.75, .05], [2, 1.75, 0], 74], window: [[[1.4, 2.35, .62], [-1.6, 2.15, 3.2], 72], [[-1.4, 2.35, -.62], [1.6, 2.15, -3.2], 72], [[1.4, 2.35, .62], [-1.6, 2.15, 3.2], 72]], bogie: [[[4.2, .62, 1.75], [8.6, .5, .9], 70], [[-4.2, .62, -1.75], [-8.6, .5, -.9], 70], [[3.4, .55, .1], [7.4, .35, 0], 82]] };
 export class Cams {
-  constructor(o) { Object.assign(this, o); this.pan = new Pan(); this.focus = new V3(); this.look = new V3(); this.p = new V3(); this.t = new V3(); this.x = new V3(); this.y = new V3(); this.z = new V3(); this.f = new V3(); this.last = new V3(); this.seat = { yaw: 0, pitch: 0 }; this.q = new THREE.Quaternion(); this.m = new THREE.Matrix4(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.q2 = new THREE.Quaternion(); this.shot = ''; this.o = {}; this.n = 0; this.at = 0; this.stand = null; this.jolt = new V3();
+  constructor(o) { Object.assign(this, o); this.pan = new Pan(); this.gap = new Gap(); /* another car, or a car that has come apart: the aim glides over */ this.focus = new V3(); this.look = new V3(); this.p = new V3(); this.t = new V3(); this.x = new V3(); this.y = new V3(); this.z = new V3(); this.f = new V3(); this.last = new V3(); this.seat = { yaw: 0, pitch: 0 }; this.q = new THREE.Quaternion(); this.m = new THREE.Matrix4(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.q2 = new THREE.Quaternion(); this.shot = ''; this.o = {}; this.n = 0; this.at = 0; this.stand = null; this.jolt = new V3();
     /* the shared crew (src/cams) beside the cameras in here: three of the directors, all styles, chase, overhead, placed cameras */
     const G = this.G; this.host = new TrainHost(this, { ask: t => { const a = !!G.ask; if (t) G.ask = false; return a; } }); this.crew = new Studio(this.host); this.places = this.crew.places = new Places('train'); this.slow = 0; this.tag = '';
     this.grip = new Grip(this.ctl.domElement, { on: () => (G.cam === 'auto' || STYLED.has(G.cam)) && G.active, key: () => G.cam + (G.view[G.cam] || 0), K: () => 1.6 }); }
@@ -31,7 +31,7 @@ export class Cams {
   get inside() { return this.bolted; }
   /* the car the story is about */
   hero() { const T = this.train(); let c = T.cars[0], m = -1; if (T.first < 0 || (this.tape().on && T.time < T.first)) return c; T.cars.forEach((q, i) => { const v = hypot(...q.V) * (q.soft ? 1 : .4) + (q.c[1] > 5 ? 6 : 0) - i * 1.4; if (v > m) { m = v; c = q; } }); return c; }
-  follow(rt) { const T = this.train(), L = T.cars, h = this.hero(), t = this.t; if (T.first < 0 || this.clock() < T.first) { const c = L[0], d = c.dir; t.set(c.c[0] - c.m[0] * d * 7, c.c[1] + .4, c.c[2] - c.m[6] * d * 7); } else t.set(h.c[0], h.c[1] + .3, h.c[2]); { const l = h.still ? 0 : this.lag || 0; /* where it is drawn, between two steps */ t.x -= h.V[0] * l; t.y -= h.V[1] * l; t.z -= h.V[2] * l; } if (this.G.cut || t.distanceTo(this.focus) > 220) this.focus.copy(t); else { const w = this.wasT ||= t.clone(), F = this.focus; if (w.distanceTo(t) > 12 || h !== this.wasH) { /* another car: the aim glides over */ w.copy(t).addScaledVector(this.x.set(...h.V), -this.G.ts * rt); } const d = this.x.copy(t).sub(w); F.add(d); F.lerp(t, 1 - exp(-rt * 3.2)); } (this.wasT ||= t.clone()).copy(t); this.wasH = h; }
+  follow(rt) { const T = this.train(), L = T.cars, h = this.hero(), t = this.t; if (T.first < 0 || this.clock() < T.first) { const c = L[0], d = c.dir; t.set(c.c[0] - c.m[0] * d * 7, c.c[1] + .4, c.c[2] - c.m[6] * d * 7); } else t.set(h.c[0], h.c[1] + .3, h.c[2]); { const l = h.still ? 0 : this.lag || 0; /* where it is drawn, between two steps */ t.x -= h.V[0] * l; t.y -= h.V[1] * l; t.z -= h.V[2] * l; } const now = this.clock(), dt = min(1, max(0, now - (this.wasNow ?? now))); this.wasNow = now; const a = this.gap.to([t.x, t.y, t.z], h.still ? [0, 0, 0] : h.V.map(v => v * dt), rt, this.G.cut || t.distanceTo(this.focus) > 220); this.focus.set(...a); }
   heading() { const c = this.hero(), m = c.m, d = c.dir; let a = atan2(m[6] * d, m[0] * d); const v = hypot(c.V[0], c.V[2]); if (v > 4) a = atan2(c.V[2], c.V[0]); this.a = this.a === undefined || this.G.cut ? a : this.a + atan2(sin(a - this.a), cos(a - this.a)) * (1 - exp(-(this.G.rt || .016) * 3)); return this.a; }
   /* metres ahead, up, to the right of the focus */
   rel(a, h, b, o) { const A = this.a, w = clamp(1.05 / this.camera.aspect, 1, 1.45); /* upright: a little further back, not twice as far */ a *= w; b *= w; return o.set(this.focus.x + cos(A) * a - sin(A) * b, this.focus.y + h, this.focus.z + sin(A) * a + cos(A) * b); }

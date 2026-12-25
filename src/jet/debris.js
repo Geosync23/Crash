@@ -2,6 +2,9 @@
 // discs; cargo (seats, dummies, bags, engine cores, wheels) are boxes with real corners. None of it is ever removed.
 import { populate, joints, hang } from './people.js';
 import { Walls } from './walls.js';
+import { room } from './arena.js';
+import { crumbler } from './fast.js';
+import { tumbler } from './tumble.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TOWN } from './town-shade.js';
@@ -22,17 +25,22 @@ export const shape = (k, lite) => {
 export class Bits {
   grav = 1; throw = 1; // tune.js may change these
   constructor(scene, ground, haze, lite = false) {
-    this.g = ground; this.off = []; let N = 0; for (const k of KINDS) { this.off.push(N); N += k.n; } this.N = N; this.p = new Float32Array(N * 3); this.v = new Float32Array(N * 3); this.w = new Float32Array(N * 3); this.q = new Float32Array(N * 4); this.r = new Float32Array(N); this.on = new Uint8Array(N); this.st = new Float32Array(N); this.born = new Float32Array(N); this.kind = new Uint8Array(N); this.live = []; this.cnt = KINDS.map(() => 0);
+    this.g = ground; this.off = []; let N = 0; for (const k of KINDS) { this.off.push(N); N += k.n; } this.N = N; const F = Float32Array; this.p = room(F, N * 3); this.v = room(F, N * 3); this.w = room(F, N * 3); this.q = room(F, N * 4); this.r = room(F, N); this.on = room(Uint8Array, N); this.st = room(F, N); this.born = new F(N); this.kind = room(Uint8Array, N); this.live = []; this.cnt = KINDS.map(() => 0);
     const mats = [{ color: '#c9ced0', roughness: .28, metalness: 1 }, { color: '#dfe2df', roughness: .4, metalness: .55 }, { color: '#9fc4bd', roughness: .05, metalness: .1, transparent: true, opacity: .62, envMapIntensity: 2 }, { color: '#f7c3cd', roughness: .9 }, { color: '#d9b45c', roughness: 1 }, { color: '#6e5234', roughness: 1 }];
     this.m = KINDS.map((k, i) => { KINDS[i].i = i; const mat = new THREE.MeshStandardMaterial({ side: i === 0 || i === 5 ? THREE.FrontSide : THREE.DoubleSide, ...mats[i] }); hazed(mat, haze); const m = new THREE.InstancedMesh(shape(i, lite), mat, k.n); m.frustumCulled = false; m.castShadow = i === 1 || i === 3 || i === 5 && !lite; m.receiveShadow = i > 0; m.count = 0; m.visible = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (i === 1 || i === 5) { const c = new THREE.Color(); for (let j = 0; j < k.n; j++) m.setColorAt(j, i === 5 ? c.setHSL(.085, .3, rr(.09, .2)) : c.set(R() < .5 ? '#e4e6e3' : R() < .4 ? '#174a52' : R() < .5 ? '#8b9198' : '#6f7c3a')); } this.kind.fill(i, this.off[i], this.off[i] + k.n); scene.add(m); return m; });
-    this.sz = new Float32Array(N); this.far = new Int32Array(N); this.dirty = KINDS.map(() => 0);
+    this.sz = new Float32Array(N); this.far = room(Int32Array, N); this.X = crumbler(this, KINDS); this.dirty = KINDS.map(() => 0);
   }
   add(k, x, y, z, vx, vy, vz, size, spin = 25) { if (this.throw !== 1 && this.fling(k, x, y, z, vx, vy, vz, size, spin)) return -1; if (this.cnt[k] >= KINDS[k].n) return -1; const i = this.off[k] + this.cnt[k]++, a = i * 3, b = i * 4; this.p[a] = x; this.p[a + 1] = y; this.p[a + 2] = z; this.v[a] = vx; this.v[a + 1] = vy; this.v[a + 2] = vz; for (let j = 0; j < 3; j++) this.w[a + j] = rr(-spin, spin); let l = 0; for (let j = 0; j < 4; j++) l += (this.q[b + j] = rr(-1, 1)) ** 2; l = Math.sqrt(l) || 1; for (let j = 0; j < 4; j++) this.q[b + j] /= l; this.r[i] = size * (k === 0 ? .9 : .8); this.sz[i] = size; this.on[i] = 1; this.st[i] = 0; this.far[i] = 0; this.born[i] = this.time; this.live.push(i); return i; }
   fling(k, x, y, z, vx, vy, vz, size, spin) { // fewer or more pieces, thrown wider
     const q = this.throw; if (q < 1) return R() > q; this.throw = 1; const n = Math.min(3, (q - 1) * .55 * R() + .3 | 0), s = Math.min(18, (q - 1) * 4.5); for (let i = 0; i <= n; i++) this.add(k, x, y, z, vx + rr(-s, s), vy + rr(-s * .3, s), vz + rr(-s, s), i ? size * rr(.4, 1) : size, spin); this.throw = q; return true;
   }
+  /* the same as step(), compiled: only the solid things a piece can hit in between are asked from here */
+  quick(dt) {
+    const { X, g, live, p, v, r } = this, n = live.length, L = X.live; for (let i = 0; i < n; i++) L[i] = live[i]; X.fly(n, dt, this.grav); const { solids, brick, wood } = g; if (solids?.list.length || g.brick || wood) for (let e = 4 - (this.odd & 3) & 3; e < n; e += 4) { const i = L[e], a = i * 3; if (solids) solids.bit(p, v, a, r[i]); if (brick) g.brick(p, v, a, r[i]); if (wood) wood.bit(p, v, a, r[i]); }
+    const m = X.fallen(n, dt, this.odd); if (m !== n) { for (let i = 0; i < m; i++) live[i] = L[i]; live.length = m; for (let k = 0; k < this.dirty.length; k++) if (X.dirty[k]) { X.dirty[k] = 0; this.dirty[k] = 1; } } this.awake = m;
+  }
   step(dt, time) {
-    this.time = time; this.odd = (this.odd | 0) + 1; const { p, v, w, q, r, on, st, live, kind, g } = this; let n = 0;
+    this.time = time; this.odd = (this.odd | 0) + 1; { const f = this.X && !this.g.sea && this.g.field; if (f && this.X.ground(f)) return this.quick(dt); } const { p, v, w, q, r, on, st, live, kind, g } = this; let n = 0;
     for (let e = 0; e < live.length; e++) {
       const i = live[e], a = i * 3, b = i * 4, K = KINDS[kind[i]], Q0 = q[b], Q1 = q[b + 1], Q2 = q[b + 2], Q3 = q[b + 3], nx = 2 * (Q0 * Q2 + Q3 * Q1), ny = 2 * (Q1 * Q2 - Q3 * Q0), nz = 1 - 2 * (Q0 * Q0 + Q1 * Q1);
       const sp = Math.sqrt(v[a] ** 2 + v[a + 1] ** 2 + v[a + 2] ** 2); let dr = 1 / (1 + dt * K.drag * (.15 + sp * .055)); v[a + 1] -= 9.81 * this.grav * dt; if (K.flutter && sp > .5) { const f = (v[a] * nx + v[a + 1] * ny + v[a + 2] * nz) * dt * 5; const c = Math.min(1, Math.abs(f)) / (Math.abs(f) + 1e-6); v[a] -= nx * f * c; v[a + 1] -= ny * f * c; v[a + 2] -= nz * f * c; dr = 1 / (1 + dt * .5); w[a] += rr(-9, 9) * dt * 6; w[a + 1] += rr(-9, 9) * dt * 6; } v[a] *= dr; v[a + 1] *= dr; v[a + 2] *= dr;
@@ -127,6 +135,7 @@ export class Cargo {
   step(dt, at = 0, of = 1) {
     if (this.sleepers?.length && at === 0) this.stirUp(3);
     this.belts(dt, at, of); const walls = this.walls ||= new Walls(this.S, this.J); if (at === 0) walls.begin(dt * of, this.items, (c, P, moved) => { if (P) { this.ride(c, P); walls.home(c); } if (moved && c.person) for (const q of c.person.parts) if (q.up) hang(q); });
+    if (this.swift === undefined) this.swift = tumbler(this); if (this.swift?.step(dt, at, of)) { if (at === of - 1) walls.end(dt * of, this.items); return; }
     const { S, g } = this, { p: P, v: V } = S, C = 1 / S.cell; let awake = 0;
     for (const c of this.items) {
       if (!c.on || c.asleep) continue; awake++; const { p, v, w, q, h } = c; v[1] -= 9.81 * this.grav * dt; const sp = c.up && !c.person.body.on ? 0 : Math.hypot(...v), /* no headwind on the arms and legs of somebody belted in */ dr = 1 / (1 + dt * .006 * sp); for (let k = 0; k < 3; k++) { v[k] *= dr; p[k] += v[k] * dt; }

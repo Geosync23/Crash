@@ -7,6 +7,8 @@ const T4 = 4096, wrap = d => d - T4 * Math.round(d / T4), { hypot, floor, min, m
 const TOP = 16; // m, no tree is taller unless the map says so (treeTop)
 export class Wood {
   constructor(w) { this.w = w; this.fell = () => { }; this.leaves = () => { }; }
+  // is there anything at all in the squares of 16 m that a place with r round it touches? r up to 16
+  any(x, z, r) { const S = this.w.gs; if (!S) return false; const i0 = floor((x - r) / 16), i1 = floor((x + r) / 16), j0 = floor((z - r) / 16), j1 = floor((z + r) / 16); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = ((j & 255) << 8) + (i & 255); if (S[c] !== S[c + 1]) return true; } return false; }
   // calls f(i, T, dx, dz) for each standing tree within r + its own reach; dx, dz point from the tree to the place
   around(x, z, r, f) {
     const w = this.w, S = w.gs, L = w.gi, N = w.trunks; if (!S) return; const i0 = floor((x - r) / 16), i1 = floor((x + r) / 16), j0 = floor((z - r) / 16), j1 = floor((z + r) / 16);
@@ -16,7 +18,7 @@ export class Wood {
     const { p, v, w, nn, h: H } = S, W = S.wood ||= { hit: [], low: [], bits: 0 };
     if (S.tick % 16 === 0) { // who is low enough, and what do leaves and twigs do to them
       const top = this.w.treeTop || TOP, wide = this.w.treeTop ? 9 : 5, L = W.low; L.length = 0; W.hit.length = 0; const world = this.w; let gy = 0, gx = 1e9, gz = 0; for (let i = 0; i < nn; i++) { const o = i * 3; if (S.slp[i] > 15) continue; if (Math.abs(p[o] - gx) + Math.abs(p[o + 2] - gz) > 12) { gx = p[o]; gz = p[o + 2]; gy = world.base(gx, gz); } if (p[o + 1] < gy + top + 5) L.push(i); }
-      const dt = H * 16; for (const i of L) { const o = i * 3, x = p[o], y = p[o + 1], z = p[o + 2], sp = hypot(v[o], v[o + 1], v[o + 2]), reach = .75 + sp * dt; let k = 0, bush = false;
+      const dt = H * 16; for (const i of L) { const o = i * 3, x = p[o], y = p[o + 1], z = p[o + 2], sp = hypot(v[o], v[o + 1], v[o + 2]), reach = .75 + sp * dt; let k = 0, bush = false; if (!this.any(x, z, wide)) continue;
         this.around(x, z, wide, (id, T, dx, dz) => { const d2 = dx * dx + dz * dz, a = y - T.y; if (T.bush) { const r = T.h * .8; if (d2 < r * r && a < T.h && a > -1) { k = max(k, .05); bush = true; T.W = (T.W || 0) + sp * sp * .5 * sp * dt * .05 / w[i]; if (T.W > 2600 && sp > 5) this.down(id, T, v[o], v[o + 2], [x, y, z]); } return; }
           if (a > T.h || a < -1) return; if (d2 < (T.r + reach) ** 2) W.hit.push(i, id); const c = (a / T.h - T.cy) / T.ch; if (d2 < T.cr * T.cr * (1 - c * c)) k = max(k, .014); });
         if (k && sp > .5) { const q = 1 / (1 + dt * (k * sp + (bush ? 1.5 : .3))); v[o] *= q; v[o + 1] *= q; v[o + 2] *= q; S.slp[i] = 0; if (sp > 9 && ++W.bits % (bush ? 14 : 22) === 0) this.leaves([x, y, z], [v[o], v[o + 1], v[o + 2]], bush); } } }

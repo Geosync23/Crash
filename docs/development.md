@@ -30,6 +30,10 @@ npm install --no-save three@0.180.0 @fontsource-variable/archivo@5.3.1
 | `docs/tools/shot.mjs` | drive the real game in Chromium without a graphics card, take pictures, profile |
 | `docs/tools/triangles.js` | runs inside the page: draw calls and triangles of one picture, with the dearest meshes, shadows apart |
 | `docs/tools/pop.js` | runs inside the page of an aircraft: a slow camera move, drawn as in the game and in full, to find anything that jumps |
+| `docs/tools/cost.mjs` | what the physics of an aircraft costs, part by part, without graphics |
+| `docs/tools/where.js`, `uploads.js` | run inside the page: script time part by part and the longest pictures; what is compiled and sent to the graphics chip while playing |
+| `docs/tools/ground.mjs` | the compiled ground probe against the JavaScript one |
+| `docs/tools/clock.mjs` | the even clock of the cameras fed with picture lengths as phones report them |
 | `docs/tools/ship-rescue.mjs` | sink the ship without graphics and count whom the rescue service fetches |
 | `docs/tools/solver.mjs` | compare or rebuild the WebAssembly solvers |
 
