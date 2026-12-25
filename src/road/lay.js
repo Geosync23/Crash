@@ -39,7 +39,7 @@ export const ZONES = [
   { key: 'exit', name: 'Interchange', x: 185, a: 72, b: 428, wall: false, bowl: false },
   { key: 'far', name: 'Far walls', x: 520, a: 436, b: 700, wall: true, bowl: false }];
 export const PLACES = [...ZONES.map(z => ({ key: z.key, name: z.name, x: z.x, map: 'flat' })),
-  { key: 'hill', name: 'Hill road', x: -60, map: 'hill' }, { key: 'hairpin', name: 'Hill road, hairpin', x: -250, map: 'hill' }, { key: 'ramp', name: 'Hill road, runaway ramp', x: 600, map: 'hill' }];
+  { key: 'hill', name: 'Hill road', x: -60, map: 'hill', say: 'Two lanes up, two down, seven percent. The view is on the other side of the rail.' }, { key: 'hairpin', name: 'Hairpin', x: -250, map: 'hill', say: 'The same hill, where the road changes its mind.' }, { key: 'ramp', name: 'Runaway ramp', x: 610, map: 'hill', say: 'The same hill, further up. A gravel bed for trucks with regrets.' }];
 export const mapOf = key => PLACES.find(p => p.key === key)?.map || 'flat';
 export let WALL = EDGE + 1.15;
 const { abs, max, min, sin, cos, atan2, hypot, floor, PI } = Math;

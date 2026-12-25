@@ -23,6 +23,7 @@
      watching(q)          optional: told whom we film, so that it can prepare        K   size of things here: 1 for a car                       skip                 optional: kinds of shot that make no sense here
      ceil, reach          optional, indoors: how high a camera may go, and how far away        brisk  optional: how much faster it may turn
      far(p)   optional: keep the lens inside the world
+     level(x, z, q)       optional: the height a camera's own is counted from, if that is not the ground (beside an abyss)
      spots(x, z, rings)   optional: special places for a tripod about there, [[x, y, z], ...]   */
 import { sin, cos, tan, atan, atan2, hypot, abs, min, max, exp, PI, floor, sqrt, sign, D, clamp, mix, soft, near, dist, flat, add, blend, noise, spring, ease, Mount } from './kit.js';
 import { DIRECTING, calm } from './impact.js';
@@ -89,7 +90,7 @@ export class Studio {
   dir(q) { const a = this.host.axis?.(q.x, q.z), g = q.g; if (!a) return [cos(g), sin(g)]; const k = q.speed > 2.5 ? a[0] * cos(g) + a[1] * sin(g) : a[0] * q.hx + a[1] * q.hz; if (abs(k) < .4 && this.way) return this.way; return this.way = k < 0 ? [-a[0], -a[1]] : a; }
 
   /* ---- where to stand -------------------------------------------------------------------------------------------------------- */
-  spot(q, off, u, sd, K) { const a = off[0], l = max(0, (a < 0 ? q.rear ?? q.len / 2 : q.len / 2) - 2.3 * K) / K * (a > 1 ? 1 : a < -1 ? -1 : 0); /* long things need more room at that end */ off = l ? [a + l, off[1], off[2]] : off; if (this.host.reach) { const f = min(1, this.host.reach / (hypot(off[0], off[1]) * K + .1)); if (f < 1) off = [off[0] * f, off[1] * f, off[2] * f]; } const x = q.x + (u[0] * off[0] - u[1] * off[1] * sd) * K, z = q.z + (u[1] * off[0] + u[0] * off[1] * sd) * K, g = this.host.ground(x, z), foot = q.y - q.high * .6, up = off[2] * (off[2] < 3 ? 1 : K); return [x, g + max(.5, up) + max(0, foot - this.host.ground(q.x, q.z) - 1.2 * K), z]; }
+  spot(q, off, u, sd, K) { const a = off[0], l = max(0, (a < 0 ? q.rear ?? q.len / 2 : q.len / 2) - 2.3 * K) / K * (a > 1 ? 1 : a < -1 ? -1 : 0); /* long things need more room at that end */ off = l ? [a + l, off[1], off[2]] : off; if (this.host.reach) { const f = min(1, this.host.reach / (hypot(off[0], off[1]) * K + .1)); if (f < 1) off = [off[0] * f, off[1] * f, off[2] * f]; } const x = q.x + (u[0] * off[0] - u[1] * off[1] * sd) * K, z = q.z + (u[1] * off[0] + u[0] * off[1] * sd) * K, g = this.host.level ? this.host.level(x, z, q) : this.host.ground(x, z), foot = q.y - q.high * .6, up = off[2] * (off[2] < 3 ? 1 : K); return [x, g + max(.5, up) + max(0, foot - this.host.ground(q.x, q.z) - 1.2 * K), z]; }
   /* the best of the places of one kind. lead: seconds the subject is given to come into the picture */
   choose(q, name, { goal, T = 2.6, strict } = {}) {
     const h = this.host, k = KINDS[name], K = h.K, u = this.dir(q), c = this.c; let best = null, bs = 1e9; const v = q.v, keep = c.real - this.sideAt < 25 && !strict;

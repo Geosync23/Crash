@@ -81,12 +81,12 @@ export const RAMP = { side: -1, s0: 0, s1: 0, half: 4.6 }; { const a = HP.hi + 3
 export const layAt = (s, side) => side === LAYBY.side ? LAYBY.deep * smooth(LAYBY.len / 2, LAYBY.len / 2 - 22, abs(s - LAYBY.s)) : 0;
 export const wide = (s, side) => EDGE + layAt(s, side);
 /* how far along the ramp a place is, 0 at the road and 1 at the top; its middle is dU metres from the centre line */
-export const rampU = s => (RAMP.s0 - s) / (RAMP.s0 - RAMP.s1), rampD = u => 5.8 + 17 * smooth(-.1, 1, u) + 8 * u, rampY = u => 25 * max(0, u - .12) ** 1.5;
+export const rampU = s => (RAMP.s0 - s) / (RAMP.s0 - RAMP.s1), rampD = u => 5.8 + 17 * smooth(-.1, 1, u) + 8 * u, rampY = u => 28 * max(0, u - .28) ** 1.5;
 export function raw(x, z) {
   let n = natural(x, z); const s = along(x, z), d = across(x, z), a = abs(d), side = d < 0 ? -1 : 1; if (a > 75 || abs(s) > MID - 1) return n;
   const y0 = rise(s), b = bankAt(s), u = rampU(s);
   if (side === RAMP.side && u > 0 && u < 1.06) { const v = min(u, 1), e = max(0, abs(a - rampD(v)) - RAMP.half) + max(0, u - 1) * 60, y = y0 + rampY(v) - b * rampD(v); n = max(y - e * .75, min(n, y + .9 * smooth(0, .9, e) + max(0, e - .9) * 2.2)); }
-  const w = wide(s, side), e = a - w; let y = y0 + b * side * min(a, w); const gore = side === RAMP.side && u > 0 && u < 1 ? rampD(u) - RAMP.half - w : 0; if (LAY.cond === 'plowed') y += .5 * smooth(-1.15, -.6, e) * smooth(.9, .2, e); if (e <= 0) return u > .04 && side === RAMP.side && a > OUTER && u < 1 ? max(y, min(n, y0 + rampY(u) - b * a)) : y;
+  const w = wide(s, side), e = a - w; let y = y0 + b * side * min(a, w); const gore = side === RAMP.side && u > 0 && u < 1 ? rampD(u) - RAMP.half - w : 0; if (LAY.cond === 'plowed') y += .5 * smooth(-1.15, -.6, e) * smooth(.9, .2, e); if (e <= 0) return y;
   const down = max(0, e - VERGE), fill = y - .06 * min(e, VERGE) - 1.02 * (down < 3 ? down * down / 6 : down - 1.5), cut = y - .2 * smooth(.1, .7, e) * smooth(1.7, 1.1, e) + (e > 1.5 ? (e - 1.5) * (2.5 + 1.5 * vnoise(s / 7, 4)) : 0);
   const h = max(fill, min(n, cut)); if (gore <= 0) return h; if (e > gore) return n; /* between the road and the ramp: a wedge of level gravel that turns into hillside where there is room */
   return mix(mix(y, y0 + rampY(u) - b * rampD(u), e / gore), h, smooth(7, 15, gore));
