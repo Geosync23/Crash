@@ -77,3 +77,5 @@ In a page opened with `?manual&app=road`, `window.__road` offers `tick(dt)`, `fa
 - The camera on the bank can end up behind a sound barrier.
 - Without module workers the vehicle meshes are built on the main thread, one a frame: 1 to 4 ms each, 10 to 18 ms for the finest level. The Android app has not been tried.
 - The figures above were counted with software rendering; frame rates on a phone have not been measured.
+
+**Flip a semi** (`tip`): trailer and tractor are thrown onto their side and the driver brakes. The hitch now passes roll on: past a few degrees a trailer that goes over takes its tractor along, in every crash. `node docs/tools/tip.mjs [seeds]` checks it without graphics.
