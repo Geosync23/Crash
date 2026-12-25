@@ -53,7 +53,7 @@ export class Sim {
   hotFor(i) { return this.hot && this.warmSide[this.side[i] > 0 ? 0 : 1] === 1; }
   reset() {
     this.mode.fill(FREE); this.time = 0; this.tick = 0; this.acc_ = 0; this.hot = false; this.hotAt = 0; this.head = 1 / this.dense; this.kept = []; this.scene = null; this.involved = 0; this.crashes = 0; this.bent = 0; this.glass = 0; this.passed = 0; this.joints = []; this.ghosts = []; this.leaks = []; this.meteors = []; this.slicks.length = this.fires.length = this.fogs.length = 0; this.bangT = null; this.big = null; this.show = this.fate = null; this.warmSide = [0, 0]; this.impacts = []; this.oops = 0;
-    this.lev.fill(NaN); this.dull.fill(0); this.last = []; this.wait = new Float64Array(LANES * 2 + 2); this.spd.fill(0); this.count = 0; this.awake = 0; this.closing = 0; this.contacts = 0; this.stuckT = 0;
+    this.woke = -99; this.lev.fill(NaN); this.dull.fill(0); this.last = []; this.wait = new Float64Array(LANES * 2 + 2); this.spd.fill(0); this.count = 0; this.awake = 0; this.closing = 0; this.contacts = 0; this.stuckT = 0;
     let i = this.NV; this.fixed0 = i;
     for (const s of STATICS) { this.box(i, s.h, s.mass || 1e6, { wall: s.kind === 'wall', strong: s.kind === 'wall' ? 2.4e5 : s.kind === 'lamp' ? 9e4 : s.kind === 'sign' ? 5e4 : 4e6 }); this.kind[i] = s.kind; this.info[i] = s; this.hold[i] = s.hold; this.place(i, s.x, s.y, s.z, s.yaw); this.im[i] = 0; this.mode[i] = FIXED; this.pose(i); i++; }
     this.fixed1 = i;
@@ -144,7 +144,9 @@ export class Sim {
   nextSpec(lane) { const K = this.kept; if (K?.length) { const k = K.findIndex(q => !this.big_(q) || lane > 1); if (k >= 0) return K.splice(k, 1)[0]; } for (let k = 0; k < 12; k++) { const s = this.fleet.spec(this.number++); if (!this.big_(s) || lane > 1) return s; if (this.kept.length < 24) this.kept.push(s); } return this.fleet.spec(this.number++); }
   space(i) { const D = this.dr[i]; return (3 + this.limit * .85 * D.T / this.mood.T * (.95 + this.r() * .5)) / this.dense / this.mood.pack; }
   slow(i) { /* what makes everyone ease off: the bend in the traffic, fog, and something to look at on the other side */
-    const x = this.mx[i]; let f = .97 + .05 * sin(x / 95 + this.time * .11 + this.side[i]); if (this.duty < 1 && !this.hotFor(i)) f *= herd(this, x, this.side[i]); for (const q of this.fogs) f *= 1 - .3 * smooth(q.r * 1.3, q.r * .5, abs(x - q.x)); return f * (1 - .22 * this.gawk(i)); }
+    const x = this.mx[i]; let f = .97 + .05 * sin(x / 95 + this.time * .11 + this.side[i]); if (this.duty < 1 && !this.hotFor(i)) f *= herd(this, x, this.side[i]); for (const q of this.fogs) f *= 1 - .3 * smooth(q.r * 1.3, q.r * .5, abs(x - q.x)); const y = this.wary, s = this.scene; if (y && s?.n) { const u = this.dir[i], a = ((u > 0 ? s.x0 : s.x1) - x) * u; if (a > -60 && a < 380 && this.hotFor(i)) f *= 1 - .62 * y * smooth(380, 120, a); } return f * (1 - .22 * this.gawk(i)); }
+  /* a wreck that has been lying there for a while has been noticed: 0 at first, 1 a minute after somebody last caused something */
+  get wary() { return this.mood.wary && this.hot ? clamp((this.time - max(this.hotAt, this.woke) - 35) / 20) : 0; }
   gawk(i) { const w = this.show; if (w && this.time < w.until) { const a = (w.x - this.mx[i]) * this.dir[i]; if (a > -12 && a < 170) return this.side[i] === w.side ? 1.15 * smooth(170, 40, a) : .5; } const s = this.scene; if (!s || !s.n) return 0; const a = (s.x - this.mx[i]) * this.dir[i]; if (a < -30 || a > 220) return 0; return (this.side[i] !== s.side ? 1 : .3) * smooth(220, 60, a) * min(1, s.n / 5); }
   calm(i) { const s = this.scene; return !!s && (this.mx[i] - s.x) * this.dir[i] > 60 && abs(this.mx[i] - s.x) > s.r + 60; } /* already past it */
   /* who is in front of whom: one list per carriageway, sorted along the road */

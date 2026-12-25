@@ -14,7 +14,8 @@
               see     how far up the road somebody else's accident unsettles people, m       nerve  how likely that is
               crowd   when a failure picks its victim: how much company behind it is worth
               soon    share of the usual time after which a nearby driver makes sure something comes of it      least  victims it takes to leave it at that
-              merge   1: more room when coming in from a slip road, and nobody moves over into the lane those people need */
+              merge   1: more room when coming in from a slip road, and nobody moves over into the lane those people need
+              wary    1: a minute after the last mishap those who arrive have seen it from afar and come up slowly */
 const { min, max } = Math;
 export const TRAFFIC = [
   { name: 'Sunday', cars: 190, dense: 1.35, duty: .34 },
@@ -25,9 +26,9 @@ export const TRAFFIC = [
   { name: 'Holiday weekend', cars: 560, dense: 1.45, duty: 1 }];
 export const of = n => TRAFFIC[max(0, min(TRAFFIC.length - 1, n | 0))];
 export const MOODS = {
-  careful: { name: 'Careful', T: 1.2, fast: .95, react: .8, lapse: .6, share: [1.8, 1, .4, .6, 1, .4, .6], well: 1.8, pack: 1, stop: Infinity, see: 75, nerve: .42, crowd: 0, soon: 1, least: 2, merge: 1 },
-  normal: { name: 'Normal', T: 1, fast: 1, react: 1, lapse: 1, share: [1, 1, 1, 1, 1, 1, 1], well: 1, pack: 1, stop: Infinity, see: 75, nerve: .42, crowd: 0, soon: 1, least: 2, merge: 0 },
-  reckless: { name: 'Reckless', T: .8, fast: 1.06, react: 1.2, lapse: 1.5, share: [.6, .9, 1.6, 1.2, .9, 1.6, 1], well: .6, pack: 1, stop: 5.4, see: 100, nerve: .5, crowd: 1, soon: .6, least: 6, merge: 1 } };
+  careful: { name: 'Careful', T: 1.2, fast: .95, react: .8, lapse: .6, share: [1.8, 1, .4, .6, 1, .4, .6], well: 1.8, pack: 1, stop: Infinity, see: 75, nerve: .42, crowd: 0, soon: 1, least: 2, merge: 1, wary: 1 },
+  normal: { name: 'Normal', T: 1, fast: 1, react: 1, lapse: 1, share: [1, 1, 1, 1, 1, 1, 1], well: 1, pack: 1, stop: Infinity, see: 75, nerve: .42, crowd: 0, soon: 1, least: 2, merge: 0, wary: 0 },
+  reckless: { name: 'Reckless', T: .8, fast: 1.06, react: 1.2, lapse: 1.5, share: [.6, .9, 1.6, 1.2, .9, 1.6, 1], well: .6, pack: 1, stop: 5.4, see: 100, nerve: .5, crowd: 1, soon: .6, least: 6, merge: 1, wary: 1 } };
 const ROW = 280, pace = S => .88 * S.limit * S.cond.pace; /* from the front of one bunch to the front of the next, m; how fast they come, m/s */
 const place = (S, x, side) => { const s = x * side - S.time * pace(S) + (side > 0 ? 0 : ROW * .45); return ((s % ROW) + ROW) % ROW; };
 export function bunch(S, x, side) { if (S.duty >= 1) return 0; const at = place(S, x, side); return at < S.duty * ROW ? 0 : ROW - at; }

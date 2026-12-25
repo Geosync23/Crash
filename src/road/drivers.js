@@ -51,8 +51,8 @@ function look(S, i, dt) {
   /* eyes: the road ahead is only sampled now and then; in between the driver carries on with the last picture */
   if (D.asleep) { D.gap = 1e3; D.vl = v; }
   else if (t >= D.look) {
-    D.gap = gap; D.vl = vl; let next = D.react * (hot ? .65 + r() * .75 : .5);
-    if (hot && r() < D.lapse / 60 * next * 3) next += 1.2 + r() * 2.4;
+    D.gap = gap; D.vl = vl; const y = hot ? S.wary : 0; let next = D.react * (hot ? .65 + r() * .75 : .5) * (1 - .6 * y);
+    if (hot && r() < D.lapse / 60 * next * 3 * (1 - y)) next += 1.2 + r() * 2.4;
     if (S.gawk(i) > .3 && r() < .3) next += .6 + r() * 1.1;
     D.look = t + next;
   } else D.gap += (D.vl - v) * dt;
@@ -91,7 +91,7 @@ export function act(S, i, name, secs) {
 /* those who see it happen: some brake, some swerve, a few find the wrong pedal */
 export function alarm(S, x, side, sev) {
   const r = S.r; for (let i = 0; i < S.NV; i++) { const D = S.dr[i]; if (!D || D.out || D.touches || D.parked || D.asleep || S.ramp[i] >= 0 || S.spd[i] < 7 || S.time < D.till || S.mode[i] === 3) continue; if (S.side[i] !== side) continue; const c = (x - S.P[i * 3]) * S.dir[i]; if (c < -6 || c > S.mood.see) continue;
-    if (r() < sev * S.mood.nerve * (1 - max(0, c - 20) / (S.mood.see + 15))) { act(S, i, ACTS[pick(D.acts, r)]); if (r() < .35) D.look = S.time + D.react; } } }
+    if (r() < sev * S.mood.nerve * (1 - .8 * S.wary) * (1 - max(0, c - 20) / (S.mood.see + 15))) { act(S, i, ACTS[pick(D.acts, r)]); if (r() < .35) D.look = S.time + D.react; } } }
 export function touched(S, i, dv) {
   const D = S.dr[i], r = S.r, t = S.time; if (!D || D.out) return; D.touches++; D.asleep = false;
   if (dv > 15 || (dv > 9 && r() < .3) || (!D.belt && dv > 9)) { D.out = true; D.foot = r() < .16 ? 2.5 : r() < .4 ? -5 : -.5; D.wheel = (r() - .5) * .5; return; }
