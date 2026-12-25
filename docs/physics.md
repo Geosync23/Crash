@@ -65,12 +65,39 @@ The beam loop is the hottest code. `jet/solver.js` and `car-solver.js` hold a co
 - The compiled module is a base64 string at the top of the file, and its source in AssemblyScript is a comment at the bottom.
 - Without WebAssembly the JavaScript method stays. Both do the same arithmetic in the same order. Any change must be made in both.
 
+### The vector module
+
+`src/jet/fast.js` goes further where the browser has vector instructions (every current phone). `solver.js` remains for the rest, and for buildings and farms.
+
+- **Two beams at once, same result.** What a beam does depends only on the order of the beams that share a corner with it. `plan()` lists the beams in pairs that share none and keeps that order. Tears only take dependencies away, so the list stays right while metal breaks; new beams come last until the next plan. If you join beams to other corners or switch them on again from outside, call `S.replan()`.
+- Beams between two sleeping corners are left out as long as the set of sleepers is unchanged.
+- Air loads, quiet ground contact, `near()`, `repel()`, gravity and movement are compiled as well. A corner that strikes or slides hard is handed back to `Shell.touch()`, because that needs chance and leaves marks.
+- **The ground probe** needs the land and the dug soil in the same memory. `src/jet/arena.js` hands out that memory (72 MB, fixed; what finds no room falls back to ordinary arrays). `World.field` says where things are; it is null for the railway, on water the small pieces and the cargo keep to the JavaScript.
+- `Bits.quick()`, `Soil.lend()/take()` and `src/jet/tumble.js` (loose cargo and people) use the same module. Small pieces and people are not bit-identical to the JavaScript versions, but follow the same rules.
+- Whatever builds a new aircraft has to call `S.release()` and `cargo.swift.release()` for the old one.
+
+Checks: `docs/tools/ground.mjs` runs the same crash on rolling land with the JavaScript probe and the compiled one and compares checksums. `docs/tools/cost.mjs` gives the cost of each part without graphics, `docs/tools/where.js` in the real game.
+
+Milliseconds of script for each simulated second, `q=phone`, on the development machine:
+
+| | cruise | first 3 s | next 3 s | next 3 s | 13 to 16 s after |
+|---|---|---|---|---|---|
+| A320, before | 242 | 1362 | 1522 | 990 | 655 |
+| A320, now | 211 | 816 | 1062 | 497 | 499 |
+| Jet, before | 197 | 872 | 960 | 600 | 445 |
+| Jet, now | 162 | 525 | 476 | 260 | 212 |
+| Dolphin, before | 235 | 862 | 975 | 768 | 526 |
+| Dolphin, now | 204 | 553 | 502 | 313 | 276 |
+
+Trains gained nothing worth mentioning: their time is spread over many small functions in `src/train`.
+
 To rebuild after a change:
 
 ```sh
 npm install --no-save assemblyscript@0.28.21
 node docs/tools/solver.mjs src/jet/solver.js           # compare source and module
 node docs/tools/solver.mjs src/jet/solver.js --write   # compile and store
+node docs/tools/solver.mjs src/jet/fast.js
 node docs/tools/solver.mjs src/car-solver.js
 ```
 

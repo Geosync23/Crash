@@ -15,13 +15,15 @@ import { LONG, ASKED } from '../../src/pace.js';
 const { hypot, abs, max, min, tan, PI, acos } = Math, q = (L, f) => L.length ? L.slice().sort((a, b) => a - b)[min(L.length - 1, L.length * f | 0)] : 0;
 /* the aircraft as drawn: its middle, set back by the part of a step that is not over yet */
 const jetAt = X => { const { S } = X.J, l = X.tape.on || X.G.calm >= 1.5 ? 0 : X.G.lag || 0, L = X.__core ||= X.craft.core(X.J), c = [0, 0, 0]; for (const n of L) for (let k = 0; k < 3; k++) c[k] += (S.p[n * 3 + k] - S.v[n * 3 + k] * l) / L.length; return c; };
+/* a car as drawn; */
+const driveAt = X => { const q = X.G.cars[0], c = q.centre(), v = q.vel(), l = X.G.lag || 0; return c.map((x, k) => x - v[k] * l); };
 /* the ship as drawn: the middle of her plates */
 const shipAt = X => { const { p, nn } = X.S; let a = 0, b = 0, c = 0, n = 0; for (let i = 0; i < nn; i += 40) { a += p[i * 3]; b += p[i * 3 + 1]; c += p[i * 3 + 2]; n++; } return [a / n, b / n, c / n]; };
 /* the car of a train that the camera follows, as drawn */
 const carAt = X => { const c = X.cams.hero(), l = c.still || c.soft ? 0 : X.cams.lag || 0; return [0, 1, 2].map(k => c.c[k] - c.V[k] * l); };
 let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 export function run(X, id, view, { sec = 5, ts, skip = .6, phone } = {}) {
-  const C = X.camera || X.stage.camera, P = X.shown || (() => X.F ? jetAt(X) : X.M ? shipAt(X) : X.T ? carAt(X) : X.cams.shown()), L = []; X.setCam(id, view); if (ts) X.setTs(ts); seed = 7; X.G.noDraw = true; let t = 0;
+  const C = X.camera || X.stage.camera, P = X.shown || (() => X.F ? jetAt(X) : X.M ? shipAt(X) : X.T ? carAt(X) : X.cams?.shown ? X.cams.shown() : driveAt(X)), L = []; X.setCam(id, view); if (ts) X.setTs(ts); seed = 7; X.G.noDraw = true; let t = 0;
   const draw = X.stage?.render; if (draw) X.stage.render = () => { };
   /* an imitated phone: the clock of the page stands still except for what drawing and stepping cost */
   const T = X.S || X.M || X.T, st = X.J && X.F ? X.J.S : X.T || X.M || X.S || X.W, name = st?.step ? 'step' : 'once', G = X.G, real = performance.now, was = [G.locked, G.paced]; let vt = real.call(performance), last = vt, sim = 0, wall = 0, one = null, undo = null; void T;

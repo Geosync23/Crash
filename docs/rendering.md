@@ -105,6 +105,8 @@ The graphics driver prepares a shader the first time something is drawn with it,
 1. `warm()` makes every object visible once, including those that only appear later (glass, rescue crews, missiles, smoke, water inside the ship), and renders twice. Shadows are only prepared the second time.
 2. `rehearse()` in the aircraft mode flies a short crash that nobody sees, with geese and a fireball, then resets.
 
+`src/jet/spare.js` keeps programs alive. The graphics library throws a compiled program away when the last material using it is disposed of, so whatever is built anew on every reset uses `retire(material)` instead of `material.dispose()`. `lightUp()` draws one picture without meshes first: before the lights have been counted, shadow materials would be compiled for a scene without light, and again later. `docs/tools/uploads.js` lists programs, buffers and textures created while playing.
+
 If you add an object that appears later, make sure it is in the scene when `warm()` runs, or create it there. A stutter at first use means that it was missed. `warm()` runs again after a change of map.
 
 ## Budgets

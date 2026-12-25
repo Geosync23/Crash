@@ -47,7 +47,7 @@ import { DIRECTORS, row } from '../cams/list.js';
 import { Tray } from '../cams/tray.js';
 import { Grip } from '../cams/grip.js';
 import { JetHost } from './cam-host.js';
-import { trail, glide, Turn, Clock } from '../cams/steady.js';
+import { Gap, trail, glide, Turn, Clock } from '../cams/steady.js';
 import { Pan } from '../cams/pan.js';
 import { Sight } from './sight.js';
 import { retire, lightUp } from './spare.js';
@@ -290,12 +290,12 @@ function plants(x, z, r) { const L = [], w = world; if (!w.D) return L; for (con
 function blocked(P, x, z, tx, tz) { let c = 0; const ux = tx - x, uz = tz - z, l2 = ux * ux + uz * uz || 1; for (const [a, b, r] of P) { const d = Math.hypot(a - x, b - z); if (d < r + 2) c += 60; const t = clamp(((a - x) * ux + (b - z) * uz) / l2), e = Math.hypot(x + ux * t - a, z + uz * t - b); if (e < r && t < .85) c += 5; } return c; }
 /* stay with the largest piece; the change of reference point is eased out instead of shown as a jerk */
 function stay() { const d = follow(F, J, S); if (!d) return; const l = Math.hypot(...d); if (l > 30 || l < .01) { if (l > 30) G.cut = true; return; } for (let k = 0; k < 3; k++) G.slip[k] += d[k]; G.prevF = null; }
-const slip_ = [0, 1, 2].map(() => ({ x: 0, v: 0 })), aim_ = new V3();
+const slip_ = [0, 1, 2].map(() => ({ x: 0, v: 0 })), aim_ = new V3(), gap = new Gap(3);
 function cameras(rt, moved) {
   crew.slow = 0;
   { for (let k = 0; k < 3; k++) { const q = slip_[k]; q.x = G.slip[k]; if (!q.x) q.v = 0; G.slip[k] = glide(q, rt, 3.2); } G.at = F.pos.map((q, k) => q + G.slip[k]); }
   camera.position.sub(jolt); jolt.set(0, 0, 0); // last frame's shake is not part of the move
-  const p = G.at, v = F.vel, f = F.f3, up = F.u3, r = F.r3; tmp.set(p[0], p[1], p[2]); const jump = tmp.distanceTo(focus) > 40; if (G.mid) tmp.set(...G.mid); if (G.cut || jump || G.first < 0 || S.time < G.first || aim_.distanceTo(tmp) > 12) focus.copy(tmp); else focus.set(trail(focus.x, aim_.x, tmp.x, 6, rt), trail(focus.y, aim_.y, tmp.y, 6, rt), trail(focus.z, aim_.z, tmp.z, 6, rt)); aim_.copy(tmp); const l = Math.hypot(v[0], v[2]); if (l > (F.agl > 450 && G.first < 0 ? Math.max(6, F.spd * .3) : 6) || G.head === undefined) { const h = Math.atan2(v[2], v[0]); G.head = G.head === undefined || G.cut ? h : G.head + clamp(Math.atan2(Math.sin(h - G.head), Math.cos(h - G.head)) * (1 - Math.exp(-rt * 2)), F.agl > 450 ? -rt * .7 : -9, F.agl > 450 ? rt * .7 : 9); } /* a wreck that tumbles down has no heading worth chasing */
+  const p = G.at, v = F.vel, f = F.f3, up = F.u3, r = F.r3; tmp.set(p[0], p[1], p[2]); if (G.mid) tmp.set(...G.mid); /* the middle of the wreckage, or the piece followed, is another one from now on: the aim glides over */ { const cut = G.cut || G.first < 0 || S.time < G.first; tmp.set(...gap.to([tmp.x, tmp.y, tmp.z], G.mid ? [0, 0, 0] : [v[0] * moved, v[1] * moved, v[2] * moved], rt, cut)); if (cut) focus.copy(tmp); else focus.set(trail(focus.x, aim_.x, tmp.x, 6, rt), trail(focus.y, aim_.y, tmp.y, 6, rt), trail(focus.z, aim_.z, tmp.z, 6, rt)); } aim_.copy(tmp); const l = Math.hypot(v[0], v[2]); if (l > (F.agl > 450 && G.first < 0 ? Math.max(6, F.spd * .3) : 6) || G.head === undefined) { const h = Math.atan2(v[2], v[0]); G.head = G.head === undefined || G.cut ? h : G.head + clamp(Math.atan2(Math.sin(h - G.head), Math.cos(h - G.head)) * (1 - Math.exp(-rt * 2)), F.agl > 450 ? -rt * .7 : -9, F.agl > 450 ? rt * .7 : 9); } /* a wreck that tumbles down has no heading worth chasing */
   const c = Math.cos(G.head), s = Math.sin(G.head), wide = Math.max(1, 1.35 / camera.aspect), rel0 = (a, h, b) => cp.set(focus.x + (c * a - s * b) * wide, focus.y + h * wide, focus.z + (s * a + c * b) * wide), KS = craft.len / 15, rel = (a, h, b) => rel0(a * KS, h * KS, b * KS), body0 = (a, h, b, o) => o.set(p[0] + f[0] * a + up[0] * h + r[0] * b, p[1] + f[1] * a + up[1] * h + r[1] * b, p[2] + f[2] * a + up[2] * h + r[2] * b); let id = '', stiff = 10, fov = 45, tilt = UP, sway = 1; const now = S.time, t = G.real;
   const came = tm2.copy(focus).sub(G.lastF || focus); G.lastF = (G.lastF || new V3()).copy(focus);
   if (freeCam()) { if (G.track) pan.follow(controls, camera, focus, came, rt, { cut: G.cut, ground: G.first >= 0 ? (x, z) => world.height(x, z) : null }); else { roam(rt); controls.update(); hug(); } const h = world.height(camera.position.x, camera.position.z) + .5; if (camera.position.y < h) camera.position.y = h; G.cut = false; camera.fov = 45; camera.up.set(0, 1, 0); if (G.track) shakeIt(rt, .25); else camera.updateProjectionMatrix(); return; }

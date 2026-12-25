@@ -6,6 +6,8 @@
      new Turn(rate)             the same for a direction in space:  .to(q, dt, cut) -> [x, y, z, w], q the attitude to follow. Two of them
                                 in a row, so that neither the place nor the speed of the picture ever jumps.
      glide(s, dt, w)            brings s = { x, v } to nothing: critically damped, starts from rest
+     new Gap()                  .to(x, step, dt, cut): x is the thing followed, [x, y, z], and step how far it should have come since the last picture.
+                                Returns x, unless it has leapt (another car, another piece): then the place glides over, starting from rest
      new Clock()                .even(d) -> the time to go on by. Browsers report a long and a short frame in turn where the screen shows
                                 them evenly; this hands out the average and pays back the difference a little at a time.            */
 const { exp, hypot, sin, cos, atan2, abs, min, max } = Math;
@@ -20,6 +22,13 @@ function step(x, a, b, rate, dt) { const e = exp(-rate * dt), old = vec(mul(a, i
 export class Turn {
   constructor(rate) { this.rate = rate; }
   to(q, dt, cut) { if (cut || !this.x) { this.t = q.slice(); this.m = q.slice(); return this.x = q.slice(); } if (dt > 1e-6) { const m = step(this.m, this.t, q, this.rate, dt); this.x = step(this.x, this.m, m, this.rate, dt); this.m = m; this.t = q.slice(); } return this.x; }
+}
+export class Gap {
+  constructor(most = 1.2, rate = 3) { this.most = most; this.rate = rate; this.g = [0, 1, 2].map(() => ({ x: 0, v: 0 })); this.was = null; }
+  to(x, step, dt, cut) {
+    const { g, was } = this; if (cut || !was) for (const q of g) q.x = q.v = 0; else { const d = [0, 1, 2].map(k => x[k] - was[k] - step[k]); /* what speed alone does not explain; braking hard for one picture explains a little */ if (hypot(...d) > this.most + hypot(...step) * .5) for (let k = 0; k < 3; k++) g[k].x -= d[k]; for (const q of g) glide(q, dt, this.rate); }
+    this.was = [x[0], x[1], x[2]]; return [0, 1, 2].map(k => x[k] + g[k].x);
+  }
 }
 export class Clock {
   constructor() { this.mean = 0; this.owed = 0; this.b = 0; }
