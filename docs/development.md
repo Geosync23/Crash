@@ -29,6 +29,7 @@ npm install --no-save three@0.180.0 @fontsource-variable/archivo@5.3.1
 | `docs/tools/charge.mjs` | the same with everything loose aboard: sets off cargo charges or a failure, counts what came out through closed metal, watches energy and times |
 | `docs/tools/pileup.mjs` | play highway failures over many seeds without graphics: how bad, how soon, how many come to nothing |
 | `docs/tools/road-cost.mjs` | what the highway costs in the real page on an imitated phone: script by parts, draw calls, triangles, uploads |
+| `docs/tools/claim.mjs` | every page of the claim report after a real crash, at four screen sizes, with checks for small, cut-off and overlapping text |
 | `docs/tools/shot.mjs` | drive the real game in Chromium without a graphics card, take pictures, profile |
 | `docs/tools/triangles.js` | runs inside the page: draw calls and triangles of one picture, with the dearest meshes, shadows apart |
 | `docs/tools/pop.js` | runs inside the page of an aircraft: a slow camera move, drawn as in the game and in full, to find anything that jumps |
