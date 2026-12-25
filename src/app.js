@@ -26,10 +26,12 @@ const home = new Home({
   ask: () => { if (busy || !$('load').hidden) return; for (const k in loaded) loaded[k].active(false); home.open(now); }, back: () => { home.close(); wake(); },
   async go(want, picks, keep) {
     if (busy) return; const name = nameOf(want), here = loaded[name], bar = here && barFor(PRE[name]);
-    if (!here) { keep(); home.close(); await open(want); wake(); return; }
+    await home.leave(); if (!here) { keep(); await open(want); wake(); home.close(); return; }
     if (name === 'train') { const read = k => { try { return JSON.parse(localStorage.getItem('tl-train-' + k)); } catch { return null; } }, same = (read('kind') ?? 'commuter') === picks.kind && bar.o.places.get() === picks.place; keep(); if (!same) { $('load').hidden = false; await progress(.02, 'Shunting'); location.replace(location.pathname + '?app=train' + (q.has('q') ? '&q=' + q.get('q') : '')); return; } }
-    home.close(); await open(want); if (nameOf(now) !== name) return; wake(); if (picks.cond) document.querySelector(`#r-root [data-cond="${picks.cond}"]`)?.click();
+    await open(want); if (nameOf(now) !== name) return; wake(); if (picks.cond) document.querySelector(`#r-root [data-cond="${picks.cond}"]`)?.click();
     if (picks.place && bar.o.places && bar.o.places.get() !== picks.place) { await bar.o.places.set(picks.place); bar.refresh(); } else if (name === 'cars') bar.o.back(); else bar.o.again();
+    home.close();
   } });
+if (location.hostname === 'localhost') window.__home = home; /* for the tests */
 document.addEventListener('tl-home', () => home.o.ask());
 if (q.has('app') || q.has('manual')) { open(q.get('app') || 'jet').then(() => { if (!q.has('manual')) try { history.replaceState(null, '', location.pathname + (q.has('q') ? '?q=' + q.get('q') : '')); } catch { } }); /* opened again, the menu comes first */ } else { document.body.dataset.app = ''; $('load').hidden = true; home.open(); }
