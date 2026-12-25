@@ -90,3 +90,4 @@ node docs/tools/pacing.mjs          # what the even clock does for a screen that
 - Blame starts on a side with a clear view, and when something comes between it walks round to the nearest clear one. It never cuts, so for a second or two the wreck can be hidden.
 - The relay hut beside the level crossing is known to `src/train/spots.js` by the same formula as in `line-look.js`. Move one, move both.
 - Not judged on a real phone yet.
+- Everything that follows has to measure a leap against the way the subject should have gone in this picture, never against a fixed distance: at ten pictures a second an aircraft goes 12 m in one. `Gap` in `steady.js` does it, and lets the aim glide over. Test with `phone` in `docs/tools/smooth.js`: uneven pictures and the real pacer, which is off in the test mode otherwise.

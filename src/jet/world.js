@@ -12,6 +12,7 @@ import { PLANTS, plantGeo, timberOf } from './flora.js';
 import { Grow } from './grow.js';
 import { City, houseParts } from './city.js';
 import { TOWN, townUniforms } from './town-shade.js';
+import { room } from './arena.js';
 import { SURFACES, DIGS, Solids } from './surface.js';
 import { Barns } from './barn.js';
 export const TILE = 4096;
@@ -497,7 +498,7 @@ export class World {
     this.r = renderer; this.scene = scene; this.opts = opts; this.q = { phone: .65, low: .4, high: 1 }[opts.quality] ?? (+opts.quality || 1); this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; scene.add(this.group);
     this.sunDir = SUN.clone(); this.shadowSize = 16; this.maxHeight = 0; this.hazeChunk = hazeChunk; this.hazeUniforms = hazeUniforms; this.fogColor = new THREE.Color(.60, .50, .42);
     const s = this.sun = new THREE.DirectionalLight(0xffffff, 6.4); s.castShadow = true; const m = this.q < .7 ? 1024 : 2048; s.shadow.mapSize.set(m, m); s.shadow.bias = -.0006; s.shadow.normalBias = .03; s.shadow.camera.near = 1; s.shadow.camera.far = 260; scene.add(s, s.target);
-    this.HB = new Float32Array(GN * GN * 2); this.H = this.HB.subarray(0, GN * GN); this.comp = opts.comp; this.overlay = opts.overlay || []; this.choose(opts.map || 'valley'); this.soil = new Soil((x, z) => this.base(x, z)); this.soil.lock = (x, z) => !DIGS[this.kind(x, z)]; this.trees = { near: (x, z, r) => this._near(x, z, r), tree: i => this.trunks[i], fell: (i, dx, dz, t) => this._fell(i, dx, dz, t), unfell: () => this._unfell(), count: 0 }; this.wood = new Wood(this);
+    this.HB = room(Float32Array, GN * GN * 2); this.lids = room(Float32Array, 8192); this.H = this.HB.subarray(0, GN * GN); this.comp = opts.comp; this.overlay = opts.overlay || []; this.choose(opts.map || 'valley'); this.soil = new Soil((x, z) => this.base(x, z)); this.soil.lock = (x, z) => !DIGS[this.kind(x, z)]; this.trees = { near: (x, z, r) => this._near(x, z, r), tree: i => this.trunks[i], fell: (i, dx, dz, t) => this._fell(i, dx, dz, t), unfell: () => this._unfell(), count: 0 }; this.wood = new Wood(this);
     this.trunks = []; this.res = []; this.hits = []; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.box = new THREE.Box3(); this.felled = new Map(); this.marks = []; this.clearReq = true; this.fwd = new THREE.Vector3(); this.drift = new THREE.Vector2(); this.tmp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   }
 
@@ -506,6 +507,8 @@ export class World {
   // Is this point certainly clear of the land? Highest ground of each 64 m square, so that whatever is far up costs nothing and
   // whatever meets a mountain higher up than the aircraft still finds it there.
   over(x, y, z) { return y > this.lid[(this.two && !this.home(x, z) ? 4096 : 0) + ((z >> 6 & 63) << 6) + (x >> 6 & 63)]; }
+  /* for the compiled ground probe (fast.js); easy: anything below 40 m is a field, unless it is in the one tile with an airfield or town */
+  get field() { if (this.heightN !== World.prototype.heightN || this.over !== World.prototype.over) return null; /* the railway has a ground of its own */ return { H: this.H, HA: this.HA, lid: this.lid, soil: this.soil, two: this.two, easy: !this.def.kind && !this.land && MAPN !== 2 && !WILD }; }
   // is this spot in the one tile that has the airfield, town or island?
   home(x, z) { return x >= -2048 && x < 2048 && z >= -2048 && z < 2048; }
   at(H, x, z) {
@@ -566,7 +569,7 @@ export class World {
     if (this.two && !D.fill) { const O = this.H, { air, town } = this; for (let j = 0; j < GN; j++) { const z = j < 512 ? j * CELL : j * CELL - T; for (let i = 0; i < GN; i++) { const x = i < 512 ? i * CELL : i * CELL - T, o = j * GN + i, h0 = H[o], E = 1 - ss(1840, 2030, Math.max(Math.abs(x), Math.abs(z))); let h = h0; if (E > 0 && !D.same) { if (D.sea || this.land) h = D.height(i * k, j * k, x, z, pn, air || true); else { if (town) h += (town.elev - h) * (1 - ss(0, 95, town.away(x, z))); h = air.flat(x, z, h); } h = h0 + (h - h0) * E; } O[o] = h; if (Math.abs(z) < 400 && h > mx) mx = h; } if (!(j & 31)) await b.breathe(); } }
     if (this.land) this.grown = new Grow(this, pn).settle();
     if (WILD && !D.fill) for (let j = -65; j <= 65; j++) for (let i = 0; i < GN; i++) mx = Math.max(mx, H[(j & 1023) * GN + i]);
-    { const L = this.lid = new Float32Array(this.two ? 8192 : 4096); for (let l = 0; l < L.length / 4096; l++) for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { let m = this.def.sea || this.def.water ? 3 : -1e9; for (let q = -1; q <= 17; q++) for (let p = -1; p <= 17; p++) m = Math.max(m, this.HB[l << 20 | (j * 16 + q & 1023) << 10 | (i * 16 + p & 1023)]); L[l * 4096 + j * 64 + i] = m + 12; } }
+    { const L = this.lid = this.lids.subarray(0, this.two ? 8192 : 4096); for (let l = 0; l < L.length / 4096; l++) for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { let m = this.def.sea || this.def.water ? 3 : -1e9; for (let q = -1; q <= 17; q++) for (let p = -1; p <= 17; p++) m = Math.max(m, this.HB[l << 20 | (j * 16 + q & 1023) << 10 | (i * 16 + p & 1023)]); L[l * 4096 + j * 64 + i] = m + 12; } }
     this.maxHeight = Math.max(mx, this.def.sea || this.def.water ? 3 : -1e9);
     // sun horizon sweep: height of the shadow surface, propagated down-sun over the periodic tile
     const dz = SUN.z > 0 ? 1 : -1, sx = SUN.x / Math.abs(SUN.z), drop = CELL * SUN.y / Math.abs(SUN.z);

@@ -47,7 +47,7 @@ export class Gear {
   meanV(L) { const v = this.S.v, o = [0, 0, 0]; for (const n of L.att) for (let k = 0; k < 3; k++) o[k] += v[n * 3 + k] / L.att.length; return o; }
   reach(L) { const t = clamp((this.pos - .16) / .8, 0, 1); return min(L.stuck, t * t * (3 - 2 * t)); }
   lock(L) { // down: from here on it is structure
-    const S = this.S; L.state = 'down'; L.all.forEach((n, i) => { S.w[n] = 1 / L.kg[i]; S.gh[n] = -1e9; }); for (const b of L.beams) { S.on[b] = 1; S.L[b] = S.L0[b]; } for (const b of L.brace) S.L[b] = hypot(...sub(this.P(S.ba[b]), this.P(S.bb[b]))); if (L.weak) for (const [b] of L.down) { S.fy[b] *= .05; S.fb[b] *= .07; } }
+    const S = this.S; L.state = 'down'; L.all.forEach((n, i) => { S.w[n] = 1 / L.kg[i]; S.gh[n] = -1e9; }); for (const b of L.beams) { S.on[b] = 1; S.L[b] = S.L0[b]; } S.replan?.(); for (const b of L.brace) S.L[b] = hypot(...sub(this.P(S.ba[b]), this.P(S.bb[b]))); if (L.weak) for (const [b] of L.down) { S.fy[b] *= .05; S.fb[b] *= .07; } }
   // used when a flight is put in place: 0 tucked away, 1 down, 2 standing on it
   ready(down) { this.pos = this.want = down ? 1 : 0; this.out = !!down; for (const L of this.legs) { this.settle(L); if (down) this.lock(L); if (down === 2) { const u = this.dirOut(this.frame(L, this.S.p), L.uLoc), k = -L.stroke * .5; for (const n of L.un) for (let j = 0; j < 3; j++) this.S.p[n * 3 + j] += u[j] * k; } } for (const w of this.wheels) w.s = 0; }
   get down() { return this.legs.every(l => l.state !== 'up'); }
