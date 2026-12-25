@@ -32,6 +32,7 @@ They describe the code on the branch they are stored in. Features being built el
 | [cars.md](cars.md) | Planner, Downtown; adding a car or test |
 | [ship.md](ship.md) | Simulation, mishaps; adding a failure or camera |
 | [highway.md](highway.md) | Traffic, drivers, pileups, failures; checks and measuring |
+| [sound.md](sound.md) | Sound: what is heard, how it is made, where the recordings come from |
 | [worlds.md](worlds.md) | Maps, terrain, landing places, rescue; adding a place |
 | [rendering.md](rendering.md) | Skins, smoke, sea, quality, warm-up |
 | [replay.md](replay.md) | Recording, tracks, file format, compatibility |
