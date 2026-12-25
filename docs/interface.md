@@ -10,7 +10,7 @@ The look: pink carbon-copy paper, red for things that break something, dark see-
 |---|---|
 | Top left | Mode switch, claim so far (tap it to fold the figures away), the mode's figures, the crew's or rescue's line, the last few claims |
 | Top right | Pause, start over, hide the controls. On an upright phone below each other, so that a claim of eight figures has room |
-| Bottom | The bar, eight places |
+| Bottom | The bar, nine places |
 | Above the bar | One tray at a time on a phone (the speeds may stand beside the tools); on wide screens the cameras stay up beside the others. Messages and, on an upright phone, the camera's caption |
 | Right side, or bottom on an upright phone | The menu |
 
@@ -23,7 +23,12 @@ The look: pink carbon-copy paper, red for things that break something, dark see-
 | 5 | Fly | Rescue | Rescue | Crossing | Test | |
 | 6 | Physics | Ship | Traffic | Train | Edit | |
 | 7 | Replay | Replay | Replay | Replay | Replay | Exit |
-| 8 | More | More | More | More | More | More |
+| 8 | Map | grey | Map | Map | Map | |
+| 9 | More | More | More | More | More | More |
+
+- **Main menu** (`src/ui/home.js`): what comes up first, before any 3D is loaded: mode, vehicle, location, Start. Back to it with the house in the header or *Main menu* under More; the game waits behind it. An address with `?app=` (tests, a change of scenery that starts the page over) goes straight into the mode. The pictures in `src/ui/home/` are taken from the game, 1280 x 720.
+- **Map**: the locations of the mode in a tray, with a line about the one in use. They used to be in the menu, where nobody found them.
+- **Up and down** when the picture is dragged are one switch for every camera (`src/cams/invert.js`, Display): inverted at first, drag up to look down.
 
 A place never moves. What a mode does not have just now is grey or empty.
 
@@ -32,7 +37,7 @@ A place never moves. What a mode does not have just now is grey or empty.
 - **Touch**: the tools in a grid and one line about the chosen one. Switched on it stays on while other trays open; Fail or one of the mode's own trays ends it.
 - **After a crash**: *Start over*, *Watch replay*, *Claim form*, in this order.
 - **Replay**: Pause, timeline, time, Mark; marks; steps; then the bar.
-- **Menu**: Flight, Voyage or Test, Place, All failures, Mid-air collision, Touch tools, Replays, Physics, Display, Help. A mode shows the ones it has, always in this order.
+- **Menu**: Flight, Voyage or Test, All failures, Mid-air collision, Touch tools, Replays, Physics, Display, Help. A mode shows the ones it has, always in this order.
 - What is open is remembered for all modes together (`tl-trays`).
 
 **Planning sheets** (cars, ship) are pink paper with the red start button at the lower right. Only the menu icon is at the top right then.
@@ -48,7 +53,7 @@ bar.panel.add({ id: 'extra', title: 'Extra', note: () => G.extra ? 'On' : '', it
 
 The tray is the same in every mode that uses `src/cams/tray.js`: views in the first row, styles in the second, and below them what the chosen camera can be told. The names of its views stand there; tapping the camera again goes to the next one. The choice is stored. Which camera exists where, and why one is missing: [cameras.md](cameras.md).
 
-After a crash with a rescue, *Claim form* is a button next to *Start over* and *Watch replay* until the scene has calmed down; then the form opens by itself.
+After a crash with a rescue, *Claim form* is a button next to *Start over* and *Watch replay*. The form opens by itself when the rescue is over, because who was saved is part of the outcome. While a rescue runs, a very small *Skip rescue* under the icons at the top right (`bar.skip`) hands it out at once, with the outcome as it stands; put away, the scene goes on behind it. While flying by hand, dragging the picture turns the camera with up and down inverted (menu, Flight); a double tap looks ahead again.
 
 The Rescue camera has three views: Crews (goes by itself to whatever is happening), Press line, Investigators.
 

@@ -109,6 +109,8 @@ function slide(e, k) { const L = e.car.load; for (const c of e.leaves) { if (c.o
 export class TrainRescue extends Rescue {
   constructor(o) { super({ scene: o.scene, world: o.world }); this.world = o.world; this.track = o.line; this.look = o.look; this.bits = o.bits; this.camera = o.camera; }
   watch(crew, t) { for (const e of crew) if (e.load.people.length) { if (e.toll?.S !== e.c.S) e.toll = new CarToll(e); e.toll.step(t); } }
+  /* how it ended for everybody aboard, or how it stands: for the claim form */
+  outcome(crew, fires) { const E = this.evac, L = E?.up ? E.people : crew.flatMap(e => { if (!e.load.people.length) return []; if (e.toll?.S !== e.c.S) e.toll = new CarToll(e); return e.toll.verdict(fires); }), c = h => L.filter(p => p.how === h).length; return { n: L.length, ok: c('ok'), hurt: c('hurt'), lost: c('lost') }; }
   start({ crew, fires, t }) {
     /* the middle of it: where most of the damage lies */
     const shown = crew.filter(e => e.on !== false), train = shown.filter(e => !e.c.thing), bent = train.filter(e => e.c.soft || e.c.free || e.c.shape), main = bent.length ? bent : train.slice(0, 1); /* whatever was on the crossing may lie half a mile back: help goes to the people */ let x = 0, z = 0, n = 0, y = 0; for (const e of main) { const w = 1 + min(9, e.c.S.tears / 60); x += e.c.c[0] * w; z += e.c.c[2] * w; y += e.c.c[1] * w; n += w; } x /= n; z /= n; y /= n; { let b = main[0], d = 1e9; for (const e of main) { const q = hypot(e.c.c[0] - x, e.c.c[2] - z); if (q < d) { d = q; b = e; } } if (d > 14) { x = b.c.c[0]; z = b.c.c[2]; y = b.c.c[1]; } } const cars = shown.filter(e => hypot(e.c.c[0] - x, e.c.c[2] - z) < 230);

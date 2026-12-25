@@ -13,9 +13,10 @@
 //   E.clear(sec) -> nobody is walking in that part of the cabin any more;  E.status() -> caption
 import * as THREE from 'three';
 import { Grid } from './rescue-route.js';
-import { Kit, tapeUV, sheetTexture } from './rescue-models.js';
+import { Kit, tapeUV, sheetTexture, recruits } from './rescue-models.js';
 import { col, box, cyl, pad, hazed } from './debris.js';
 import { wearer } from './people.js';
+import { part } from '../people/figure.js';
 import { Ways, rot } from './ways-out.js';
 import { Gather } from './gather.js'; /* where they go outside */
 import { Duty, rank } from './stewards.js'; /* who opens the doors, and who goes last */
@@ -31,14 +32,10 @@ function figure(P, x, y, z, h, lean) {
   for (let i = 1; i < 10; i++) { const c = L[i], u = c.up, p = c.sp ||= [0, 0, 0], q = c.sq ||= [0, 0, 0, 1], e = J2[i * 2 + 1] / 2, f = J2[i * 2] / 2, sx = sin(e), cx = cos(e), sz = sin(f), cz = cos(f); TQ[0] = sx * cz; TQ[1] = -sx * sz; TQ[2] = cx * sz; TQ[3] = cx * cz; qm(u.sq, TQ, q); const A = rot(u.sq, c.ja), B = rot(q, c.jb); for (let k = 0; k < 3; k++) p[k] = u.sp[k] + A[k] - B[k]; }
 }
 // ---- the light walking figure --------------------------------------------------------------------------------------------------------------
-const LOOKS = { paxA: ['#7a3b46', '#d9a273', '#2a1c14'], paxB: ['#4d6350', '#a86f45', '#141210'], paxC: ['#c9ccc6', '#f0c8a4', '#6b4427'], paxD: ['#2f4d66', '#e6b48c', '#8d8f8f'], paxE: ['#c9a24b', '#6f452b', '#141210'] }, MADE = new Map(), TROUSERS = ['#2a3440', '#3a3a3c', '#54483a'];
-function simple(type, i) {
-  const k = type + i % 3; if (MADE.has(k)) return MADE.get(k); const [coat, skin, hair] = LOOKS[type] || LOOKS.paxD, t = TROUSERS[i % 3], ball = (x, y, z, a, b, c, q, r) => col(new THREE.IcosahedronGeometry(.105, 1).scale(a, b, c).translate(x, y, z), q, r), G = [[pad(0, .06, 0, .22, .44, .37, coat, .06, .8, .1), pad(0, -.19, 0, .23, .16, .31, t, .04), cyl(.01, .3, 0, .045, .05, .1, skin, 6)], [ball(.0, 0, 0, 1, 1.2, .9, skin, .55), ball(-.03, .035, 0, 1, 1.02, .95, hair, .9), box(.105, -.01, 0, .03, .03, .025, skin, .6)]];
-  for (const s of [1, -1]) G.push([cyl(0, 0, 0, .05, .043, .32, coat, 6, 'y', .8)], [cyl(0, 0, 0, .064, .08, .47, t, 6, 'x', .8)], [cyl(.0, 0, 0, .04, .034, .29, i % 2 ? coat : skin, 6, 'x', .8), pad(.17, 0, 0, .1, .04, .07, skin, .015)], [cyl(-.02, .0, 0, .055, .04, .42, t, 6, 'y', .8), pad(.03, -.215, 0, .25, .08, .09, '#1a1512', .02)]); MADE.set(k, G); return G;
-}
 
-/* made while the game loads (prepare), kept for good */ const clothes = (a, t) => { const [c, s, h] = LOOKS[a]; return wearer([c, s, h, TROUSERS[t]], Object.keys(LOOKS).indexOf(a) * 3 + t, 2); };
-export const prepare = () => { for (const a in LOOKS) for (let t = 0; t < 3; t++) { clothes(a, t); simple(a, t); } };
+/* those in one piece, on their feet: kept for good, made while the game loads (prepare). plain: for all of them; full: for the few close by */
+const MADE = new Map(), clothes = who => { let q = MADE.get(who); if (!q) { const F = wearer(who); MADE.set(who, q = { plain: F.map(p => part(p.lod, 2)), full: F.map(p => part(p.lod, 0)) }); } return q; };
+export const prepare = craft => { recruits(); for (const k in craft.sitters) clothes(craft.sitters[k]); };
 const CAPE = ['#c9d2d6', '#d8a24a', '#b7657a'].map((c, i) => [cyl(0, 0, 0, .19, .26, .64, c, 12, 'y', i ? .9 : .35).scale(.72, 1, 1.08).translate(-.03, .02, 0), cyl(0, 0, 0, .09, .19, .08, c, 12, 'y', i ? .9 : .35).scale(.72, 1, 1.08).translate(-.03, .38, 0)]);
 const FAR = [0, -9e3, 0], IDQ = [0, 0, 0, 1], v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 export class Evac {
@@ -170,11 +167,11 @@ export class Evac {
 
   // ---- what there is to see ------------------------------------------------------------------------------------------------------------------
   *build() {
-    const K = this.K = new Kit(true); for (const p of this.people) if (p.P.light) { const G = simple(p.c.type, p.i); p.bones = G.map(g => K.bone('p', g)); if (p.i % 8 === 7) yield; } yield* this.closeUps(K);
+    const K = this.K = new Kit(true); for (const p of this.people) if (p.P.light) { p.look_ = this.craft.sitters?.[p.c.type] ?? 301; p.bones = clothes(p.look_).plain.map(g => K.bone('p', [g])); K.folk.push(p.bones); if (p.i % 8 === 7) yield; } yield* this.closeUps(K);
     for (const e of this.exits) if (e.d && (!e.why || e.why === 'shut' || e.why === 'fire')) this.leaf(e, K); if (this.duty) { this.holes = []; for (let i = 0; i < 4; i++) this.holes.push(K.bone('cut', [box(0, 0, 0, 1.0, 1.35, .02, '#0b0c0c', .95), ...[1, -1].flatMap(s => [box(s * .5, 0, .01, .05, 1.42, .03, '#b8bec0', .3, .9), box(0, s * .69, .01, 1.05, .05, .03, '#b8bec0', .3, .9)])])); this.capes = []; if (!this.R.sea) for (let i = 0, n = min(12, 2 + this.people.filter(p => p.how === 'ok').length >> 1); i < n; i++) this.capes.push(K.bone('cape', CAPE[i % 3])); } yield; if (!K.n) { this.K = null; return; } yield* K.finish(this.scene, this.w); for (let i = 0; i < K.n; i++) K.hide(i); K.flush(0); K.mesh.visible = !this.hidden; this.tris = K.tris;
   }
   /* whoever is right in front of the camera is drawn as fully as the people in their seats; one figure for each set of clothes is enough */
-  *closeUps(K) { const M = this.full = new Map(); for (const p of this.people) { if (!p.P.light) continue; const a = LOOKS[p.c.type] ? p.c.type : 'paxD', k = p.look_ = a + p.i % 3; if (M.has(k)) continue; M.set(k, { bones: clothes(a, p.i % 3).map(g => K.bone('full', g)), p: null }); yield; } }
+  *closeUps(K) { const M = this.full = new Map(); for (const p of this.people) { if (!p.P.light || M.has(p.look_)) continue; const bones = clothes(p.look_).full.map(g => K.bone('full', [g])); K.folk.push(bones); M.set(p.look_, { bones, p: null }); yield; } }
   near_(dt) { const L = this.w.lens?.position, M = this.full; if (!L || !M?.size || (this.nt = (this.nt || 0) - dt) > 0) return; this.nt = .25; const C = []; for (const p of this.people) { if (!p.look_ || p.gone || !p.P.parts[0].sp) continue; const a = p.P.parts[0].sp, d = hypot(a[0] - L.x, a[1] - L.y, a[2] - L.z) - (p.full ? 1.5 : 0); if (d < 11) C.push([d, p]); } C.sort((a, b) => a[0] - b[0]); const on = new Map(); for (const [, p] of C) if (!on.has(p.look_)) { on.set(p.look_, p); if (on.size >= ((this.w.q ?? 1) < .9 ? 5 : 9)) break; } for (const [k, f] of M) { const p = on.get(k) || null; if (f.p === p) continue; if (f.p) f.p.full = null; else for (const b of f.bones) this.K.hide(b); f.p = p; if (p) { p.full = f.bones; for (const b of p.bones) this.K.hide(b); } else for (const b of f.bones) this.K.hide(b); } }
   // the opening is a dark patch that follows the skin; the door itself swings away from it
   leaf(e, K) {

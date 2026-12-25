@@ -77,6 +77,29 @@ over the left rail, so the load must be read from the other side; missing that o
 ### Loads that meet (strays.js)
 Inside its own wagon a load looks after itself (freight-loads.js). What has fallen out meets the loads of other wagons and other wagons themselves in `strays.js`, once a picture. Only things of 60 kg or .42 m and more, and coal; coal does not bother with coal and takes turns. A thing is a rod with round ends, sorted along x to find neighbours; a wagon or container is a row of boxes between its rings, wherever those are still whole. Sheet metal gives way, a wagon in one piece does not. A thing asleep on another wakes when that one leaves. Measured on this machine with phone settings: .2 to .6 ms a picture on average, 3 to 12 ms at worst. `THROUGH=1` with trains.mjs counts what ended up inside something else (26, 5 and 26 things before in three freight wrecks, 5, 0 and 1 after); `APART=1` switches it off for comparison.
 
+### Track that comes apart (track-bits.js, damage.js)
+Rails and sleepers in place are drawn from the line texture; loose ones are things of their own in `track-bits.js`. The rule: **a piece may only leave the texture by becoming a thing** (`pull` for five or three metres of one rail, `lift` for sleepers), and a thing may only be made by leaving the texture. When all are handed out (56 rails and 130 sleepers on a phone, 96 and 240 otherwise) the track stays where it is, bent. So nothing vanishes and the hole matches the heap. Only on a fallen bridge whatever is left over is taken away, because it would hang in the air.
+- They used to vanish for four reasons: a store of 14 rails that was used round and round, only every fifth metre torn out became a piece, sleepers were switched off without a piece, and pieces fell through the ballast because they only knew the field below it. `under(x, z, y, N)` now gives the height of field, bed, deck or platform; bridge parts and stones use it too.
+- A rail is bent on the graphics chip, each slot in its own way, and lies on ten points of that bent shape. Pieces are one more load for `strays.js`, so they meet wagons, cargo and each other. At rest they cost nothing.
+- A missing length is cut out of the rail dot by dot in the shader, not by moving corners. Wires of a fallen mast hang from the next masts and lie on the ground.
+- In the replay: `pose().bits`, eight numbers a piece, blended between two pictures; also in replay files.
+
+### How cars bend, tear and roll
+`RULES` in sim.js and `law`, `tough` in the fleets.
+- What made cars dissolve on flat ground was the earth itself: at the aircraft's values (`q`, `rho`) it pushed back on a single dug-in corner with up to 10 tonnes, more than a seam holds, so every corner that caught was pulled out of its car. Now 70 kPa and little more with speed.
+- Wear (`wear`) is slower, tears run on less (`zip`) and weaken less of what lies ahead (`run`), sheets stretch further (`e`). `tough` lifts the tearing limit but not the bending limit: more warping, not more stiffness.
+- Rolling: a car on its side glided broadside at 100 km/h without turning over, since only friction (.42) held its lower edge. `trip()` lets that edge push a wall of earth: only sideways, only on soil, unevenly along the way. It takes speed away and never adds any.
+- `node docs/tools/measure.mjs [copy of the game] [trains] [n] [kinds]` plays the same crashes and prints sheet in the largest piece, pieces of 5 % and more, tears and degrees rolled. Compare two copies before and after a change; `LAW='{"wear":2e-4,"fb":1.1}'` tries other values. The tools use the real diggable soil since 0.28; without it the cars looked far tougher than they were in the game.
+
+Share of a car's sheet in its largest piece, and cars past 120 degrees, before and after 0.28 (4 runs each):
+
+| | flat, too fast | full speed | mountain bend | off a bridge |
+|---|---|---|---|---|
+| commuter | 25 to 71 %, 40 to 55 % | upright | 69 to 94 %, 42 to 35 % | 37 to 52 %, 30 to 30 % |
+| bullet | 19 to 53 %, 42 to 58 % | 23 to 87 %, 46 to 50 % | 47 to 86 %, 63 to 35 % | 27 to 37 %, 71 to 67 % |
+| light rail | 18 to 83 %, 75 to 33 % | upright | 37 to 85 %, 25 to 0 % | 25 to 40 %, 8 to 17 % |
+| freight | 56 to 63 %, 51 to 60 % | 93 to 93 %, 8 to 4 % | 66 to 70 %, 51 to 58 % | 33 to 52 %, 32 to 17 % |
+
 ### Replays as files (train-file.js)
 Save is in the replay's bar; *Export file* and *Load file* are in the menu under Replays. The train is not stored but built again: `set.plan = { seed, few, list, two }`, with every
 car, load and crossing object made inside `seeded()`. Code that decides which seats, people or loads exist must therefore ask `Math.random()` at that moment and never
@@ -145,7 +168,7 @@ Options a train may set, all optional; without them everything is as for the com
 
 Paint with a roughness below .09 counts as glass and below .03 as an opening. Lamps and shiny surrounds must stay above that.
 
-**Triangles:** a seat stays under 300, small things around 60. People are by far the largest part of a passenger car.
+**Triangles:** a seat stays under 300, small things around 60. People are by far the largest part of a passenger car; `src/people/crowd.js` picks the level of detail for each of them.
 
 ### Freight
 - `consist(n)` draws the wagons: always one absurd load (yacht, pineapple, church organ, garden gnome), always an open hopper, a caboose, two diesels from 14 vehicles on.

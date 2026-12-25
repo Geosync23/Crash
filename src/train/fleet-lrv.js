@@ -36,7 +36,7 @@ const base = (X, D) => {
   const at = door(X, D);
   return {
     id: 'lrv', xs: X, prof: PROF, floor: [9, 13], eaves: 3.0, floorY: .39, dado: 1.02, tone: 2, frames: .9, seat: view,
-    mat: { [K.SIDE]: { ...MAT[K.SIDE], fy: 3.9e4, fb: 6.2e4 } }, law: { zip: 1.8 },
+    mat: { [K.SIDE]: { ...MAT[K.SIDE], fy: 3.9e4, fb: 6.2e4 } }, tough: 1.2, law: { zip: 1.2, run: .92, e: 1.48, wear: 4.2e-4 },
     weak: (i, a) => (at(i) || (i && at(i - 1))) && (a >= 4 && a <= 8 || a >= 14 && a <= 18) ? .68 : 1,
     kind: (i, a) => { const y = (PROF[a][1] + PROF[(a + 1) % NA][1]) / 2; return y > 3.0 ? K.ROOF : i < X.length - 1 && at(i) ? K.SIDE : K.SKIN; },
   };

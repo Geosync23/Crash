@@ -150,7 +150,7 @@ function saloon(J, at, rr, from, to, dir) { // rows of seats, face to face round
       const one = first && s < 0, z = one ? -1.0 : s * (first ? .79 : .87), kind = first ? 'uThrone' : (k++ + (s > 0)) % 6 ? 'uSeat' : 'uSeat2';
       for (const o of first ? one ? [0] : [-.27, .27] : [0]) at(kind, x, F + .43, z + o, yaw, 'side', { hold: 1.8, sd: s });
       for (const o of first ? one ? [0] : [-.27, .27] : [-.24, .24]) {
-        seats++; if (R() < (few ? .12 : first ? .26 : .22)) at('dummy', x, F + .44, z + o, yaw, 'side', { hold: .6, sd: s, who: 'Passenger', loose: true });
+        seats++; if (R() < (few ? .12 : first ? .26 : .22) ) { const up = J.no === 1 && Math.hypot(x + .7, z + o - .62) < .4; /* that seat is the adjuster's: up you get. Nobody is left out, replay files count them */ if (up) at('dummy', x + .1, F + STAND, .1, -1.4, 'floor', { hold: .3, who: 'Passenger', loose: true, stand: true, reach: 0 }); else at('dummy', x, F + .44, z + o, yaw, 'side', { hold: .6, sd: s, who: 'Passenger', loose: true }); }
         else if (R() < .10) at(['laptop', 'mag', 'tsack', 'brief', 'uCup'][R() * 4 | 0] === 'tsack' ? 'brief' : R() < .5 ? 'laptop' : 'mag', x + (back ? -.02 : .02), F + .46, z + o, yaw, 'side', { hold: .1, sd: s, loose: true });
       }
     }

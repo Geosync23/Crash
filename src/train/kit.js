@@ -36,15 +36,16 @@ export class Kit {
     const n = max(1, this.parts.length), W = 256, H = Math.ceil(n * 2 / W); this.T = new Float32Array(W * H * 4); this.tex = new THREE.DataTexture(this.T, W, H, THREE.RGBAFormat, THREE.FloatType); for (const p of this.parts) this.write(p); this.tex.needsUpdate = true; this.dirty = false;
     return this.groups.filter(g => g.I.length || g.J.length).map(g => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(g.P, 3)); q.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(g.N), 4, true)); q.setAttribute('col', new THREE.BufferAttribute(new Uint8Array(g.C), 4, true)); q.setAttribute('uvp', new THREE.Float32BufferAttribute(g.U, 3)); g.main = g.I.length; g.all = g.main + g.J.length; q.setIndex(g.I.concat(g.J)); const m = new THREE.Mesh(q, material); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 3; g.mesh = m; g.c = [0, 1, 2].map(i => (g.lo[i] + g.hi[i]) / 2); g.r = hypot(g.hi[0] - g.lo[0], g.hi[1] - g.lo[1], g.hi[2] - g.lo[2]) / 2 + 4; g.bs = new THREE.Sphere(new THREE.Vector3(...g.c), g.r); g.moved = false; g.P = g.N = g.C = g.U = g.I = g.J = []; return m; });
   }
-  write(p) { const o = p.id * 8, T = this.T; if (!T) return; T[o] = p.x[0]; T[o + 1] = p.x[1]; T[o + 2] = p.x[2]; T[o + 3] = p.gone ? 0 : 1; T[o + 4] = p.q[0]; T[o + 5] = p.q[1]; T[o + 6] = p.q[2]; T[o + 7] = p.q[3]; this.dirty = true; }
+  write(p) { this.stir = (this.stir || 0) + 1; const o = p.id * 8, T = this.T; if (!T) return; T[o] = p.x[0]; T[o + 1] = p.x[1]; T[o + 2] = p.x[2]; T[o + 3] = p.gone ? 0 : 1; T[o + 4] = p.q[0]; T[o + 5] = p.q[1]; T[o + 6] = p.q[2]; T[o + 7] = p.q[3]; this.dirty = true; }
   /* pose of every loose piece, for a replay: get() copies, set() puts them back */
-  pose() { const L = this.parts.filter(p => p.on || p.moved), A = new Float32Array(L.length * 8); L.forEach((p, i) => A.set([p.id, ...p.x, ...p.q], i * 8)); return A; }
-  setPose(A) { const s = new Set(); for (let i = 0; i < A.length; i += 8) { const p = this.parts[A[i]]; p.x = [A[i + 1], A[i + 2], A[i + 3]]; p.q = [A[i + 4], A[i + 5], A[i + 6], A[i + 7]]; s.add(p.id); this.write(p); } for (const p of this.parts) if (p.moved && !s.has(p.id)) { p.x = [...p.c]; p.q = [0, 0, 0, 1]; this.write(p); } }
+  pose() { if (!this.live.length && this.kept && this.stir === this.keptAt) return this.kept; this.keptAt = this.stir; return this.kept = this.pose1(); }
+  pose1() { const L = this.parts.filter(p => p.on || p.moved), A = new Float32Array(L.length * 8); L.forEach((p, i) => A.set([p.id, ...p.x, ...p.q], i * 8)); return A; }
+  setPose(A, B, u = 0) { const s = new Set(); for (let i = 0; i < A.length; i += 8) { const p = this.parts[A[i]], Z = B && B[i] === A[i] ? B : A, f = k => A[i + k] + (Z[i + k] - A[i + k]) * u; p.x = [f(1), f(2), f(3)]; p.q = Z !== A && A[i + 4] * Z[i + 4] + A[i + 5] * Z[i + 5] + A[i + 6] * Z[i + 6] + A[i + 7] * Z[i + 7] > 0 ? V4norm([f(4), f(5), f(6), f(7)]) : [A[i + 4], A[i + 5], A[i + 6], A[i + 7]]; s.add(p.id); this.write(p); } for (const p of this.parts) if (p.moved && !s.has(p.id)) { p.x = [...p.c]; p.q = [0, 0, 0, 1]; this.write(p); } }
   sync() { if (this.dirty && this.tex) { this.tex.needsUpdate = true; this.dirty = false; } }
 
   /* ---------- pieces on the move ---------- */
   loose(id, v = [0, 0, 0], spin = [0, 0, 0]) { const p = this.parts[id]; if (p.gone) return p; if (!p.on) { p.on = p.moved = true; p.rest = 0; this.live.push(p); p.base = [cos(p.a / 2), sin(p.a / 2)]; for (const g of this.groups) if (g.c && hypot(g.c[0] - p.c[0], g.c[2] - p.c[2]) < g.r + 1) g.moved = true; } p.v = V.add(p.v, v); p.w = V.add(p.w, spin); p.rest = 0; return p; }
-  /* boxes with eight corners; ground: { heightN(x, z, N) }, solid: (p, v, r) for decks and walls */
+  /* boxes with eight corners; ground: { heightN(x, z, N, 0, y) }, solid: (p, v, r) for decks and walls */
   step(dt, ground, solid) {
     const N = [0, 1, 0]; for (let q = this.live.length - 1; q >= 0; q--) {
       const p = this.live[q]; const { x, v, w, h } = p, n = min(6, Math.ceil(dt * 120)), e = dt / n; const I = (h[0] ** 2 + h[1] ** 2 + h[2] ** 2) / 3 + .02;
@@ -52,8 +53,8 @@ export class Kit {
         v[1] -= 9.81 * e; const s = hypot(v[0], v[1], v[2]), dr = 1 - min(.5, e * (.02 + s * .0025)); for (let i = 0; i < 3; i++) { v[i] *= dr; x[i] += v[i] * e; w[i] *= 1 - e * .25; }
         const dq = qmul([w[0] * e / 2, w[1] * e / 2, w[2] * e / 2, 0], p.q); p.q = V4norm([p.q[0] + dq[0], p.q[1] + dq[1], p.q[2] + dq[2], p.q[3] + dq[3]]);
         if (solid && s > .5) solid(x, v, min(h[0], h[1], h[2]));
-        const r = hypot(...h), y = ground.heightN(x[0], x[2], N, 0); if (x[1] - r > y + 2) continue; const c = cos(p.a), z = sin(p.a);
-        for (let m = 0; m < 8; m++) { const a = m & 1 ? h[0] : -h[0], b = m & 2 ? h[1] : -h[1], d = m & 4 ? h[2] : -h[2], [rx, ry, rz] = turn(p.q, a * c - d * z, b, a * z + d * c), g = ground.heightN(x[0] + rx, x[2] + rz, N, 0), pen = (g - x[1] - ry) * N[1]; if (pen <= 0) continue;
+        const r = hypot(...h), y = ground.heightN(x[0], x[2], N, 0, x[1]); if (x[1] - r > y + 2) continue; const c = cos(p.a), z = sin(p.a);
+        for (let m = 0; m < 8; m++) { const a = m & 1 ? h[0] : -h[0], b = m & 2 ? h[1] : -h[1], d = m & 4 ? h[2] : -h[2], [rx, ry, rz] = turn(p.q, a * c - d * z, b, a * z + d * c), g = ground.heightN(x[0] + rx, x[2] + rz, N, 0, x[1] + ry), pen = (g - x[1] - ry) * N[1]; if (pen <= 0) continue;
           const ux = v[0] + w[1] * rz - w[2] * ry, uy = v[1] + w[2] * rx - w[0] * rz, uz = v[2] + w[0] * ry - w[1] * rx, vn = ux * N[0] + uy * N[1] + uz * N[2], want = min(pen * 14, 1.6) + (vn < -1.5 ? -vn * .22 : 0) - vn; if (want <= 0) continue;
           const tx = ux - vn * N[0], ty = uy - vn * N[1], tz = uz - vn * N[2], t = hypot(tx, ty, tz) + 1e-6, cx = ry * N[2] - rz * N[1], cy = rz * N[0] - rx * N[2], cz = rx * N[1] - ry * N[0], j = want / (1 + (cx * cx + cy * cy + cz * cz) / I) * .5, f = min(.65 * j, t * .3), jx = N[0] * j - tx / t * f, jy = N[1] * j - ty / t * f, jz = N[2] * j - tz / t * f;
           v[0] += jx; v[1] += jy; v[2] += jz; w[0] += (ry * jz - rz * jy) / I; w[1] += (rz * jx - rx * jz) / I; w[2] += (rx * jy - ry * jx) / I; x[1] += min(.02, pen * .08); }

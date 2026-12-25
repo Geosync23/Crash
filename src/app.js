@@ -1,4 +1,6 @@
-// Chooses between the car hall and the jet, loading each one only when it is first opened.
+// Opens the main menu, and each mode only when it is first wanted.
+import { Home } from './ui/home.js';
+import { barFor } from './ui/bar.js';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), kept = () => { try { return localStorage.getItem('tl-app'); } catch { return null; } }, loaded = {};
 const progress = (f, m) => { $('prog').style.width = f * 100 + '%'; if (m) $('msg').textContent = m; return new Promise(r => setTimeout(r, 16)); };
 let now = null, busy = false;
@@ -17,4 +19,17 @@ async function open(want) {
 new MutationObserver(() => { const b = document.querySelector('[data-app-go][aria-pressed=true]'), n = b?.parentNode; if (n && n.scrollWidth > n.clientWidth) n.scrollLeft = b.offsetLeft - n.offsetLeft - (n.clientWidth - b.offsetWidth) / 2; }).observe(document.querySelector('header nav'), { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
 document.addEventListener('tl-craft', e => { now = Object.keys(AIR).find(k => AIR[k] === e.detail) || now; for (const b of document.querySelectorAll('[data-app-go]')) b.setAttribute('aria-pressed', b.dataset.appGo === now); }); // a replay brought its own aircraft
 document.addEventListener('click', e => { const b = e.target.closest('[data-app-go]'); if (b) { b.blur(); open(b.dataset.appGo); } });
-open(q.get('app') || ((AIR[kept()] || kept() === 'ship' || kept() === 'road' || kept() === 'train') && !document.querySelector(`[data-app-go="${kept()}"]`).hidden ? kept() : 'jet'));
+/* the main menu. It comes first; an address that names a mode (?app=, a change of scenery that starts the page over, the tests) goes straight in */
+const PRE = { cars: '', jet: 'j-', ship: 's-', road: 'r-', train: 't-' }, nameOf = w => AIR[w] ? 'jet' : w;
+const wake = () => { for (const k in loaded) loaded[k].active(k === nameOf(now)); };
+const home = new Home({
+  ask: () => { if (busy || !$('load').hidden) return; for (const k in loaded) loaded[k].active(false); home.open(now); }, back: () => { home.close(); wake(); },
+  async go(want, picks, keep) {
+    if (busy) return; const name = nameOf(want), here = loaded[name], bar = here && barFor(PRE[name]);
+    if (!here) { keep(); home.close(); await open(want); wake(); return; }
+    if (name === 'train') { const read = k => { try { return JSON.parse(localStorage.getItem('tl-train-' + k)); } catch { return null; } }, same = (read('kind') ?? 'commuter') === picks.kind && bar.o.places.get() === picks.place; keep(); if (!same) { $('load').hidden = false; await progress(.02, 'Shunting'); location.replace(location.pathname + '?app=train' + (q.has('q') ? '&q=' + q.get('q') : '')); return; } }
+    home.close(); await open(want); if (nameOf(now) !== name) return; wake(); if (picks.cond) document.querySelector(`#r-root [data-cond="${picks.cond}"]`)?.click();
+    if (picks.place && bar.o.places && bar.o.places.get() !== picks.place) { await bar.o.places.set(picks.place); bar.refresh(); } else if (name === 'cars') bar.o.back(); else bar.o.again();
+  } });
+document.addEventListener('tl-home', () => home.o.ask());
+if (q.has('app') || q.has('manual')) { open(q.get('app') || 'jet').then(() => { if (!q.has('manual')) try { history.replaceState(null, '', location.pathname + (q.has('q') ? '?q=' + q.get('q') : '')); } catch { } }); /* opened again, the menu comes first */ } else { document.body.dataset.app = ''; $('load').hidden = true; home.open(); }

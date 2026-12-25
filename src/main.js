@@ -13,6 +13,7 @@ import { Sparks, Smoke, GlassSet, Chunks, TriGrid } from './fx.js';
 import { Pacer, LONG, ASKED } from './pace.js';
 import { Bar } from './ui/bar.js';
 import { MISHAPS, TOOLS, Mischief } from './car-mishaps.js';
+import { flip } from './cams/invert.js';
 
 const $ = id => document.getElementById(id), rr = (a, b) => a + (b - a) * Math.random(), clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t;
 const money = n => '$' + Math.round(n).toLocaleString('en-US'), D = Math.PI / 180, MPH = 2.23694, KPH = 3.6;
@@ -313,13 +314,13 @@ function controls_() {
   mischief = new Mischief({ G, rep, sparks, rr, get W() { return W; }, camera: () => stage.camera, work: f => { G.energy -= kinetic(); f(); G.energy += kinetic(); }, claim, detonate, dropWheel, breakPane, detach, dropAtt });
   bar = new Bar($('cars'), {
     p: '', store, active: () => app.on, go: start, back,
+    places: { list: () => [['hall', 'Test hall', 'A clean floor and a wall that does not move.'], ['town', 'Downtown', 'Corners, shop windows, other people.']], get: () => G.town ? 'town' : 'hall', set: async id => { if (rep.on) leave(); if (G.mode === 'run') back(); await goPlace(id); } },
     five: { id: 'test', word: 'Test', icon: 'test', tray: '<h3>Run another test</h3><div class="strip" id="tests2" role="group" aria-label="Tests"></div>' }, six: { id: 'edit', word: 'Edit', icon: 'edit', act: back },
     touch: { tools: TOOLS, set: id => { G.tool = id; }, on: on => { $('view').style.cursor = on ? 'crosshair' : ''; if (on && !cams.free) setCam('orbit'); } },
     fails: { list: () => MISHAPS, quick: MISHAPS.map(f => f.id), fire: k => { if (!mischief.fire(k)) note('Not now.'); ui(); }, state: k => ({ off: G.mode !== 'run' || rep.on || !mischief.can(k) }) },
     pause: toggle, again, watch, leave, report: () => report(), ts: pickTs, step: n => frames.step(n), camera: () => { const m = IDS[(IDS.indexOf(G.cam) + 1) % IDS.length]; setCam(m, cams.view(m)); },
     keys: { x: () => detonate(), t: () => { if (cams.free) cams.setTrack(!cams.track); } }, plan: { delete: () => $('del')?.click(), backspace: () => $('del')?.click() }, help: [['X', 'Detonate'], ['Delete', 'Remove what is selected while planning'], ['Escape', 'From a test back to planning']] });
-  bar.panel.add({ id: 'place', title: 'Place', note: () => G.town ? 'Downtown' : 'Test hall', items: [{ kind: 'choice', label: 'Where it happens', hint: 'Going elsewhere ends the test that is running.', list: () => [['hall', 'Test hall'], ['town', 'Downtown']], get: () => G.town ? 'town' : 'hall', set: async id => { if (rep.on) leave(); if (G.mode === 'run') back(); await goPlace(id); bar.panel.refresh(); } }] })
-    .add({ id: 'start', title: 'Test', note: () => tests_()[G.test]?.[0] || 'Your own', items: [{ kind: 'choice', label: 'Set-up', list: () => tests_().map(([n], i) => [i, n]), get: () => G.test, set: i => { pickTest(i); } }, { kind: 'switch', label: 'Seat belts', hint: 'From the next run on.', get: () => G.belts, set: on => { G.belts = on; $('belts').setAttribute('aria-pressed', on); save(); } }] })
+  bar.panel.add({ id: 'start', title: 'Test', note: () => tests_()[G.test]?.[0] || 'Your own', items: [{ kind: 'choice', label: 'Set-up', list: () => tests_().map(([n], i) => [i, n]), get: () => G.test, set: i => { pickTest(i); } }, { kind: 'switch', label: 'Seat belts', hint: 'From the next run on.', get: () => G.belts, set: on => { G.belts = on; $('belts').setAttribute('aria-pressed', on); save(); } }] })
     .add({ id: 'replays', title: 'Replays', items: [{ kind: 'text', text: () => rep.on ? 'Playing back this crash.' : G.mode === 'run' && rep.ready ? 'This test is being recorded.' : 'Nothing recorded yet.' }, { kind: 'buttons', label: 'This crash', hint: 'Car tests cannot be saved to a file yet.', list: () => [{ id: 'watch', text: rep.on ? 'Exit' : 'Watch replay', off: G.mode !== 'run' || !rep.ready }], pick: () => { rep.on ? leave() : watch(); if (innerWidth < 900) bar.panel.close(); } }] })
     .add({ id: 'look', title: 'Display', items: [{ kind: 'choice', label: 'Units', list: () => [['mph', 'mph'], ['kph', 'km/h']], get: () => G.unit, set: v => { G.unit = v; store.set('unit', v); ui(); } }] });
 }
@@ -347,7 +348,7 @@ async function goPlace(id, first) {
 export async function boot() {
   const keys = Object.keys(CARS), msg = $('msg'), meter = $('prog'); const paint = () => new Promise(r => setTimeout(r, 20));
   try { stage = new Stage($('view')); } catch (e) { msg.textContent = 'This needs WebGL 2, which this browser has switched off.'; console.error(e); return; }
-  W = new World(); if (!new URLSearchParams(location.search).has('js')) attach(W); sparks = new Sparks(stage.scene); smoke = new Smoke(stage.scene); chunks = new Chunks(stage.scene); pointer($('view')); controls = new OrbitControls(stage.camera, $('view')); controls.enableDamping = true; controls.maxPolarAngle = 1.53; controls.minDistance = 2.5; controls.maxDistance = 48; makeOverlay();
+  W = new World(); if (!new URLSearchParams(location.search).has('js')) attach(W); sparks = new Sparks(stage.scene); smoke = new Smoke(stage.scene); chunks = new Chunks(stage.scene); pointer($('view')); controls = flip(new OrbitControls(stage.camera, $('view'))); controls.enableDamping = true; controls.maxPolarAngle = 1.53; controls.minDistance = 2.5; controls.maxDistance = 48; makeOverlay();
   rep = new Replay({ G, W, stage, sparks, smoke, chunks, onRewind: () => { $('feed').innerHTML = ''; } }); chunks.tap = (i, a, b, c) => rep.on || rep.ev.push([W.time, () => chunks.look(i, a, b, c)]);
   for (let i = 0; i < keys.length; i++) { msg.textContent = `Building ${CARS[keys[i]].name}`; meter.style.width = `${(i + .5) / keys.length * 100}%`; await paint(); template(keys[i], CARS[keys[i]]); } meter.style.width = '100%'; msg.textContent = 'Fuelling'; await paint();
   const s = store.get('scene', null); G.test = 0; G.items = TESTS[0][1](); if (s && Array.isArray(s.items) && s.items.length && s.items.every(o => (o.t === 'car' ? CARS : PROPS)[o.key])) { G.items = s.items.map(o => ({ ...o })); G.belts = s.belts !== false; G.test = s.test ?? -1; }

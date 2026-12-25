@@ -18,7 +18,7 @@ export class Panel {
     this.root = root; this.order = order;
     this.sections = []; this.unfolded = new Set(['start']); this.solo = null; this.button = button; this.live = [];
     const p = this.el = el('aside', 'sheet side'); p.id = id; p.hidden = true; p.setAttribute('aria-label', 'Menu');
-    const top = el('div', 'side-top'); this.title = el('h2', '', 'Menu'); const x = el('button', 'side-x', 'Close'); x.addEventListener('click', () => this.close()); top.append(this.title, x);
+    const top = el('div', 'side-top'); this.title = el('h2', '', 'Menu'); this.lead = el('button', 'side-x', ''); this.lead.addEventListener('click', () => this.first?.[1]()); const x = el('button', 'side-x', 'Close'); x.addEventListener('click', () => this.close()); top.append(this.title, this.lead, x);
     this.body = el('div', 'side-body'); p.append(top, this.body); root.append(p); button.addEventListener('click', () => p.hidden || this.solo ? this.open() : this.close());
     for (const k of ['pointerdown', 'wheel']) p.addEventListener(k, e => e.stopPropagation());
   }
@@ -28,7 +28,7 @@ export class Panel {
   close() { this.el.hidden = true; this.solo = null; this.root.classList.remove('side-open'); this.button.setAttribute('aria-expanded', 'false'); this.onstate?.(); }
   fill(s, body) { const keep = this.live; this.live = []; body.replaceChildren(...(typeof s.items === 'function' ? s.items() : s.items).map(i => this.item(i))); s.live = this.live; this.live = keep; s.was = s.key?.(); s.body = body; for (const f of s.live) f(); }
   draw() {
-    for (const s of this.sections) s.live = null; const one = this.solo && this.sections.find(q => q.id === this.solo); this.title.textContent = one ? one.title : 'Menu'; this.body.scrollTop = 0;
+    for (const s of this.sections) s.live = null; const one = this.solo && this.sections.find(q => q.id === this.solo); this.title.textContent = one ? one.title : 'Menu'; this.lead.hidden = !!one || !this.first; this.lead.textContent = this.first?.[0] || ''; this.body.scrollTop = 0;
     if (one) { const b = el('div'); this.body.replaceChildren(b); this.fill(one, b); return; }
     this.body.replaceChildren(...this.sections.map(s => { const open = this.unfolded.has(s.id), f = fold(s.title, open, (on, body) => { if (on) { this.unfolded.add(s.id); this.fill(s, body); } else { this.unfolded.delete(s.id); s.live = null; body.replaceChildren(); } }); f.box.dataset.sec = s.id; s.noteEl = f.note; if (open) this.fill(s, f.body); return f.box; })); this.refresh();
   }
