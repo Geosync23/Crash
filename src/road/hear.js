@@ -1,0 +1,14 @@
+/* What the highway tells the sound engine, once per picture (src/sound). It reads and changes nothing */
+import { Live } from '../sound/live.js'; import { hooked, sirens } from '../sound/ears.js';
+const FAM = ['crash', 'pane', 'body', 'blast', 'debris', 'earth', 'tear', 'glass', 'rivet', 'plate', 'heavy', 'soft', 'road', 'car', 'truck', 'skid', 'skids', 'grind2', 'horn', 'alarm', 'fire', 'burn', 'siren0', 'siren1'], WN = 10, LANE = 1, BODY = 2;
+export class RoadEars {
+  /* get() -> { S, G, tape, rescue, camera } */
+  constructor(get) { this.get = get; this.ev = []; this.was = null; this.glass = 0; this.heard = -1; this.up = new Float32Array(2000).fill(1); this.now = () => this.get().S.time; this.snd = new Live({ scene: 'road', active: () => get().G.active, only: FAM }); this.snd.extra = E => { const { rescue, tape, S } = get(); sirens(E, tape?.on ? null : rescue, S.time); }; }
+  frame(moved) {
+    const { S, G, tape, camera } = this.get(), s = this.snd; if (!s.on || !S) { this.ev.length = 0; return; } const ts = G.tsUser === '0' ? 0 : G.ts, cam = camera.position.toArray(); if (tape?.on) { s.again(tape.t, cam, tape.hold || tape.done ? 0 : ts, 0); return; } if (!moved) { if (!ts) s.rest(); return; }
+    if (this.was !== S || S.time < this.heard) { this.was = S; this.ev.length = 0; this.glass = S.glass; this.heard = S.time - moved; s.reset(); hooked(S, this); }
+    const ev = this.ev, P = S.P, V = S.V, near = []; this.ev = []; let sk = 0, sc = 0; for (const q of S.impacts || []) if (q.t > this.heard && Math.hypot(q.x - cam[0], q.z - cam[2]) < 260) ev.push([q.t, 'hit', q.x, q.y, q.z, q.e, q.dv]); this.heard = S.time; if (S.glass > this.glass) ev.push([S.time, 'glass', S.glass - this.glass]); this.glass = S.glass;
+    for (let i = 0; i < S.NV; i++) { const m = S.mode[i]; if (!m) continue; const a = i * 3, d = Math.hypot(P[a] - cam[0], P[a + 1] - cam[1], P[a + 2] - cam[2]); if (d > 150) continue; near.push([d, m === LANE ? Math.abs(S.spd[i]) : Math.hypot(V[a], V[a + 2]), S.mass[i] || 1500]); { /* it falls onto its side or its roof: a slam of its own, as heavy as it is */ const u = S.R[i * 9 + 4], o = this.up[i]; for (const e of [.45, -.55]) if (m === BODY && o > e && u <= e && S.P[a + 1] - S.cg[a + 1] < 1e4) ev.push([S.time, 'hit', P[a], P[a + 1], P[a + 2], (S.mass[i] || 1500) * 75, 3]); this.up[i] = u; } if (m === BODY) { let k = 0; for (let w = 0; w < S.nw[i]; w++) k = Math.max(k, S.skid[i * WN + w] || 0); if (k > 2) sk += Math.min(1, k / 12) * Math.min(1, 25 / Math.max(12, d)); /* bodywork on the road */ if (S.R[i * 9 + 4] < .55) sc += Math.min(1, Math.hypot(V[a], V[a + 2]) / 14) * Math.min(1.6, Math.sqrt(S.mass[i] / 3000)) * Math.min(1, 25 / Math.max(12, d)); } }
+    near.sort((a, b) => a[0] - b[0]); near.length = Math.min(near.length, 5); s.tick({ t: S.time, cam, near, sk, sc, fires: S.fires.reduce((n, f) => n + (f.on && !f.out ? 1 : 0), 0) }, ev, ts);
+  }
+}

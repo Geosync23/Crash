@@ -32,6 +32,7 @@ import { pack, unpack, can } from './road-file.js';
 import { exportFile } from '../jet/tape-file.js';
 import { Pacer } from '../pace.js';
 import { gfx } from '../gfx.js';
+import { RoadEars } from './hear.js';
 import { Screen } from '../screen.js';
 import { flip, look as turn } from '../cams/invert.js';
 
@@ -130,12 +131,13 @@ function glow() { let k = 0; const b = G.boom; for (const l of flash) l.intensit
 /* ---- the loop ----------------------------------------------------------------------------------------------------------------------------- */
 const poses = new Float64Array(2000).fill(-1), park = () => PLACES.find(z => z.key === G.zone)?.x ?? 10;
 const pacer = new Pacer(); let last = 0, lag = 0, mean = .017; function frame(now) { requestAnimationFrame(frame); if (!G.active) { last = now; return; } if (!view.due(now)) return; const raw = min(view.most(G.tsUser !== 'auto'), (now - last) / 1000 || .016); last = now; /* the clock of the page jitters by a frame now and then; the traffic should not */ mean = abs(raw - mean) > .012 ? raw : lerp(mean, raw, .12); const t0 = performance.now(); tick(mean); const js = performance.now() - t0; G.js = lerp(G.js || js, js, .05); view.quiet = manual; view.keepUp(raw, G.js / 1000); }
+const ears = new RoadEars(() => ({ S, G, tape, rescue, camera }));
 export function tick(rt) {
   G.real += rt; G.rt = rt; const want = speed(); let moved = 0; G.ts = G.tsUser === '0' ? 0 : want < G.ts ? want : lerp(G.ts, want, 1 - exp(-rt * 7)); if (abs(G.ts - want) < want * .03) G.ts = want;
   if (tape.on) { const t = tape.want !== undefined ? tape.want : tape.t + (tape.hold ? 0 : rt * G.ts), jump = tape.want !== undefined; tape.want = undefined; if (t !== tape.t || jump) { const b = tape.t; moved = tape.seek(t); replayFx(b, tape.t); } if (tape.done && !tape.hold && G.tsUser !== '0') { G.lastTs = G.tsUser; setTs('0'); } }
   else { /* evenly slower rather than jerking: never more simulation than the frame can carry */
     pacer.free = manual && !G.paced; G.acc += pacer.next(rt, G.ts, H, view.asked(G.tsUser !== 'auto')); G.held = pacer.k < .94; const t0 = performance.now(); let n = 0; while (G.acc >= H - 1e-9 && n < 16) { G.acc -= H; S.once(); loose.step(H); folk.step(H); if (n % 2 === 0 || S.closing > 10) skids.feed(S); tape.tick(); n++; } if (G.acc > H * 3) G.acc %= H; moved = n * H; pacer.done(n, performance.now() - t0); if (n) { events(); effects(moved); smoke.advance(moved); sparks.step(moved); } G.quiet += rt; helpTick(moved); }
-  rescue?.pause(tape.on); folk.raw = tape.on; if (rescue?.active) rescue.pose(S.time); /* a replay shows the crash, not the clean-up */ G.shake *= exp(-max(0, moved) * 2 - rt * .8); director(); W.sky.mesh.material.uniforms; cams.update(); draw(rt); }
+  rescue?.pause(tape.on); folk.raw = tape.on; if (rescue?.active) rescue.pose(S.time); /* a replay shows the crash, not the clean-up */ G.shake *= exp(-max(0, moved) * 2 - rt * .8); director(); W.sky.mesh.material.uniforms; cams.update(); ears.frame(moved); draw(rt); }
 const step = () => tape.on ? 0 : clamp(H - G.acc, 0, H);
 /* replayed smoke and sparks: those recorded between then and now */
 function replayFx(a, b) { if (b < a - .001 || b > a + 1) { smoke.clear(); sparks.clear(); G.sm = lower(tape.puffs, max(tape.zero, b - 4)); G.sk = lower(tape.sparks, b); let t = max(tape.zero, b - 4); while (t < b) { const u = min(b, t + .1); feedPuffs(u); smoke.advance(u - t); t = u; } return; } feedPuffs(b); smoke.advance(b - a); while (G.sk < tape.sparks.length && tape.sparks[G.sk][0] <= b) { const q = tape.sparks[G.sk++]; if (q[0] > a) RoadSparks.prototype.add.call(sparks, ...q.slice(1)); } sparks.step(b - a); }
@@ -166,7 +168,7 @@ function controls_() {
     pause: toggle, again: startOver, watch, leave, report, save: saveTape, ts: pickTs, step: n => frames.step(n), camera: () => { const L = IDS.filter(i => i !== 'rescue' || rescue?.active), k = L[(L.indexOf(G.cam) + 1) % L.length]; setCam(k, viewOf(k)); },
     keys: { t: () => { if (G.cam === 'orbit') { cams.setTrack(!cams.track); ui(); } } } });
   bar.panel.add({ id: 'replays', title: 'Replays', items: [{ kind: 'text', text: () => tape.on ? 'Playing back this pile-up.' : tape.ready ? 'The road is being recorded.' : 'Nothing recorded yet.' }, { kind: 'buttons', label: 'This crash', list: () => [{ id: 'watch', text: tape.on ? 'Exit' : 'Watch replay', off: !tape.ready }, { id: 'save', text: 'Export file', off: !tape.ready }, { id: 'open', text: 'Load file' }], pick: id => { if (id === 'watch') { tape.on ? leave() : watch(); if (innerWidth < 900) bar.panel.close(); } if (id === 'save') saveTape(); if (id === 'open') $('file').click(); } }] })
-    .add(gfx.section(() => view)).add({ id: 'look', title: 'Display', items: [] });
+    .add(gfx.section(() => view)).add(ears.snd.menu()).add({ id: 'look', title: 'Display', items: [] });
 }
 let hudT = 0, noteT; function note(s) { const n = $('note'); n.textContent = s; n.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => n.hidden = true, 3600); }
 function hud() { if (G.real - hudT < .1) return; hudT = G.real; let c, inv, cnt = S.count, gls = S.glass, len = S.scene?.n ? S.scene.x1 - S.scene.x0 : 0; if (tape.on) { const q = tape.num || []; c = q[0] || 0; inv = q[1] || 0; cnt = q[2] || 0; gls = q[3] || 0; len = q[4] || 0; const t = tape.t - (G.first?.t ?? tape.zero); if (!tape.hold) $('scrub').value = tape.t; $('clock').textContent = `${t < 0 ? '\u2212' : '+'}${abs(t).toFixed(2)} s`; } else { G.cost = bill(); G.shown = abs(G.cost - G.shown) < 300 ? G.cost : lerp(G.shown, G.cost, .3); c = G.shown; inv = S.involved; }
@@ -218,6 +220,6 @@ export async function boot(progress) {
   stage(cv); tend.on = true; setMap(mapOf(G.zone)); W = new Highway(R3, scene, { quality: LOOKS() }); await W.build((f, m) => progress(f, m)); smoke = new RoadSmoke(scene, W.fogColor, SIZE.smoke); smoke.tap = e => { if (!tape.on && tape.puffs.length < 60000) tape.puffs.push({ ...e, t0: S.time }); }; sparks = new RoadSparks(scene, QL < .9 ? 2000 : 5000); { const A = sparks.add; sparks.add = function (...q) { if (!tape.on && !this.inner && tape.sparks.length < 60000) tape.sparks.push([S.time, ...q]); return A.apply(this, q); }; } crumbs = new Crumbs(scene, W.haze, SIZE.crumbs); skids = new Skids(scene, W.haze, SIZE.skids); things = new Things(scene, W.haze);
   tape = new Tape({ S: () => S, loose: () => loose, folk: () => folk, lights, numbers: () => [G.cost, S.involved, S.count, S.glass, S.scene?.n ? S.scene.x1 - S.scene.x0 : 0] }); cams = new Cams(camera, controls, () => ({ S, tape, W, hero: G.hero, touching: bar.touching && !tape.on, ask: take => { const a = !!G.ask; if (take) G.ask = false; return a; }, real: G.real, rt: G.rt || .016, now: S.time, slow: G.ts, lag: step(), shake: G.shake, rescue }));
   await progress(.92, 'Letting everyone out of work'); wire(); fresh(); setCam('auto', viewOf('auto')); view.start(); tick(.016); warm(); cams.rehearse(); cams.update(); await progress(1, 'Merging');
-  if (manual) window.__road = { gfx, view, G, tick, fail, tap, under, watch, leave, setCam, setTs, fresh, report, help, store, camera, controls, scene, R3, THREE, cams, tape, X, bar, get S() { return S; }, get V() { return V; }, get W() { return W; }, get loose() { return loose; }, ready: () => V.ready?.(), saveTape, openTape, visit, get folk() { return folk; }, get rescue() { return rescue; }, crumbs, skids, smoke, sparks }; else requestAnimationFrame(frame);
+  if (manual) window.__road = { ears, gfx, view, G, tick, fail, tap, under, watch, leave, setCam, setTs, fresh, report, help, store, camera, controls, scene, R3, THREE, cams, tape, X, bar, get S() { return S; }, get V() { return V; }, get W() { return W; }, get loose() { return loose; }, ready: () => V.ready?.(), saveTape, openTape, visit, get folk() { return folk; }, get rescue() { return rescue; }, crumbs, skids, smoke, sparks }; else requestAnimationFrame(frame);
 }
-export function active(on) { G.active = on; if (on && R3) resize(); }
+export function active(on) { G.active = on; if (!on) ears.snd.rest(); if (on && R3) resize(); }
