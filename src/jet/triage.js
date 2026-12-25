@@ -37,8 +37,9 @@ export class Toll {
     const { c } = m, P = this.S.p, o = c.a[0] * 3, x = c.on ? c.p[0] : P[o], y = c.on ? c.p[1] : P[o + 1], z = c.on ? c.p[2] : P[o + 2]; if (fires) for (const f of fires) if (!f.out && f.kg > .5 && hypot(f.x - x, f.z - z) < 2.2) { m.burn += dt * .02; break; }
     if (w?.sea?.level && w.base(x, z) < -1 && y + .35 < w.sea.level(x, z)) m.wet += dt; else m.wet = max(0, m.wet - dt * .5);
   }
+  /* the speed at which somebody came loose counts little: what stops them is a jolt of its own and is in m.g already */
   harm(m, fires = []) { const { c } = m, { dmg, edgeN } = this.S; let d = 0; for (const n of c.watch) d += min(1, dmg[n]) + .5 * min(1, edgeN[n]); d /= c.watch.length; const p = c.on ? c.p : [0, 1, 2].map(k => this.S.p[c.a[0] * 3 + k]), hot = fires.some(f => !f.out && f.kg > .5 && hypot(f.x - p[0], f.z - p[2]) < 2.2);
-    return max(0, m.g - 16) / 75 + max(0, d - .55) * .36 + (m.out && !m.aloft ? .1 + min(.3, (m.v0 || 0) / 260) : 0) + (m.hurt || c.man?.hurt ? .52 : 0) + max(hot ? .35 : 0, min(1.2, m.burn || 0)) + max(0, (m.smoke || 0) - 60) / 160 + max(0, (m.wet || 0) - 50) / 60 + (hash(m.i + this.seed) - .5) * .3; }
+    return max(0, m.g - 16) / 75 + max(0, d - .55) * .36 + (m.out && !m.aloft ? .1 + min(.15, (m.v0 || 0) / 520) : 0) + (m.hurt || c.man?.hurt ? .52 : 0) + max(hot ? .35 : 0, min(1.2, m.burn || 0)) + max(0, (m.smoke || 0) - 60) / 160 + max(0, (m.wet || 0) - 50) / 60 + (hash(m.i + this.seed) - .5) * .44; }
   state(m, fires, x = this.harm(m, fires)) { const t = this.now; return x >= .95 ? 'dead' : max(m.until || 0, m.faint || 0) > t ? 'unconscious' : x >= .36 ? 'hurt' : (m.dazed || 0) > t ? 'dazed' : 'ok'; }
   /* for the claim form: how many left on their own feet */
   /* how it ended, or how it stands if the rescue is skipped: everybody is in one of the three */

@@ -50,7 +50,7 @@ const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a
 // P.held: hold on in the pose given by c.hq (a turn against the part above); P.limp: nobody is holding on (cabin-crew.js)
 // joints: impulses that hold each socket together, muscle tone that fades once the body is loose, and limits on bending
 export function joints(people, dt) {
-  for (const P of people) { if (!P.live || P.asleep) continue; const loose = P.body.on; let fast = 0;
+  for (const P of people) { if (!P.live || P.asleep || !P.body.on) continue; /* belted in: posture.js */ const loose = P.body.on; let fast = 0;
     for (let it = 0; it < 5; it++) for (const c of P.parts) { const u = c.up; if (!u) continue; const fixed = !u.on, uq = u.q, cq = c.q, ja = c.ja, jb = c.jb, uv = u.v, uw = u.w, cv = c.v, cw = c.w;
       let x = uq[0], y = uq[1], z = uq[2], w = uq[3], p = 2 * (y * ja[2] - z * ja[1]), q = 2 * (z * ja[0] - x * ja[2]), r = 2 * (x * ja[1] - y * ja[0]); const a0 = ja[0] + w * p + y * r - z * q, a1 = ja[1] + w * q + z * p - x * r, a2 = ja[2] + w * r + x * q - y * p;
       x = cq[0]; y = cq[1]; z = cq[2]; w = cq[3]; p = 2 * (y * jb[2] - z * jb[1]); q = 2 * (z * jb[0] - x * jb[2]); r = 2 * (x * jb[1] - y * jb[0]); const b0 = jb[0] + w * p + y * r - z * q, b1 = jb[1] + w * q + z * p - x * r, b2 = jb[2] + w * r + x * q - y * p;
