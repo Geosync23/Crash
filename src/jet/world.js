@@ -508,7 +508,7 @@ export class World {
   // whatever meets a mountain higher up than the aircraft still finds it there.
   over(x, y, z) { return y > this.lid[(this.two && !this.home(x, z) ? 4096 : 0) + ((z >> 6 & 63) << 6) + (x >> 6 & 63)]; }
   /* for the compiled ground probe (fast.js); easy: anything below 40 m is a field, unless it is in the one tile with an airfield or town */
-  get field() { return { H: this.H, HA: this.HA, lid: this.lid, soil: this.soil, two: this.two, easy: !this.def.kind && !this.land && MAPN !== 2 && !WILD }; }
+  get field() { if (this.heightN !== World.prototype.heightN || this.over !== World.prototype.over) return null; /* the railway has a ground of its own */ return { H: this.H, HA: this.HA, lid: this.lid, soil: this.soil, two: this.two, easy: !this.def.kind && !this.land && MAPN !== 2 && !WILD }; }
   // is this spot in the one tile that has the airfield, town or island?
   home(x, z) { return x >= -2048 && x < 2048 && z >= -2048 && z < 2048; }
   at(H, x, z) {
