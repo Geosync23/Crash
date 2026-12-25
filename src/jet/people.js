@@ -45,7 +45,7 @@ export function populate(L, kinds = 12) { /* kinds: how many different passenger
 }
 const rot = (q, v) => { const [x, y, z, w] = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a]; };
 const X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const hang = c => { const u = c.up, a = rot(u.q, c.ja), b = rot(u.q, c.jb); for (let k = 0; k < 3; k++) c.p[k] = u.p[k] + a[k] - b[k]; for (let k = 0; k < 4; k++) c.q[k] = u.q[k]; };
+export const hang = c => { const u = c.up; const q = c.sit ? qmul(c.person.body.q, c.sit) : u.q, a = rot(u.q, c.ja), b = rot(q, c.jb); for (let k = 0; k < 3; k++) c.p[k] = u.p[k] + a[k] - b[k]; for (let k = 0; k < 4; k++) c.q[k] = q[k]; }; /* c.sit: how this limb lies in the seat (posture.js) */
 const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 // P.held: hold on in the pose given by c.hq (a turn against the part above); P.limp: nobody is holding on (cabin-crew.js)
 // joints: impulses that hold each socket together, muscle tone that fades once the body is loose, and limits on bending
