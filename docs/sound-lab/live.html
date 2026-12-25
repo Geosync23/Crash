@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Total Loss sound test</title>
+<meta name="claude:search" content="A sound test for the crash simulator Total Loss. Three filmed crashes (aircraft, train, highway) play without a soundtrack; a live sound engine makes every sound at that moment from the physics. Pick a crash, play it, and change the speed down to a tenth while it runs.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Ysabeau:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}body{margin:0;min-height:100vh;background:#090707;color:#fff;font:500 18px/1.45 Ysabeau,sans-serif;overflow-x:clip}main{max-width:1100px;margin:auto;padding:20px 16px 40px}
+h1{font-size:clamp(32px,7vw,48px);line-height:1.05;font-weight:800;margin:0 0 6px}p{margin:0 0 16px;max-width:60ch;color:#d8d0cc}
+#film{position:relative;margin:0 -16px;background:#000;aspect-ratio:16/9}video{width:100%;height:100%;display:block}#go{position:absolute;inset:0;width:100%;background:rgba(9,7,7,.35);font-size:28px;border:0}
+.row{display:flex;gap:6px;margin-top:12px}.row button{flex:1}button{min-height:54px;border:0;border-radius:0;background:#2a2321;color:#fff;font:700 18px Ysabeau,sans-serif;cursor:pointer;padding:0 6px}button[aria-pressed=true]{background:#e5231b}button:focus-visible{outline:3px solid #fff;outline-offset:2px}h2{font-size:19px;margin:20px 0 -4px}#n{margin-top:18px;font-size:16px;font-variant-numeric:tabular-nums}
+</style></head><body><main>
+<h1>Total Loss sound test</h1><p>The films are silent. Every sound is made live, from what the physics did.</p>
+<div id="film"><video id="v" muted playsinline preload="auto"></video><button id="go">Play</button></div>
+<h2>Crash</h2><div class="row" id="crash"><button data-c="aircraft" aria-pressed="true">Aircraft</button><button data-c="train" aria-pressed="false">Train</button><button data-c="road" aria-pressed="false">Highway</button></div>
+<h2>Speed</h2><div class="row" id="speed"><button data-s="1" aria-pressed="true">1x</button><button data-s="0.5" aria-pressed="false">1/2</button><button data-s="0.25" aria-pressed="false">1/4</button><button data-s="0.1" aria-pressed="false">1/10</button></div>
+<div class="row"><button id="pause">Pause</button><button id="again">Start over</button></div>
+<div id="n" role="status">Ready</div>
+</main>
+<script type="module">
+import { Sound } from './engine.js'; import { SCENES } from './scenes.js';
+const $ = i => document.getElementById(i), v = $('v'), logs = {}; let E, Z, L, name = 'aircraft', speed = 1, i = 0, j = 0, slow = 0, last = 0, end = 0;
+const pack = fetch('pack.bin').then(r => { if (!r.ok) throw Error('pack ' + r.status); return r.arrayBuffer(); }); pack.catch(() => {}); const log = n => logs[n] ||= fetch(n + '.json').then(r => r.json()); v.src = 'aircraft.mp4'; log(name);
+const begin = () => { clearTimeout(end); E.stop(); Z = new SCENES[name](E); i = j = 0; const t = L.fr[0].t; while (L.ev[j]?.[0] < t) j++; };
+const mark = (id, b) => { for (const q of $(id).children) q.setAttribute('aria-pressed', q === b); };
+async function play(fresh) {
+  try {
+    if (!E) { $('go').textContent = 'Loading sounds'; const ctx = new AudioContext({ latencyHint: 'interactive' }); ctx.resume(); E = new Sound(ctx); await E.open(await pack); }
+    E.ctx.resume(); L = await log(name); if (fresh) { v.currentTime = 0; begin(); } $('go').hidden = true; v.playbackRate = speed; await v.play(); E.pace(speed); $('pause').textContent = 'Pause';
+  } catch (e) { console.error(e); $('go').hidden = false; $('go').textContent = 'Play'; $('n').textContent = 'This did not start: ' + e.message; }
+}
+const pause = () => { v.pause(); E?.pace(0); $('pause').textContent = 'Play'; };
+$('go').onclick = $('again').onclick = () => play(true); $('pause').onclick = () => !E || v.ended ? play(true) : v.paused ? play(false) : pause();
+$('crash').onclick = e => { const b = e.target.closest('button'); if (!b) return; mark('crash', b); name = b.dataset.c; v.src = name + '.mp4'; play(true); };
+$('speed').onclick = e => { const b = e.target.closest('button'); if (!b) return; mark('speed', b); speed = +b.dataset.s; v.playbackRate = speed; if (E && !v.paused) E.pace(speed); };
+v.onended = () => { end = setTimeout(() => E.stop(), 900 / speed ** .5); $('pause').textContent = 'Play'; }; document.addEventListener('visibilitychange', () => { if (document.hidden && E && !v.paused) pause(); });
+(function tick(now) { requestAnimationFrame(tick); if (!E || !L || !Z || v.paused) return; const a = performance.now(), to = Math.min(L.fr.length - 1, Math.floor(v.currentTime * 24)); if (to - i > 24) i = to - 1; for (; i <= to; i++) { const f = L.fr[i], ev = []; while (j < L.ev.length && L.ev[j][0] <= f.t) ev.push(L.ev[j++]); Z.step(f, ev, i ? f.t - L.fr[i - 1].t : 0); } slow = Math.max(slow, performance.now() - a);
+  if (now - last > 250) { last = now; $('n').textContent = `${E.live.size} recordings playing now, ${E.most} at most. Slowest picture: ${slow.toFixed(1)} ms of work.`; } })(0);
+window.test = () => ({ n: E?.count, live: E?.live.size, i, t: v.currentTime, rate: v.playbackRate, beds: E && Object.keys(E.beds) });
+</script></body></html>
