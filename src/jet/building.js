@@ -47,7 +47,7 @@ export const norm = a => { const l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] 
 export class Building {
   constructor(spec, { quality = 'high', scene = null, world = null } = {}) {
     this.spec = spec; this.quality = typeof quality === 'number' ? quality : quality === 'high' ? 1 : quality === 'phone' ? .7 : .4; this.look = STYLES[spec.style] || STYLES.brick; this.x = spec.x; this.z = spec.z; this.base = spec.base || 0; const a = spec.heading || 0; this.c = Math.cos(a); this.s = Math.sin(a); this.F = spec.floors; [this.nx, this.nz] = spec.bays; this.bx = spec.w / this.nx; this.bz = spec.d / this.nz; this.r = Math.hypot(spec.w, spec.d) / 2 + 1; this.Y = [0]; for (let f = 1; f <= this.F; f++) this.Y.push((spec.ground || spec.storey) + (f - 1) * spec.storey);
-    const { nx, nz } = this; this.cores = nx * nz > 30 ? [[(nx >> 1) - 1, nz >> 1], [nx >> 1, nz >> 1]] : [[nx >> 1, nz >> 1]]; if (this.look.open) this.cores = [[0, 0], [nx - 1, nz - 1]]; if (world) Y.world = world; if (scene) Y.scene = scene; Y.max = this.quality < .8 ? 650 : 1500; this.index = Y.list.push(this) - 1;
+    const { nx, nz } = this; this.cores = nx * nz > 30 ? [[(nx >> 1) - 1, nz >> 1], [nx >> 1, nz >> 1]] : [[nx >> 1, nz >> 1]]; if (this.look.open) this.cores = [[0, 0], [nx - 1, nz - 1]]; if (world) Y.world = world; if (scene) Y.scene = scene; Y.max = (world?.solid ?? this.quality) < .8 ? 650 : 1500; this.index = Y.list.push(this) - 1;
     const g = layout(this, !scene); this.geo = g && g.g; this.far = g && g.far; this.index_(); this.fresh();
   }
   index_() { // which elements belong to which bay, column, face

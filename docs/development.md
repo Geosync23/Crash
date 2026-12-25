@@ -34,6 +34,7 @@ npm install --no-save three@0.180.0 @fontsource-variable/archivo@5.3.1
 | `docs/tools/where.js`, `uploads.js` | run inside the page: script time part by part and the longest pictures; what is compiled and sent to the graphics chip while playing |
 | `docs/tools/ground.mjs` | the compiled ground probe against the JavaScript one |
 | `docs/tools/clock.mjs` | the even clock of the cameras fed with picture lengths as phones report them |
+| `docs/tools/gfx.js` | runs inside the page: what a preset of the graphics settings costs |
 | `docs/tools/ship-rescue.mjs` | sink the ship without graphics and count whom the rescue service fetches |
 | `docs/tools/solver.mjs` | compare or rebuild the WebAssembly solvers |
 

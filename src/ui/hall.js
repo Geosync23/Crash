@@ -3,7 +3,7 @@
      H.show(id, wall, dir)                 id: a file of src/ui/hall/ (docs/tools/hang.mjs); wall: its colour; dir -1, 0, 1: from which side one walks in
      H.frame({ x, y, w, h })               the part of the screen, 0..1, that is free for the exhibit
      await H.drop()                        the wires snap, everything falls to the floor and stays there
-     H.dark = true, then H.light()         an entrance: the lamp is off, then flickers on; H.whole = true keeps the exhibit in one piece until it is false
+     H.dark = true, then H.light()         an entrance: the lamp is off, then comes up slowly; H.whole = true keeps the exhibit in one piece until it is false
      H.run(on)
    A piece is one row of a small table on the graphics chip: where it is and how it is turned; this file moves some hundred of them by hand. */
 import * as THREE from 'three';
@@ -70,9 +70,9 @@ export class Hall {
   /* the camera stands where the exhibit fills the free part of the screen; the picture is shifted, not the camera, so that the wall stays square */
   fit() { const c = this.cam, b = this.box, w = innerWidth, h = innerHeight, s = this.ex ? this.ex.size : [9, 3, 5], tall = b.w * w < b.h * h * 1.25, yaw = this.side = (this.ex?.L.yaw ?? -.7) - (tall ? .32 : 0), X = s[0] * cos(yaw) + s[2] * abs(sin(yaw)) * .8, Y = s[1] * .9 + s[0] * .2 + s[2] * .3, t = Math.tan(c.fov * PI / 360), D = max(Y / (2 * t * b.h), X / (2 * t * (w / h) * b.w)) * 1.06 * (this.ex?.L.fit || 1) + s[0] * .26; this.far = clamp(D * (this.whole ? .78 : 1), 11, 60); this.goal = [b.x + b.w / 2 - .5, b.y + b.h / 2 - .5]; this.shift(this.ex && !this.jump ? 0 : 1); }
   shift(k) { const w = innerWidth, h = innerHeight, q = this.mid ||= this.goal.slice(); q[0] += (this.goal[0] - q[0]) * k; q[1] += (this.goal[1] - q[1]) * k; this.cam.setViewOffset(w, h, -q[0] * w, -q[1] * h, w, h); this.cam.updateProjectionMatrix(); }
-  /* somebody has found the switch */
+  /* the light comes up slowly, without a flicker: it is the first thing anybody sees of the game */
   light() { this.dark = false; this.on_ = this.now; }
-  power() { if (this.dark) return 0; const t = this.now - this.on_; if (this.on_ < 0 || t > 1.5) return 1; if (still) return clamp(t); return t < .07 ? .75 : t < .17 ? .04 : t < .24 ? .5 : t < .5 ? .02 : t < .56 ? .9 : t < .64 ? .3 : .55 + .45 * out((t - .64) / .86); }
+  power() { if (this.dark) return 0; const t = (this.now - this.on_) / 3.4; if (this.on_ < 0 || t > 1) return 1; const k = t * t * (3 - 2 * t); return k * k * .6 + k * .4; }
   async show(id, wall, dir = 0) {
     const n = this.ask = (this.ask || 0) + 1, D = await fetchExhibit(id); if (n !== this.ask || this.gone) return false; const E = new Exhibit(D, this.touch), old = this.ex; if (this.out) { this.out.dispose(); this.out = null; }
     this.S.add(E.root, E.wires); this.ex = E; this.side0 = this.side; E.born = this.now; const [a, b] = this.rooms; if (old && dir && !still) { this.out = old; this.rooms = [b, a]; b.paint(wall); b.g.visible = true; this.walk = { dir, t: 0 }; } else { old?.dispose(); a.paint(wall); this.walk = null; a.g.position.x = 0; b.g.visible = false; } this.want = [0, 0]; this.yaw = this.pit = 0; const f0 = this.far; this.fit(); this.farNow = this.farNow ? f0 : this.far; this.cv.classList.add('lit'); return true;

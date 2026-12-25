@@ -96,18 +96,50 @@ Measured at `q=phone` with software rendering, light jet, script time per pictur
 
 One run each, and no two crashes are alike: read them as sizes, not as differences. Triangles went up by at most 18,000 a picture, draw calls by at most two.
 
-## Quality settings
+## Graphics settings
 
-| Setting | How chosen | Effect |
+`src/gfx.js` holds the settings, their six presets, storage and the section of the menu; `src/screen.js` applies them to the picture of a mode. Nobody else decides about quality: a mode asks `gfx.v`, or is told by `change(changed, v)`.
+
+**Two rules.** The settings never change the physics or how a crash goes, and nothing goes missing from the debris field. Therefore there are two qualities:
+
+| | Goes by | For |
 |---|---|---|
-| `q` | `phone` on touch screens, otherwise `high`; `?q=low` for tests | texture sizes, number of trees, grass, soil detail, waves |
-| Touch screen | detected | lower pixel ratio, fewer puffs and sparks, less antialiasing |
-| Resolution | automatic | drops in small steps to half when pictures take too long |
-| 3D smoke | menu, Display | switched off by itself as a last resort, with a note; comes back on the next visit |
+| `gfx.quality()` | the setting *Landscape* | what is only seen: textures, sky, clouds, grass, waves, meshes. `world.q`: `high` 1, `phone` 0.65, `low` 0.4 |
+| `gfx.device()` | the device alone | what can be bumped into: erosion of the wild maps, places of the trees, rubble, the iceberg, the number of vehicles. `world.solid` |
 
-In the aircraft mode, `high` is 1, `phone` 0.65 and `low` 0.4 (`world.q`); code compares with thresholds such as `q >= .7`.
+`?q=low`, `phone` or `high` in the address overrules both (tests). `?gfx=low` and so on starts with a preset without storing it. *High* is what a phone always got, *Ultra* what a computer always got; these are also the first choice on each.
 
-There is no menu entry for quality. A low graphics mode is on the wish list.
+| Setting | What it does | Where |
+|---|---|---|
+| Resolution, lower it by itself, never below | pixel ratio; in steps of 14 % down when pictures take too long and the script is not the reason, up again after 15 s with room to spare. An attempt that fails makes the next one wait four times as long | `Screen.size`, `keepUp` |
+| Pictures a second | leaves out turns of the browser's loop; offered are those that divide the screen's rate evenly | `Screen.due` |
+| When it gets tight | speed or smoothness first | `Screen.asked`, `pace.js` |
+| Edge smoothing | samples of the two picture buffers | `Screen.apply` |
+| Moving shadows, distance | size of the shadow map; *Low* draws it every second picture; *Off* gives the shadow no weight and stops drawing it, so that no shader has to be compiled | `Screen.shadows`, `before` |
+| 3D smoke and fire | steps and resolution of the ray march (18, 32, 64); off: cards. Switched off by itself as a last resort, with a note | `Volume.tune` |
+| Smoke, sparks | density as drawn; share of the sparks drawn | `fx.js` |
+| Small debris, people and cargo | the size in the picture from which the full shape is sent; every piece is always drawn | `lean.js`, `herd.js` (`tend.crumbs`, `tend.things`) |
+| Vehicles | distance and number of cars in full | `fleet-view.js` |
+| Trees, grass | reach | `world.treeK`, `world.grassK` |
+| Reflections | steps of the search in the water; the mirror floor of the test hall | `Ocean.shine`, `Stage.mirrorOn` |
+| Glow, motion blur, sharpening, grain, dark corners, fringes, ripple, bars, brightness, color | the glow pass is left out when off; everything else sits in the film pass, into which `dress()` puts the switches. Motion blur follows the turning of the camera only and fades out towards the middle, where the subject is | `screen.js` |
+
+Not there, because it does not exist and would not be cheap: depth of field, heat shimmer, view distance.
+
+Costs of the presets, measured with `docs/tools/gfx.js` a few seconds into an accident (upright phone, three real pixels to one, a quarter of the picture; drawing by software, so only good for comparing):
+
+Drawing one picture, ms, and thousands of triangles / draw calls:
+
+| | Minimum | Low | Medium | High | Ultra | Maximum |
+|---|---|---|---|---|---|---|
+| Jet | 62 (88k / 22) | 116 (95k / 38) | 194 (105k / 41) | 249 (127k / 43) | 472 (406k / 42) | 1010 (406k / 42) |
+| Commuter train | 68 (248k / 50) | 113 (299k / 73) | 249 (339k / 81) | 313 (352k / 81) | 564 (493k / 82) | 931 (520k / 82) |
+| Highway | 79 (212k / 27) | 108 (291k / 43) | 198 (373k / 47) | 217 (374k / 47) | 336 (396k / 49) | 627 (397k / 49) |
+| Ship | 127 (553k / 38) | 170 (553k / 51) | 390 (985k / 96) | 638 (985k / 96) | 897 (1121k / 96) | 1960 (1121k / 96) |
+| Cars | 63 (156k / 137) | 85 (222k / 210) | 168 (288k / 269) | 232 (449k / 403) | 331 (449k / 403) | 571 (449k / 403) |
+| Pixels of the picture, jet | 24 % | 38 % | 67 % | 100 % | 157 % | 352 % |
+
+The mirror floor of the cars is drawn before the picture and not in these times; it is there from *High* on. Triangles and draw calls of the cars include it.
 
 ## Warm-up
 
@@ -132,7 +164,7 @@ after a picture has been drawn (see [development.md](development.md)). The count
 
 ### Fewer triangles on a phone
 
-Two files choose which triangles are sent; neither touches a simulation. Both work below `q=high` only, and their top comments explain how.
+Two files choose which triangles are sent; neither touches a simulation. How fine they are is a graphics setting (`tend.things`, `tend.crumbs`); at *Everything* only what is outside the picture is left out.
 
 - `src/jet/herd.js` for meshes that hold many things, each with its place in a texture: what is hidden or outside the picture is not sent, what is far away is sent in a coarser version, and only what reaches the shadow map throws a shadow. Used for the cargo of the aircraft and for the rescue (`new Kit(true)`) in the aircraft, train and highway modes. A mode has to set `tend.on` and call `tend(camera, height, sun)` before each picture. The ship does not, so its meshes are sent whole.
 - `src/jet/lean.js` for the aircraft: skin, rivets, scraps, clods, and the rules for what sits inside a closed hull.

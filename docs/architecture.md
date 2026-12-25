@@ -72,6 +72,7 @@ Two classes are called `World`. The one in `src/physics.js` is the cars' soft-bo
 | `src/jet/evac.js`, `ways-out.js`, `hull-check.js`, `stewards.js`, `gather.js` | The people aboard after a crash: where the exits are, who opens them, how they leave, where they gather |
 | `src/jet/tape.js`, `tape-file.js` | Recorder, replay files, library |
 | `src/jet/cams.js`, `sight.js`, `follow.js` | Camera styles, line of sight, which piece to follow |
+| `src/gfx.js`, `src/screen.js` | Graphics settings of all modes, and what they mean for the picture; see [rendering.md](rendering.md#graphics-settings) |
 | `src/ui/home.js`, `hall.js`, `hall/` | The main menu: a gallery with the vehicles in pieces; made by `docs/tools/hang.mjs` |
 | `src/ui/bar.js`, `panel.js` | The controls of all modes: bar, trays, menu, replay bar, keys; see [interface.md](interface.md) |
 | `src/car-mishaps.js` | Failures and touch tools of the cars |
@@ -176,7 +177,8 @@ Saved flight replays are in IndexedDB, database `total-loss-replays`.
 |---|---|
 | `app` | mode to open |
 | `map` | place for the aircraft: `valley`, `airport`, `alps`, `ocean`, `city` |
-| `q` | quality: `low`, `phone`, `high`. For the land, a number is accepted as well |
+| `q` | quality: `low`, `phone`, `high`. For the land, a number is accepted as well. Overrules the graphics settings |
+| `gfx` | preset of the graphics settings for this visit: `min`, `low`, `med`, `high`, `ultra`, `max` |
 | `manual` | nothing moves until a test calls `tick()`; also enables `__jet` and `__ship` |
 | `js` | cars only: use the JavaScript solver instead of WebAssembly |
 
