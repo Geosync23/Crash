@@ -73,10 +73,10 @@ export const GROUPS = [
     { k: 'trees', need: 'trees', label: 'Trees', hint: 'How far the woods reach.', list: () => [[.5, 'Near'], [.7, 'Reduced'], [.85, 'Medium'], [1, 'Far'], [1.4, 'Very far']] },
     { k: 'grass', need: 'grass', label: 'Grass', hint: 'How far around the camera there are blades.', list: () => [[0, 'Off'], [.5, 'Little'], [.75, 'Some'], [1, 'Full']] },
     { k: 'water', need: 'water', label: 'Reflections', hint: 'What the water shows of ship, shore and wreckage.', list: () => [[0, 'Sky only'], [1, 'Low'], [2, 'Normal'], [3, 'High']] },
-    { k: 'water', need: 'mirror', label: 'Reflections', hint: 'The floor of the test hall as a mirror. Draws the cars a second time.', list: () => [[0, 'Off'], [2, 'On']], get: v => v.water ? 2 : 0 }]],
+    { k: 'water', need: 'mirror', label: 'Reflections', hint: 'The floor of the test hall as a mirror. Draws the cars a second time.', list: () => [[0, 'Off'], [2, 'On']], get: v => v.water > 1 ? 2 : 0 }]],
   ['post', 'Post-processing', [
     { k: 'bloom', label: 'Glow', hint: 'Light that spills over from fire, lamps and sun.', list: () => some('Less', 'Full') },
-    { k: 'blur', label: 'Motion blur', hint: 'When the camera turns fast. What it follows stays sharp.', list: () => some('Less', 'Full') },
+    { k: 'blur', label: 'Motion blur', hint: 'When the camera turns fast. The middle of the picture stays sharp.', list: () => some('Less', 'Full') },
     { k: 'sharpen', label: 'Sharpening', hint: 'Brings back edges at a lower resolution.', list: () => some('Less', 'Full') },
     { k: 'grain', label: 'Film grain', list: () => ON }, { k: 'vignette', label: 'Dark corners', list: () => some('Less', 'Full') },
     { k: 'fringe', label: 'Color fringes', hint: 'Like a cheap lens, stronger at the moment of impact.', list: () => ON },

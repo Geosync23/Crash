@@ -18,7 +18,7 @@ const { min, max, round, abs } = Math, SHADE = [512, 512, 1024, 2048, 4096], RAT
 
 /* uOn: grain, dark corners, fringes, bars. uTo: sharpening, brightness, color. uMove: how far the picture has turned since the last one */
 const SHARP = 'if(uTo.x>0.){vec2 p=1./vec2(textureSize(tDiffuse,0));vec3 s=texture2D(tDiffuse,@+vec2(p.x,0.)).rgb+texture2D(tDiffuse,@-vec2(p.x,0.)).rgb+texture2D(tDiffuse,@+vec2(0.,p.y)).rgb+texture2D(tDiffuse,@-vec2(0.,p.y)).rgb;vec3 e=c-s*.25;c+=clamp(e*uTo.x*1.4,-.08,.08);}';
-const BLUR = 'if(uMove.z>0.){vec2 n=(@-.5)*2.;vec2 m=uMove.xy+vec2(-n.y,n.x)*uMove.w;vec3 s=c;for(int i=1;i<7;i++)s+=texture2D(tDiffuse,@+m*(float(i)/6.-.5)).rgb;c=s/7.;}';
+const BLUR = 'if(uMove.z>0.){vec2 n=(@-.5)*2.;vec2 m=uMove.xy+vec2(-n.y,n.x)*uMove.w;m*=smoothstep(.06,.42,length(@-.5));vec3 s=c;for(int i=1;i<7;i++)s+=texture2D(tDiffuse,@+m*(float(i)/6.-.5)).rgb;c=s/7.;}';
 function dress(fin) {
   const m = fin.material, U = { uOn: { value: new THREE.Vector4(1, 1, 1, 1) }, uTo: { value: new THREE.Vector3(0, 1, 1) }, uMove: { value: new THREE.Vector4() } }; let f = m.fragmentShader;
   const put = (a, b) => { if (!f.includes(a)) throw new Error('film pass: ' + a); f = f.replace(a, b); }, at = f.includes('vec2 q=u') ? 'q' : 'u';
@@ -63,7 +63,7 @@ export class Screen {
     /* room again for a good while: a step sharper; if that was too much, the next attempt comes much later */
     if (v.auto && this.share < 1) { this.easy = rt < lim * .8 ? this.easy + rt : max(0, this.easy - rt * 4); if (this.easy > this.wait) { this.easy = 0; this.up = true; this.share = min(1, this.share + .14); this.size(); } } this.read();
   }
-  read() { if (!gfx.show) { if (box && !box.hidden) box.hidden = true; return; } if (this.since < .5 || !this.live()) return; if (!box) { box = document.createElement('div'); box.id = 'readout'; box.setAttribute('aria-hidden', 'true'); document.body.append(box); } box.hidden = false; const k = this.kept?.(); box.textContent = `${round(this.count / this.since)} fps  ${round(this.ratio / (devicePixelRatio || 1) * 100)} %${k === undefined ? '' : `  speed ${round(k * 100)} %`}`; this.count = this.since = 0; }
+  read() { if (!gfx.show) { if (box && !box.hidden) box.hidden = true; return; } if (this.since < .5 || !this.live()) return; if (!box) { box = document.createElement('div'); box.id = 'readout'; box.setAttribute('aria-hidden', 'true'); document.body.append(box); } box.hidden = false; const k = this.kept?.(); box.textContent = `${round(this.count / this.since)} fps\n${round(this.ratio / (devicePixelRatio || 1) * 100)} %${k === undefined ? '' : `\nspeed ${round(k * 100)} %`}`; this.count = this.since = 0; }
   /* ---- the rest ---- */
   smoke() { const n = this.eased ? 0 : gfx.v.smoke; if (!this.vol) return; const { vol, comp } = this, on = n > 0; if (on) vol.tune?.(n); vol.enabled = on; for (const t of [comp.renderTarget1, comp.renderTarget2]) if (on && !t.depthTexture) { t.dispose(); t.depthTexture = new THREE.DepthTexture(t.width, t.height, THREE.UnsignedIntType); } else if (!on && t.depthTexture) { t.dispose(); t.depthTexture.dispose(); t.depthTexture = null; } this.smoky?.(on); }
   shadows() {
@@ -81,7 +81,7 @@ export class Screen {
   /* the mode has been built */ start() { this.ready = true; this.change?.(null, gfx.v); this.shadows(); this.size(); }
   before() {
     const v = gfx.v, S = this.sun?.()?.shadow; if (S && v.shadows === 1) S.needsUpdate = (this.odd = !this.odd); const M = this.U.uMove.value, c = this.camera; if (!v.blur) { M.set(0, 0, 0, 0); this.fresh = true; return; }
-    /* only turning is blurred: what the camera keeps in view stays sharp. A cut is no movement */
+    /* only turning is blurred, and towards the edges: the middle, where the subject is, stays sharp. A cut is no movement */
     c.getWorldQuaternion(this.now); const q = this.d ||= new THREE.Quaternion(); q.copy(this.was).invert().multiply(this.now); this.was.copy(this.now); const s = q.w < 0 ? -2 : 2, x = q.x * s, y = q.y * s, z = q.z * s, t = 2 * Math.tan(c.fov * Math.PI / 360), a = v.blur * .5, l = Math.hypot(x, y); if (this.fresh || l > .35) { this.fresh = false; M.set(0, 0, 0, 0); return; } const w = min(1, .07 / (l / t * a + 1e-6)); M.set(y / t / c.aspect * a * w, -x / t * a * w, l + abs(z) > 4e-4 ? 1 : 0, min(.04, max(-.04, z * a * .5)));
   }
   restart() { location.replace(location.pathname + '?app=' + this.id + (new URLSearchParams(location.search).get('q') ? '&q=' + new URLSearchParams(location.search).get('q') : '')); }
