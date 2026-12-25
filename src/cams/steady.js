@@ -8,7 +8,7 @@
      glide(s, dt, w)            brings s = { x, v } to nothing: critically damped, starts from rest
      new Clock()                .even(d) -> the time to go on by. Browsers report a long and a short frame in turn where the screen shows
                                 them evenly; this hands out the average and pays back the difference a little at a time.            */
-const { exp, hypot, sin, cos, atan2, abs, min } = Math;
+const { exp, hypot, sin, cos, atan2, abs, min, max } = Math;
 export function trail(x, a, b, rate, dt) { if (!(dt > 1e-6)) return x; const e = exp(-rate * dt), v = (b - a) / dt; return b - ((a - x) * e + v / rate * (1 - e)); }
 export function glide(s, dt, w) { const e = exp(-w * dt), q = (s.v + w * s.x) * dt; s.x = (s.x + q) * e; s.v = (s.v - w * q) * e; return s.x; }
 const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
@@ -22,6 +22,12 @@ export class Turn {
   to(q, dt, cut) { if (cut || !this.x) { this.t = q.slice(); this.m = q.slice(); return this.x = q.slice(); } if (dt > 1e-6) { const m = step(this.m, this.t, q, this.rate, dt); this.x = step(this.x, this.m, m, this.rate, dt); this.m = m; this.t = q.slice(); } return this.x; }
 }
 export class Clock {
-  constructor() { this.mean = 0; this.owed = 0; }
-  even(d, most = .05) { if (!this.mean || d > .045 && this.mean < .03) { this.mean = d; this.owed = 0; return d; } this.mean += (d - this.mean) * .08; const x = this.mean + this.owed * .06; this.owed += d - x; if (abs(this.owed) > .06) { const all = this.owed; this.owed = 0; return min(most, x + all); } return x; }
+  constructor() { this.mean = 0; this.owed = 0; this.b = 0; }
+  even(d, most = .05) {
+    if (!this.mean) { this.mean = this.b = d; return d; } const { mean: M, b } = this; this.b = d;
+    /* one long or short picture is no new pace; two in a row on the same side are */ const up = b > M * 1.35 && d > M * 1.35, down = b < M * .74 && d < M * .74; this.mean += up || down ? ((b + d) / 2 - M) * .5 : (max(M * .4, min(M * 2, d)) - M) * .08;
+    let x = this.mean + this.owed * .1; this.owed += d - x;
+    /* too far from the real time to be paid back unnoticed: some of it now. Time never stands still or runs backwards: springs would fly apart */ const lim = max(.05, this.mean * 1.5); if (abs(this.owed) > lim) { const y = x + (this.owed - (this.owed > 0 ? lim : -lim)) * .5; this.owed -= y - x; x = y; }
+    const y = max(this.mean * .5, min(most, x)); this.owed = max(-.15, min(.15, this.owed + x - y)); return y;
+  }
 }
