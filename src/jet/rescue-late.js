@@ -13,7 +13,8 @@
 //   const Party = later(Rescue);  const P = new Party(rescue, 0 | 1);  yield* P.plan();  P.pose(t);  P.news(s);  P.look(k, s)
 import * as THREE from 'three';
 import { Grid, Path } from './rescue-route.js';
-import { VEH, MAST, HEAD, DISH, TRIPOD, TVCAM, STILL, MIC, MARK } from './rescue-models.js';
+import { busParty } from './rescue-bus.js';
+import { VEH, MAST, HEAD, DISH, TRIPOD, TVCAM, STILL, MIC, MARK, FLAP } from './rescue-models.js';
 const { hypot, min, max, floor, sin, cos, atan2, abs, PI } = Math, Q = THREE.Quaternion, V = THREE.Vector3, T = 4096;
 const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ease = x => { x = clamp(x); return x * x * (3 - 2 * x); }, lerp = (a, b, t) => a + (b - a) * t, near = (a, b) => a + T * Math.round((b - a) / T);
 const Y = new V(0, 1, 0), Z = new V(0, 0, 1), va = new V(), vb = new V(), qa = new Q(), qb = new Q(), qc = new Q(), yaw = (q, h) => q.setFromAxisAngle(Y, -h);
@@ -47,7 +48,7 @@ export const later = Base => class Party extends Base {
   *plan() {
     const M = this.M; for (const k of ['t0', 'x', 'z', 'r', 'wreck', 'sea', 'fire', 'hurt', 'grid', 'pg', 'shore']) this[k] = M[k]; this.cars = []; this.men = []; this.jets = []; this.hoses = []; this.cots = []; this.crews = []; this.cones = []; this.blobs = []; this.marks = []; this.flashers = []; this.heli = null; this.n0 = 40 + this.wave * 7;
     this.base = max(20, ...M.cars.map(c => c.path ? c.path.t1 : c.t1), ...M.late.filter(P => P !== this).flatMap(P => P.cars.map(c => c.path ? c.path.t1 : c.t1)));
-    if (this.sea) yield* this.seaParty(); else if (this.grid && this.pg) { this.S = M.lateS ||= yield* this.gate(); this.from = { ...this.S, station: false }; if (this.wave) yield* this.pressParty(); else yield* this.helpParty(); } else if (this.wave) yield* this.pressHeli();
+    if (this.wave === 2) { if (this.sea || !this.grid || !this.pg) return; this.S = M.lateS || M.from; if (this.S) yield* busParty(this); } else if (this.sea) yield* this.seaParty(); else if (this.grid && this.pg) { this.S = M.lateS ||= yield* this.gate(); this.from = { ...this.S, station: false }; if (this.wave) yield* this.pressParty(); else yield* this.helpParty(); } else if (this.wave) yield* this.pressHeli();
     if (!this.cars.length) return; this.first = min(...this.cars.map(c => c.path ? c.path.t0 : c.t0)); yield; yield* this.build(); this.up = true;
   }
   // where the later ones come from: the same road as the first; not out of the fire station, though
@@ -67,6 +68,7 @@ export const later = Base => class Party extends Base {
     if (site) { taken.push(site.E, ...site.slots); /* nobody else parks there */ const v = yield* this.drive('police', this.lane(site, site.slots.length - 1), 0, { from: T0 }); if (v) { this.shut(site.g, ...v.end, VEH.police); g.block(v.end[0], v.end[1], 4.8); taken.push([v.end[0], v.end[1]]); yield* this.crewLine(v, site); } }
     // the second goes on to the wreck
     if (M.all > 10 || M.load > 3) { const s = (yield* this.slot(g, 'police', S, taken)) || (yield* this.slot(g, 'police', S, taken, 24)) || this.behind(), v = s && (yield* this.drive('police', s.route, -2.4, { from: T0 })); if (v) { g.block(v.end[0], v.end[1], 4.8); this.shut(this.pg, ...v.end, VEH.police); taken.push([v.end[0], v.end[1]]); yield; yield* this.crewCordon(v); } }
+    /* one to look after the survivors, one to look after everybody else */ if (M.need.ok) { const L = this.helpers = [], cars = [M.cars.find(c => c.type === 'ambulance' && c.end), this.cars.at(-1) || M.cars.find(c => c.type === 'van' && c.end)]; for (const [i, role] of ['medic', 'police'].entries()) { const v = cars[i]; if (!v?.end || !v.path) continue; const a = this.door(v, 1), t = v.path.t1 + 4 + i * 2, m = this.man(role, [{ t0: t, t1: 1e9, live: { x: a[0], z: a[1], h: v.end[2], sp: 0, d: 0, mode: 'idle' } }]); m.live = m.seg[0].live; L.push(m); } yield; }
     const amb = min([1, 3, 4][this.size], floor((M.load + 3) / 8)); /* one for every eight who cannot walk, after the first */ for (let k = 0; k < amb; k++) { yield; const s = (yield* this.slot(g, 'ambulance', S, taken, 13.5)) || this.behind(), v = s && (yield* this.drive('ambulance', s.route, 20 + k * 6, { from: TA + 5 + k * 7 })); if (!v) continue; g.block(v.end[0], v.end[1], 5.7); this.shut(this.pg, ...v.end, VEH.ambulance); taken.push([v.end[0], v.end[1]]); yield; yield* this.crewMedic(v, k); yield; if (M.need.hurt) this.crewBag(v, k); }
   }
   // ---- the row at the road ----
@@ -155,7 +157,7 @@ export const later = Base => class Party extends Base {
 
   // ---- drawing -----------------------------------------------------------------------
   *gear(K) {
-    for (const v of this.cars) if (v.type === 'news') { const m = v.n % 2 === 0; if (m) v.mast = [...MAST, HEAD].map(q => K.bone('mast', q)); else v.dish = K.bone('dish', DISH); } yield;
+    for (const v of this.cars) if (FLAP[v.type]) v.flap = [1, -1].map(s => K.bone('flap', FLAP[v.type](s))); for (const v of this.cars) if (v.type === 'news') { const m = v.n % 2 === 0; if (m) v.mast = [...MAST, HEAD].map(q => K.bone('mast', q)); else v.dish = K.bone('dish', DISH); } yield;
     for (const m of this.men) { if (m.tv) { m.cam = K.bone('tvcam', TVCAM); m.legs = K.bone('tripod', TRIPOD); } if (m.still) m.st = K.bone('still', STILL); if (m.mic) m.mi = K.bone('mic', MIC); } for (const k of this.marks) k.b = K.bone('mark', MARK(k.n)); yield;
   }
   *stuff() { this.lamps(this.cars.length * 6 + this.flashers.length); this.glow.geometry.instanceCount = this.cars.length * 6 + this.flashers.length; }
@@ -164,7 +166,7 @@ export const later = Base => class Party extends Base {
     for (const v of this.cars) this.vehicle(v, s); for (const m of this.men) this.human(m, s); for (const c of this.cots) this.cot(c, s); for (const k of this.marks) { const u = ease((s - k.t) * 3); if (u <= 0) K.hide(k.b); else K.set(k.b, k.x, this.ground(k.x, k.z), k.z, yaw(qa, k.h), u); } this.lights(s); K.flush(t); this.last = s;
   }
   vehicle(v, s) {
-    super.vehicle(v, s); const K = this.K; if (v.mast) { if (v.hid) { for (const b of v.mast) K.hide(b); return; } const u = ease((s - v.path.t1 - 5) / 16), y = v.by ?? v.y; let h = 2.62; const put = (b, e, turn = 0) => { va.set(-1.2, e, .55).applyQuaternion(v.q); K.set(b, v.x + va.x, y + va.y, v.z + va.z, qb.copy(v.q).multiply(yaw(qa, turn))); }; put(v.mast[0], h - 1.55); for (let i = 1; i < 3; i++) put(v.mast[i], h - 1.55 + i * 1.62 * u); put(v.mast[3], h + .1 + 3.4 * u, lerp(0, 2.2 + v.seed, ease((s - v.path.t1 - 20) / 7))); }
+    super.vehicle(v, s); const K = this.K; if (v.flap) { for (const [i, d] of [1, -1].entries()) { if (v.hid) { K.hide(v.flap[i]); continue; } const u = ease((v.openU || 0)) * (d === v.side ? 1 : 0); va.set(-1.02 * u, 0, .06 * d * ease(u * 4)).applyQuaternion(v.q); K.set(v.flap[i], v.x + va.x, (v.by ?? v.y) + va.y, v.z + va.z, v.q); } } if (v.mast) { if (v.hid) { for (const b of v.mast) K.hide(b); return; } const u = ease((s - v.path.t1 - 5) / 16), y = v.by ?? v.y; let h = 2.62; const put = (b, e, turn = 0) => { va.set(-1.2, e, .55).applyQuaternion(v.q); K.set(b, v.x + va.x, y + va.y, v.z + va.z, qb.copy(v.q).multiply(yaw(qa, turn))); }; put(v.mast[0], h - 1.55); for (let i = 1; i < 3; i++) put(v.mast[i], h - 1.55 + i * 1.62 * u); put(v.mast[3], h + .1 + 3.4 * u, lerp(0, 2.2 + v.seed, ease((s - v.path.t1 - 20) / 7))); }
     if (v.dish !== undefined) { if (v.hid) return K.hide(v.dish); const u = ease((s - v.path.t1 - 6) / 9), y = v.by ?? v.y; va.set(-2.2, 2.86, .1).applyQuaternion(v.q); qb.copy(v.q).multiply(yaw(qa, lerp(0, 1.1 + v.seed, u))).multiply(qc.setFromAxisAngle(Z, lerp(1.5, .55, u))); K.set(v.dish, v.x + va.x, y + va.y, v.z + va.z, qb); }
   }
   human(m, s) {
@@ -177,9 +179,9 @@ export const later = Base => class Party extends Base {
   lights(s) {
     const g = this.glow, A = g.a.array, B = g.b.array, n = this.cars.length * 6; this.flashers.forEach((m, i) => { const o = (n + i) * 4; A[o + 3] = 0; if (!m.on || m.g.mode !== 'snap' || s - m.g.t0 < .8) return; const T = (s + i * .77) / m.beat, k = floor(T), f = (T - k) * m.beat, two = hash(k * 1.7 + i) > .7; if (hash(k + i * 13.1) < .42 || !(f < .085 || two && f > .26 && f < .33)) return; A[o] = m.hp.x + cos(m.h) * .42; A[o + 1] = m.hp.y + .80; A[o + 2] = m.hp.z + sin(m.h) * .42; A[o + 3] = 3.2; B[o] = .85; B[o + 1] = .93; B[o + 2] = 1; B[o + 3] = 1.9; }); g.a.needsUpdate = g.b.needsUpdate = true;
   }
-  news(s) { return this.wave && s > (this.ti || 1e9) ? 'The investigators have arrived. With clipboards' : this.wave && s > (this.tp || 1e9) + 3 ? 'The press has arrived. Nobody has a comment' : ''; }
+  news(s) { return this.wave > 1 ? '' : this.wave && s > (this.ti || 1e9) ? 'The investigators have arrived. With clipboards' : this.wave && s > (this.tp || 1e9) + 3 ? 'The press has arrived. Nobody has a comment' : ''; }
   look(k, s) {
-    const at = (x, z, h) => this.w.height(x, z) + h; if (!this.wave || s < this.first) return null; const w = s * .02;
+    const at = (x, z, h) => this.w.height(x, z) + h; if (this.wave !== 1 || s < this.first) return null; const w = s * .02;
     if (k === 1 && s > (this.tp || 1e9) - 14) { const q = this.M.site; if (q) { /* from the wreck's side: the officers, and everybody with a question behind them */ const b = sin(w * 3) * 5; for (const e of this.eyeAt ? [this.eyeAt] : [17.5, 15, 13, 20]) { const mx = q.L[0] + q.q[0] * q.mid, mz = q.L[1] + q.q[1] * q.mid, fx = mx + q.f[0] * e + q.q[0] * b, fz = mz + q.f[1] * e + q.q[1] * b, tx = mx + q.f[0] * 4.5, tz = mz + q.f[1] * 4.5; if (!this.eyeAt && !(q.g.free(mx + q.f[0] * e, mz + q.f[1] * e) && this.gap(fx, fz) > 1.6 && ![0, .3, .6].some(u => this.wall(lerp(fx, tx, u), at(fx, fz, 2.3), lerp(fz, tz, u))))) continue; this.eyeAt = e; return { p: [fx, at(fx, fz, 2.3), fz], t: [tx, at(tx, tz, 1.4), tz], fov: 50 }; } const a = sin(w * 2) * 7, open = [11, 8, 6].find(d => q.g.free(q.L[0] - q.f[0] * d + q.q[0] * a, q.L[1] - q.f[1] * d + q.q[1] * a)), d = open || 3, up = open ? 6.2 : 9.5, F = open ? 11 : 7, /* trees behind the vans: from above them instead */ x = q.L[0] - q.f[0] * d + q.q[0] * a, z = q.L[1] - q.f[1] * d + q.q[1] * a, X = q.L[0] + q.f[0] * F, Z = q.L[1] + q.f[1] * F; return { p: [x, at(x, z, up), z], t: [X, at(X, Z, .8), Z], fov: 52 }; } const v = this.cars[0]; if (v && !v.hid && v.x !== undefined) { const a = atan2(v.z - this.z, v.x - this.x), x = v.x + cos(a + .5) * 13, z = v.z + sin(a + .5) * 13; return { p: [x, max(at(x, z, 4), v.y + 1), z], t: [v.x, v.y + .8, v.z], fov: 50 }; } }
     if (k === 2 && s > (this.ti || 1e9)) { const m = this.lead?.on ? this.lead : this.men.find(q => q.role === 'inv' && q.on); if (m) { const x = m.x + cos(w * 4) * 7, z = m.z + sin(w * 4) * 7; return { p: [x, max(at(x, z, 2.3), m.y + 1.6), z], t: [m.x, m.y + 1, m.z], fov: 46 }; } }
     return null;

@@ -66,8 +66,9 @@ Two classes are called `World`. The one in `src/physics.js` is the cars' soft-bo
 | `src/jet/debris.js`, `people.js`, `walls.js` | Loose pieces, cargo, passengers, and what keeps them inside |
 | `src/jet/rub.js` | Contact between pieces of one aircraft in the air |
 | `src/jet/charge.js` | Cargo charges |
-| `src/jet/rescue*.js` | Emergency services: `rescue.js` first crews, `rescue-late.js` police, press, investigators, `rescue-tape.js`, `rescue-care.js` medics, `rescue-view.js` camera |
-| `src/jet/evac.js`, `ways-out.js`, `triage.js` | The people aboard after a crash: who is well, where the exits are, how they leave |
+| `src/jet/rescue*.js` | Emergency services: `rescue.js` first crews, `rescue-late.js` police, press, investigators, `rescue-tape.js`, `rescue-care.js` medics, `rescue-bus.js` minibuses, ambulances that leave, `rescue-view.js` camera |
+| `src/jet/triage.js`, `cabin-crew.js` | Health of everybody aboard, from take-off on; bracing |
+| `src/jet/evac.js`, `ways-out.js`, `hull-check.js`, `stewards.js`, `gather.js` | The people aboard after a crash: where the exits are, who opens them, how they leave, where they gather |
 | `src/jet/tape.js`, `tape-file.js` | Recorder, replay files, library |
 | `src/jet/cams.js`, `sight.js`, `follow.js` | Camera styles, line of sight, which piece to follow |
 | `src/ui/bar.js`, `panel.js` | The controls of all modes: bar, trays, menu, replay bar, keys; see [interface.md](interface.md) |

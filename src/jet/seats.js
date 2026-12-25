@@ -3,9 +3,10 @@
    aircraft is on its own (F.crew false, F.out true); with everybody only unconscious, F.ko is set until one of them wakes.
      watch(A, dt, now, say)   A: { F, S, cargo }   say(text, kind): 'gone', 'out', 'empty', 'asleep', 'back' */
 import { rnd } from './shell.js';
+import { health } from './triage.js'; /* one record for everybody aboard: this file only writes the pilots' part of it while they fly */
 const { hypot, min, max } = Math, rr = (a, b) => a + (b - a) * rnd();
 export function watch(A, dt, now, say = () => { }) {
-  const { F, S, cargo } = A; if (!F || F.crew === false || F.gone || F.landed) return; const L = cargo.seated ||= cargo.items.filter(c => c.who === 'Pilot'); if (!L.length) return; if (cargo.seatT === undefined || now < cargo.seatT) for (const c of L) c.man = { V: [], until: 0, hurt: false, left: false }; cargo.seatT = now;
+  const { F, S, cargo } = A; if (!F || F.crew === false || F.gone || F.landed) return; const L = cargo.seated ||= cargo.items.filter(c => c.who === 'Pilot'); if (!L.length) return; if (cargo.seatT === undefined || now < cargo.seatT) for (const c of L) c.man = Object.assign(health(S, cargo).of(c), { V: [], until: 0, hurt: false, left: false, crush: 0, dark: false }); cargo.seatT = now;
   let blow = (F.thumps || 0) - (cargo.thumps || 0); cargo.thumps = F.thumps || 0; const guests = (F.guests || 0) - (cargo.guests || 0); cargo.guests = F.guests || 0; let up = 0, back = false;
   for (const c of L) { const m = c.man; if (m.left || m.hurt) continue; if (c.on) { m.left = true; say('gone'); continue; }
     const v = [0, 1, 2].map(k => (S.v[c.a[0] * 3 + k] + S.v[c.a[1] * 3 + k] + S.v[c.a[2] * 3 + k]) / 3); m.V.push([now, v]); while (m.V.length > 2 && m.V[0][0] < now - .11) m.V.shift(); const o = m.V[0], g = now - o[0] > .06 ? hypot(v[0] - o[1][0], v[1] - o[1][1], v[2] - o[1][2]) / (now - o[0]) / 9.81 : 0;

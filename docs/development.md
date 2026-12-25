@@ -24,6 +24,7 @@ npm install --no-save three@0.180.0 @fontsource-variable/archivo@5.3.1
 |---|---|
 | `docs/tools/check.mjs` | does every module parse? |
 | `docs/tools/headless.mjs` | fly and crash an aircraft without graphics, print a report and a checksum |
+| `docs/tools/walkers.js` | page helper for `shot.mjs`: does anybody walk through closed skin after a crash |
 | `docs/tools/evac.mjs` | empty an undamaged aircraft without graphics: how long, how close, who is stuck |
 | `docs/tools/charge.mjs` | the same with everything loose aboard: sets off cargo charges or a failure, counts what came out through closed metal, watches energy and times |
 | `docs/tools/shot.mjs` | drive the real game in Chromium without a graphics card, take pictures, profile |
