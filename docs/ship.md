@@ -99,7 +99,7 @@ Things to know:
 | `water-fx.js` | Jets, spray, and the water surface inside rooms |
 | `failures.js` | The twenty mishaps |
 | `ship-tape.js` | Recorder |
-| `cams.js`, `ship-ui.js`, `main.js` | Extra cameras; markup and styles; the mode itself |
+| `cams.js`, `ship-ui.js`, `hand.js`, `main.js` | Extra cameras; markup and styles; touch tools; the mode itself |
 
 ### Holes and water
 
@@ -133,7 +133,7 @@ job_sneeze(j, h) { const { S } = this.c; for (let i = 0; i < S.nn; i++) S.v[i * 
 
 ## Adding a camera
 
-Add the names of its views to `VIEWS` in `cams.js`, its button to `CAMS` in `ship-ui.js`, and handle it in `run()`. Rooms are described in `SPOT`: a room id and places to stand. A camera inside must not let the sea be drawn through the hull; `O.dry` and `O.setVoid()` take care of that when the camera is in a known room.
+Add the names of its views to `VIEWS` in `cams.js`, its id to `CAMS` in `main.js`, and handle it in `run()`. Rooms are described in `SPOT`: a room id and places to stand. A camera inside must not let the sea be drawn through the hull; `O.dry` and `O.setVoid()` take care of that when the camera is in a known room.
 
 ## Known gaps
 
@@ -141,6 +141,6 @@ Add the names of its views to `VIEWS` in `cams.js`, its button to `CAMS` in `shi
 - A boat that is half full of water is not bailed out; it counts as lost.
 - Swimmers after a break in two have not been examined closely.
 - Replays of the ship cannot be saved to a file.
-- The ship has no touch damage or physics settings.
+- The ship has no physics settings. Funnel and roofs can be dented by hand but not cut or punched: `touch.js` takes their kinds for inner walls.
 - Far below the surface a sunken hull can be thrown about at absurd speeds by the simulation. Nobody sees it; the rescue service ignores a wreck below 26 m or faster than 22 m/s.
 - People who go down inside the ship are out of the rescuers' reach.

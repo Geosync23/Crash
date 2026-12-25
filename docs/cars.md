@@ -72,5 +72,5 @@ Add it to `CAMS` and a branch in `camera()` in `src/main.js`. The cars do not us
 ## Differences from the other modes
 
 - Replays cannot be saved to a file: the recorder keeps functions for one-time events such as a door coming loose, and functions cannot be written down.
-- No physics settings, touch damage or rescue crews.
+- No physics settings or rescue crews. Touch tools and failures are single taps (`src/car-mishaps.js`).
 - The interface is the older one: a dock while planning, strips of buttons while running.
