@@ -137,7 +137,7 @@ A limit keeps this affordable: when more than 1500 pieces are moving at once (65
 ## Geese, crews and presence
 
 - `geese.js`: every goose flies, sees the aircraft too late, and hits particular nodes with 5.5 kg of bird. It can dent, break glass, or be swallowed by an engine, which may cost power or the engine.
-- `seats.js`: watches each pilot in the seat. A pilot can leave, be hurt or be knocked out, and may come round. With nobody left the levers stay where they were and `F.crew` is false.
+- `seats.js`: watches each pilot in the seat. A pilot can leave, be hurt or be knocked out, and may come round. With nobody left the levers stay where they were and `F.crew` is false. What it finds is kept in the health record (`triage.js`), which itself changes nothing in the flight.
 - `fans.js`: engine fans turn with the engine, run down, or stop dead with a goose in them.
 
 ## Ship
