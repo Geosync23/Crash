@@ -10,6 +10,7 @@ import { Cargo, TYPES } from '../jet/debris.js';
 import { joints } from '../jet/people.js';
 import { poseOf } from './car-skin.js';
 import { Crowd } from '../people/crowd.js';
+import { glance } from '../people/idle.js';
 const { hypot, min, max, abs, sqrt } = Math, rr = (a, b) => a + (b - a) * Math.random(), NONE = [], EYE = new THREE.Matrix4();
 const OPEN = { begin() { }, end() { }, home() { return false; } };
 export class Load extends Cargo {
@@ -78,7 +79,7 @@ export class Load extends Cargo {
   /* drawing: nothing at all while car and contents are at rest; one matrix while everything is where it belongs */
   sync(lag) {
     if (!this.car) return super.sync(lag); const w = this.car, M = this.m.matrix, D = this.data, walk = this.walk && !this.raw, any = this.loose > 0 || this.awakeLimbs || walk; this.m.matrixWorldNeedsUpdate = true; for (const q of this.crowd) if (q) q.matrixWorldNeedsUpdate = true;
-    if (!w.soft && !any) { if (this.shape !== w.ref || this.shapes !== w.shapes) { this.fit(w.ref); this.shapes = w.shapes; this.drawn = null; } if (this.drawn !== this.shape) { this.drawn = this.shape; this.items.forEach((c, i) => put(D, i * 8, c.rp, c.rq)); this.tex.needsUpdate = true; } poseOf(w, w.still ? 0 : lag, M); return; }
+    if (!w.soft && !any) { if (this.shape !== w.ref || this.shapes !== w.shapes) { this.fit(w.ref); this.shapes = w.shapes; this.drawn = null; } if (this.drawn !== this.shape) { this.drawn = this.shape; this.items.forEach((c, i) => put(D, i * 8, c.rp, c.rq)); this.tex.needsUpdate = true; } if (this.folk.mesh?.visible && this.folk.far === 0) { this.items.forEach((c, i) => { if (c.mass !== 5 || !c.up) return; put(D, i * 8, c.rp, c.rq); glance(D, i * 8, c, this.now || 0, i); }); this.tex.needsUpdate = true; } poseOf(w, w.still ? 0 : lag, M); return; }
     M.identity(); if (!w.soft && (this.shape !== w.ref || this.shapes !== w.shapes)) { this.fit(w.ref); this.shapes = w.shapes; this.drawn = null; } const rest = w.still && !this.busy; if (rest && !walk && this.drawn === 'rest') return; const V = w.V, wx = w.w, P = this.S.p, Q = this.S.v;
     this.items.forEach((c, i) => { const o = i * 8; if (walk && c.sp) { /* on their own feet or on a stretcher: jet/evac.js says where */ for (let k = 0; k < 3; k++) D[o + k] = c.sp[k]; for (let k = 0; k < 4; k++) D[o + 4 + k] = c.sq[k]; return; } if (!c.on) { this.ride(c); const p = c.p; let l = rest ? 0 : lag, a = 0, b = 0, d = 0; if (l && !c.up) { if (w.soft) { const n = c.a[0] * 3; a = Q[n]; b = Q[n + 1]; d = Q[n + 2]; } else { const x = p[0] - w.c[0], y = p[1] - w.c[1], z = p[2] - w.c[2]; a = V[0] + wx[1] * z - wx[2] * y; b = V[1] + wx[2] * x - wx[0] * z; d = V[2] + wx[0] * y - wx[1] * x; } c.dv = [a, b, d]; } else if (l && c.up) { const e = c.up.dv || c.up.up?.dv || V; a = e[0]; b = e[1]; d = e[2]; c.dv = e; } D[o] = p[0] - a * l; D[o + 1] = p[1] - b * l; D[o + 2] = p[2] - d * l; } else { const k = c.asleep || rest ? 0 : lag; D[o] = c.p[0] - c.v[0] * k; D[o + 1] = c.p[1] - c.v[1] * k; D[o + 2] = c.p[2] - c.v[2] * k; } D[o + 4] = c.q[0]; D[o + 5] = c.q[1]; D[o + 6] = c.q[2]; D[o + 7] = c.q[3]; }); void P; this.tex.needsUpdate = true; this.drawn = rest && !walk ? 'rest' : 'live';
   }
