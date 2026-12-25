@@ -21,7 +21,8 @@ One flight simulator, `src/jet/main.js`, flies every aircraft. An aircraft is a 
   - *classic*: the original autopilot. It holds height and heading and mostly watches.
   - *try*: they use instruments, circuits, gear, flaps, brakes, go-arounds and glides. Chosen with "Pilots try to save it"; always used in runway scenes. How they choose where to land is in [worlds.md](worlds.md).
 - **Landing gear** (`gear.js`): legs, pistons, wheels and tyres built from nodes in the same shell. It extends, carries, bends, collapses and loses wheels.
-- **Presence** (`seats.js`): pilots can be thrown out, hurt, knocked out or wake up again.
+- **Presence** (`seats.js`): pilots can be thrown out, hurt, knocked out or wake up again. It writes into the health record of `triage.js`, which the evacuation goes by.
+- **Cabin crew** (`craft/jump-seat.js`, `cabin-crew.js`): four in the A320, one each in the jet and the Dolphin, on fold-down seats by the doors. `crewSeat()` places seat, pan and person; the uniform is chosen by `kit`. Seconds before a crash landing everybody who is awake braces, and whoever is out cold hangs in the belt.
 - **The player** (`stick.js`): with "Fly", the goal becomes `manual` and `F.input` is read instead of the crew's plan.
 
 `F.goal.mode` is `cruise`, `land`, `takeoff`, `taxi` or `manual`. `F.gone` turns true at the crash. `F.landed` turns true after a safe stop, and the form says "No claim".
