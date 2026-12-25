@@ -42,7 +42,7 @@ While any camera that films by itself is at work (directors, styles, Chase, Grou
 
 It stays that way and rides along with the shot until the next cut, which is held back while a finger is down and for 1.5 s after, for ten seconds at most. Chase, Drone and Overhead hardly ever cut: there it stays until another camera is chosen. `src/cams/grip.js` does this on the finished picture, so directors need not know.
 
-- What is moved is kept in heights of the director's picture where the subject is, in the axes of the director's own lens. So the subject keeps its place when the shot moves or the lens changes, and turning and zooming go on round the middle of the picture.
+- What is moved is kept in heights of the director's picture where the subject is, in the axes of the lens. So the subject keeps its place when the shot moves or the lens changes, and turning and zooming go on round the middle of the picture.
 - A finger counts for what it has moved since its own last event, shared among all that are down. So nothing jumps when one comes or goes.
 - The picture is not moved into the ground, a hull, a wall or a hill: it stops there while the finger is down. If something comes to stand there later, the camera steps back on its way and returns once it is clear.
 - On board there is no room: two fingers lean the head by 30 cm at most (20 cm in aircraft).
