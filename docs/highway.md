@@ -65,6 +65,8 @@ Nothing about a single crash was touched: metal, bounce, roll and blasts are wha
 
 **Slip roads.** Whoever finds no gap must be able to stop at the line, and nobody moves over into a lane somebody is about to come into (`mood.merge`). Before, one quiet road in twenty had an accident of its own within 90 seconds.
 
+**On the hill** the same settings apply. Rush hour, ten failures, 3 seeds each: 9.9 vehicles involved after 12 s before and 16.0 now, 49 and 89 after 30 s, runs that come to nothing 50 % and 10 %. More of it spills over the double yellow line (2.2 and 6.4 vehicles), because more goes wrong. With *Busy* 20 % come to nothing. Below that the bunches are twice as long there and twice as far apart, or two lanes would hold too few cars (*Sunday* 27 %, *Quiet* 20 %, *Light* 7 %, five failures, 3 seeds). `pileup.mjs zone=hill` and `road-cost.mjs zone=hill` measure it.
+
 **What it costs.** The simulation is the largest part, before drawing. Whatever is below was found with `docs/tools/road-cost.mjs`, which imitates a phone in the real page (processor slowed four times, drawing by software and therefore only counted):
 
 - `level()`: a body on flat, hard road asks for the ground once every few meters instead of for each of its points in each step.
