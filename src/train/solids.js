@@ -69,8 +69,13 @@ export class RailSolids extends Solids {
     if (!W.near.length) return; if ((S.tick & 3) === 0) { W.hit.length = 0; for (let i = 0; i < nn; i++) { const o = i * 3; for (const b of W.near) if (this.test(b, p[o], p[o + 1], p[o + 2])) { W.hit.push(i, b); break; } } } for (let q = 0; q < W.hit.length; q += 2) { const i = W.hit[q], k = i * 3; if (this.test(W.hit[q + 1], p[k], p[k + 1], p[k + 2])) this.push(S, i, k); }
   }
   bit(p, v, a, r) {
-    if (this.list.length ? super.bit(p, v, a, r) : false) return true; const x = p[a], y = p[a + 1], z = p[a + 2], L = this.L, g = L.G[floor((z + 2560) / 32) * 160 + floor((x + 2560) / 32)]; if (!g) return false; const sp = abs(v[a]) + abs(v[a + 1]) + abs(v[a + 2]); if (sp < .05) return false;
-    if (!this.frame(x, y, z, 7) || !this.shape(this.F, x, y - r * .5, z)) return false; const { nx, ny, nz, d } = this.o, vn = v[a] * nx + v[a + 1] * ny + v[a + 2] * nz, q = min(d, .5); p[a] += nx * q; p[a + 1] += ny * q; p[a + 2] += nz * q; if (vn < 0) { const j = -1.28 * vn, k = ny > .5 ? .93 : .85; v[a] = (v[a] + nx * j) * k; v[a + 1] = (v[a + 1] + ny * j) * k; v[a + 2] = (v[a + 2] + nz * j) * k; } return true;
+    if (this.list.length ? super.bit(p, v, a, r) : false) return true; const x = p[a], y = p[a + 1], z = p[a + 2], L = this.L, g = L.G[floor((z + 2560) / 32) * 160 + floor((x + 2560) / 32)]; if (!g) return false; const sp = abs(v[a]) + abs(v[a + 1]) + abs(v[a + 2]); if (sp < .05 ) return false; const at = this.nearby(x, z); if (at < 0) return false;
+    if (!this.frame(x, y, z, 7, at) || !this.shape(this.F, x, y - r * .5, z)) return false; const { nx, ny, nz, d } = this.o, vn = v[a] * nx + v[a + 1] * ny + v[a + 2] * nz, q = min(d, .5); p[a] += nx * q; p[a + 1] += ny * q; p[a + 2] += nz * q; if (vn < 0) { const j = -1.28 * vn, k = ny > .5 ? .93 : .85; v[a] = (v[a] + nx * j) * k; v[a + 1] = (v[a + 1] + ny * j) * k; v[a + 2] = (v[a + 2] + nz * j) * k; } return true;
+  }
+  /* where the line is nearest, in squares of 8 m: the place to begin looking from; -1 when it is more than 24 m away and nothing of its own can be there */
+  nearby(x, z) {
+    let M = this.M_; if (!M) { const { X, Z, n } = this.L, D = new Float32Array(640 * 640).fill(1e9); M = this.M_ = new Int32Array(640 * 640).fill(-1); for (let i = 0; i <= n; i++) { const a = floor((X[i] + 2560) / 8), b = floor((Z[i] + 2560) / 8); for (let j = max(0, b - 4); j <= min(639, b + 4); j++) for (let k = max(0, a - 4); k <= min(639, a + 4); k++) { const d = hypot(k * 8 - 2556 - X[i], j * 8 - 2556 - Z[i]), o = j * 640 + k; if (d < D[o]) { D[o] = d; M[o] = i; } } } }
+    if (!(x > -2560 && x < 2560 && z > -2560 && z < 2560)) return NaN; const i = M[floor((z + 2560) / 8) * 640 + floor((x + 2560) / 8)]; return i < 0 ? -1 : i * this.L.h;
   }
   materials() { this.stone = { kind: 'stone', mu: .5, big: true }; this.plate = { kind: 'steel', mu: .45, big: true }; this.stones = { kind: 'ballast', mu: .62, soft: .6 }; this.earth = { kind: 'ballast', mu: .7, soft: .8 }; this.parapet = { kind: 'steel', mu: .3, hp: 4.5e4, W: 0 }; return this; }
 }

@@ -72,7 +72,7 @@ The beam loop is the hottest code. `jet/solver.js` and `car-solver.js` hold a co
 - **Two beams at once, same result.** What a beam does depends only on the order of the beams that share a corner with it. `plan()` lists the beams in pairs that share none and keeps that order. Tears only take dependencies away, so the list stays right while metal breaks; new beams come last until the next plan. If you join beams to other corners or switch them on again from outside, call `S.replan()`.
 - Beams between two sleeping corners are left out as long as the set of sleepers is unchanged.
 - Air loads, quiet ground contact, `near()`, `repel()`, gravity and movement are compiled as well. A corner that strikes or slides hard is handed back to `Shell.touch()`, because that needs chance and leaves marks.
-- **The ground probe** needs the land and the dug soil in the same memory. `src/jet/arena.js` hands out that memory (72 MB, fixed; what finds no room falls back to ordinary arrays). `World.field` says where things are; it is null for the railway, on water the small pieces and the cargo keep to the JavaScript.
+- **The ground probe** needs the land and the dug soil in the same memory. `src/jet/arena.js` hands out that memory (72 MB, fixed; what finds no room falls back to ordinary arrays). `World.field` says where things are; the railway hands on the same field. Where the kind of ground is not simply grass, `probe()` stops at the corner, sets `ask`, and goes on once JavaScript has put the kind into `sf` and the corner into `told`. On water the small pieces and the cargo keep to the JavaScript.
 - `Bits.quick()`, `Soil.lend()/take()` and `src/jet/tumble.js` (loose cargo and people) use the same module. Small pieces and people are not bit-identical to the JavaScript versions, but follow the same rules.
 - Whatever builds a new aircraft has to call `S.release()` and `cargo.swift.release()` for the old one.
 
@@ -89,7 +89,9 @@ Milliseconds of script for each simulated second, `q=phone`, on the development 
 | Dolphin, before | 235 | 862 | 975 | 768 | 526 |
 | Dolphin, now | 204 | 553 | 502 | 313 | 276 |
 
-Trains gained nothing worth mentioning: their time is spread over many small functions in `src/train`.
+Trains (track broken under the train, same accident before and after, first 3 s, next 3 s, next 3 s): commuter 537, 790, 251 before and 468, 665, 198 now; bullet 513, 1098, 817 before and 482, 997, 750 now; freight 227, 391, 197 before and 211, 368, 181 now. Their time is spread over many small functions in `src/train`. About a third of it is spent outside the steps (small pieces, loads, tape, strays), which the pacer does not count. What is left at the bullet's worst: finding out the kind of ground under every corner, contact lists (`contacts.js`), masts and barns.
+
+A seeded test only repeats itself if everything asks `Math.random` when it needs a number. Do not hand the function itself to a module when loading (`chance` in `fast.js`).
 
 To rebuild after a change:
 
