@@ -16,6 +16,8 @@ import { Screen } from './screen.js';
 import { Bar } from './ui/bar.js';
 import { MISHAPS, TOOLS, Mischief } from './car-mishaps.js';
 import { flip } from './cams/invert.js';
+import { Claim } from './ui/claim.js';
+import { Pulse, carPages } from './claim-cars.js';
 
 const $ = id => document.getElementById(id), rr = (a, b) => a + (b - a) * Math.random(), clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t;
 const money = n => '$' + Math.round(n).toLocaleString('en-US'), D = Math.PI / 180, MPH = 2.23694, KPH = 3.6;
@@ -71,7 +73,7 @@ function build() {
   for (const v of G.views) v.dispose(); for (const g of G.glass) g.dispose(); for (const m of propMeshes.splice(0)) stage.scene.remove(m);
   if (rep.on) rep.exit(); rep.reset(); W.reset(); if (G.town) street.begin(G.org); G.cars = []; G.views = []; G.glass = []; G.loose = []; sparks.clear(); smoke.clear(); chunks.clear(); stage.clearPaint = true; stage.pN = 0; srand(20240 + G.items.length);
   G.items.forEach(o => { if (o.t === 'car') { const q = new Car(W, o.key, CARS[o.key], { x: o.x, z: o.z, yaw: o.yaw, speed: o.v, color: o.color, belts: G.belts }); o.car = q; index(q); G.cars.push(q); G.views.push(o.view = new CarView(stage, q)); G.glass.push(new GlassSet(stage.scene, q)); } else { W.statics.push(...[statics(o)].flat()); o.mesh = propMesh(o); stage.scene.add(o.mesh); propMeshes.push(o.mesh); } });
-  Object.assign(G, { acc: 0, real: 0, total: 0, shown: 0, claims: [], first: -1, firstReal: 0, near: false, plastic: 0, peak: 0, blown: 0, report: false, shake: 0, glassN: 0, shot: -1, asided: false });
+  Object.assign(G, { acc: 0, real: 0, total: 0, shown: 0, claims: [], first: -1, firstReal: 0, near: false, plastic: 0, peak: 0, blown: 0, report: false, shake: 0, glassN: 0, shot: -1, asided: false }); pulse.reset();
   hudT = 0; G.ramped = G.items.some(o => o.key === 'ramp'); G.still = 0; W.calm = false;
   stage.fin.uniforms.uW.value.z = -1; for (const f of stage.flash) f.intensity = 0;
 }
@@ -134,7 +136,7 @@ function monitor(h) { // 10 ms windows: deceleration, first contact, drivetrain
     const v = q.vel(), L = q.vPrev; q.vPrev = v; q.topSpeed = Math.max(q.topSpeed, Math.hypot(...v)); if (!L || W.time < .06) continue; const g = Math.hypot(v[0] - L[0], v[1] - L[1], v[2] - L[2]) / h / 9.81; q.g = g; if (g > q.peakG) q.peakG = g; if (g > 15 && !q.bags) q.bags = .001;
     let touched = q.hitAt >= 0; if (!touched) { if (g > (G.ramped ? 16 : q.poked && W.time - q.poked < 1.5 ? 25 : 7)) touched = true; /* a pothole is not the crash either */ else for (let i = q.n0; i < q.n0 + 60 && !q.poked; i += 3) if (W.dmg[i] > .04) { touched = true; break; } if (G.town && G.ramped && touched && !street.struck && !W.pn) { touched = false; for (let i = q.n0; i < q.n1; i++) W.dmg[i] = 0; } /* the ramp is not the crash */ if (!touched && G.town && street.struck && g > 3) touched = true; if (touched) { q.hitAt = W.time; if (G.first < 0) { G.first = W.time; G.firstReal = G.real; const c = q.centre(), P = G.pred; if (!P || Math.hypot(c[0] - P.x, c[2] - P.z) > 6) G.pred = { ...P, t: W.time, x: c[0], z: c[2] }; /* it met something other than was planned */ } } }
     const hit = q.hitAt >= 0; for (const w of q.wheels) { w.drive = hit || !q.speed ? 0 : (q.speed / w.r - w.w) * 60; w.brake = hit ? (W.time - q.hitAt > .25 ? 520 : 60) : q.speed ? 0 : 900; }
-  }
+  } pulse.look(W, G.cars);
 }
 
 const tmp = new THREE.Vector3(), spin = new THREE.Quaternion();
@@ -296,9 +298,11 @@ function hud() {
   if (!G.report && G.first >= 0 && G.real - G.firstReal > 12 && W.time - G.first > 3 && G.tsUser !== '0' && (G.boomReal === undefined || G.real - G.boomReal > 8)) report(); if (!G.report && G.first < 0 && W.time > 7) report();
 }
 const REMARKS = q => { const r = []; if (q.out?.some(Boolean)) r.push('Occupant exited via the windscreen. Policy covers doors only.'); if (q.blown) r.push('Claimant states the vehicle "just did that". Under review.'); if (q.fire && !q.blown) r.push('Vehicle continued to depreciate after impact, by burning.'); const wl = q.wheels.filter(w => !w.on).length; if (wl) r.push(`${wl} wheel${wl > 1 ? 's' : ''} no longer party to this policy.`); if (q.bread) r.push('Bread not covered. Bread is never covered.'); if (q.peakG > 60) r.push('Dummy has requested a transfer.'); if (q.crumple < .03) r.push('Will buff out.'); if (q.speed === 0 && q.crumple >= .03) r.push('Was parked. Regrettable.'); if (q.crumple > .3) r.push('Boot space reduced. Bonnet space also reduced.'); if (!r.length) r.push('Driver describes conditions as "fine until then".'); return r[0]; };
+const pulse = new Pulse(); let deck = null; /* what the pages after the form are made of */
 function report() {
   G.report = true; const tot = G.cars.reduce((a, q) => a + cost(q), 0) + (G.town ? street.cost() : 0), rec = tot > G.best; if (rec) { G.best = tot; store.set('best', Math.round(tot)); } $('report').hidden = false; $('stamp').textContent = G.cars.some(q => cost(q) > q.d.price * .6) ? 'Total loss' : tot > 500 ? 'Repairable' : 'No claim'; $('rt').textContent = money(tot); $('rb').textContent = rec ? 'Highest claim on this machine' : `Highest claim: ${money(G.best)}`;
   $('rows').innerHTML = G.cars.map(q => { const C = cost(q); return `<section><h3><i style="background:${esc(q.color)}"></i>${esc(q.d.name)}<b>${money(C)}</b></h3><div class="bar"><span style="width:${clamp(C / q.d.price) * 100}%"></span></div><p>${Math.round(clamp(C / q.d.price, 0, 9.99) * 100)}% of value, ${spd(q.topSpeed)} ${unitName()} top speed, ${q.peakG.toFixed(0)} g peak, ${q.lost} major part${q.lost === 1 ? '' : 's'} lost</p><p class="rem">${esc(REMARKS(q))}</p></section>`; }).join('') + (G.town ? street.hurt().map(([n, c, up]) => `<section><h3><i style="background:#8f8c84"></i>${esc(n)}<b>${money(c)}</b></h3><p class="rem">${up < .9 ? 'No longer the building it was.' : up < 1 ? 'Now has a drive-through.' : 'Open for business. Also open in general.'}</p></section>`).join('') : '');
+  (deck ||= new Claim($('report'), { store, id: () => 'cars' })).open(G.claims, tot, h => carPages(h, { K: pulse, W, G, cost, spd, unit: unitName(), hurt: G.town ? street.hurt() : [] }));
 }
 function ui() {
   if (!rep.on) offAir();
