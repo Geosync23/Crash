@@ -58,6 +58,8 @@ The tray is the same in every mode that uses `src/cams/tray.js`: views in the fi
 
 After a crash with a rescue, *Claim form* is a button next to *Start over* and *Watch replay*. The form opens by itself when the rescue is over, because who was saved is part of the outcome. While a rescue runs, a *See total loss* button (it was called Skip rescue) beside *Start over* and *Watch replay*, grey once it has been used, (`bar.skip`) hands it out at once, with the outcome as it stands; put away, the scene goes on behind it. While flying by hand, dragging the picture turns the camera with up and down inverted (menu, Flight); a double tap looks ahead again.
 
+The form is the first of about seven pages, swiped sideways or turned with the arrows below or the arrow keys: [claim.md](claim.md).
+
 The Rescue camera has three views: Crews (goes by itself to whatever is happening), Press line, Investigators.
 
 In Free, one finger turns, two fingers move the view sideways and up and down (kept as an offset while tracking), pinching zooms, a double tap glides to a spot on the ground. In inside views, dragging turns the head. While a director or style is at work, a drag turns the picture and pinch or wheel zooms, until the next cut.

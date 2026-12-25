@@ -52,6 +52,7 @@ Then read [docs/decisions.md](docs/decisions.md), [docs/overview.md](docs/overvi
 | Maps, ground | `src/jet/maps.js`, `world.js`, `soil.js` |
 | Water, waves, floating debris | `src/jet/basin.js`, `sea.js`, `lake.js`, `swell.js`, `ripples.js`, `flotsam.js`, `water.js` |
 | Buildings, farms | `src/jet/building.js`, `barn.js` |
+| Claim report | `src/ui/claim.js`, `claim-draw.js`, one `claim-*.js` per mode; check with `docs/tools/claim.mjs` |
 | Replay files | `src/jet/tape.js`, `tape-file.js` |
 | Cars | `src/main.js`, `car.js`, `garage.js`, `physics.js` |
 | Ship | `src/ship/main.js`, `ship-sim.js`, `failures.js` |

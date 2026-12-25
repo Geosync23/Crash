@@ -12,7 +12,7 @@ export class Events {
   }
 }
 export function trainPages(h, { E, T, G, D, out, spd, offs }) {
-  const hit = G.first >= 0, end = hit ? G.first : T.time, own = T.cars.filter(c => !c.rake), N = own.length, L = E.L, P = [], n = offs(), parts = T.links.filter(l => !l.on).length, S = L.filter(q => q[0] <= end), at = S[S.length - 1], lim = at?.[2], over = lim && at ? G.hitV - lim : 0;
+  const hit = G.first >= 0, end = hit ? G.first : T.time, own = T.cars.filter(c => !c.rake), N = own.length, L = E.L, P = [], n = offs(), parts = T.links.filter(l => !l.on).length, S = L.filter(q => q[0] <= end), at = S[S.length - 1] || L[0], lim = at?.[2], over = lim && at ? G.hitV - lim : 0;
   /* until when she kept moving */
   let stop = end + 6; for (const q of L) if (q[0] > end && q[1] > .5) stop = max(stop, q[0] + 1); stop = min(stop, end + 60);
   if (L.length > 5) { const a = max(L[0][0], end - 25), b = min(L[L.length - 1][0], stop), Q = L.filter(q => q[0] >= a && q[0] <= b).map(q => [q[0] - end, q[1], q[2]]), ref = Q.filter(q => q[2] !== null).map(q => [q[0], q[2]]), marks = hit ? [{ t: 0, n: 1 }] : [], key = hit ? [['1', n ? 'Off the rails' : 'Impact']] : []; key.push(['fg', `Speed`], ['dash', 'Permitted']);

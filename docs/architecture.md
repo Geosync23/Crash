@@ -74,6 +74,7 @@ Two classes are called `World`. The one in `src/physics.js` is the cars' soft-bo
 | `src/jet/cams.js`, `sight.js`, `follow.js` | Camera styles, line of sight, which piece to follow |
 | `src/gfx.js`, `src/screen.js` | Graphics settings of all modes, and what they mean for the picture; see [rendering.md](rendering.md#graphics-settings) |
 | `src/ui/home.js`, `hall.js`, `hall/` | The main menu: a gallery with the vehicles in pieces; made by `docs/tools/hang.mjs` |
+| `src/ui/claim.js`, `claim-draw.js` | The claim report: pages after the form, and the graphs on them; data from `src/claim-cars.js`, `jet/claim-jet.js`, `ship/claim-ship.js`, `road/claim-road.js`, `train/claim-train.js`; see [claim.md](claim.md) |
 | `src/ui/bar.js`, `panel.js` | The controls of all modes: bar, trays, menu, replay bar, keys; see [interface.md](interface.md) |
 | `src/car-mishaps.js` | Failures and touch tools of the cars |
 | `src/jet/stick.js`, `touch.js`, `tune.js` | Flying controls, touch damage, physics settings |

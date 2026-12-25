@@ -44,10 +44,10 @@ export function steps(w, h, L, sum) {
   const y = top + (n - 1) * ph; over += text(0, y + 13, 'Total', { b: 800 }) + text(w, y + 13, money(sum), { a: 'end', b: 800, c: 'tn hl' }); s += rect(0, y + 18, X(sum), bh, { f: 'var(--hot)', c: 'gx', d: L.length * .09 + .1 }) + over; return svg(w, h, s, L.map(e => `${e.name} ${money(e.v)}`).join(', '));
 }
 export function columns(w, h, L, o = {}) {
-  const n = max(L.length, o.least || 1), gap = 6, cw = min(56, (w - gap * (n - 1)) / n), W = cw * n + gap * (n - 1), x0 = o.left ? 0 : (w - W) / 2, foot = 20, hi = max(1, ...L), Y = v => h - foot - v / hi * (h - foot - 22); let s = line(0, h - foot, w, h - foot, { s: 'var(--fg)', w: 1.5 });
-  L.forEach((v, i) => { const x = x0 + i * (cw + gap), y = Y(v), me = i === L.length - 1; s += rect(x, y, cw, max(2, h - foot - y), { f: me ? 'var(--hot)' : 'var(--mute)', c: 'gy', d: i * .06 }); if (cw > 40 || me || v === hi) s += text(clamp(x + cw / 2, wide(short(v)) / 2, w - wide(short(v)) / 2), y - 6, short(v), { a: 'middle', b: me ? 800 : 500, c: 'fa tn', d: i * .06 + .3 }); if (me) s += text(clamp(x + cw / 2, 22, w - 22), h - 4, o.now || 'This', { a: 'middle', b: 700 }); });
+  const n = max(L.length, o.least || 1), gap = 6, cw = min(56, (w - gap * (n - 1)) / n), W = cw * n + gap * (n - 1), x0 = (w - W) / 2, foot = 20, hi = max(1, ...L), Y = v => h - foot - v / hi * (h - foot - 22); let s = line(0, h - foot, w, h - foot, { s: 'var(--fg)', w: 1.5 }), over = '';
+  L.forEach((v, i) => { const x = x0 + i * (cw + gap), y = Y(v), me = i === L.length - 1; s += rect(x, y, cw, max(2, h - foot - y), { f: me ? 'var(--hot)' : 'var(--mute)', c: 'gy', d: i * .06 }); if (cw > 40 || me || v === hi) over += text(clamp(x + cw / 2, wide(short(v)) / 2, w - wide(short(v)) / 2), y - 6, short(v), { a: 'middle', b: me ? 800 : 500, c: 'fa tn hl', d: i * .06 + .3 }); if (me) s += text(clamp(x + cw / 2, 22, w - 22), h - 4, o.now || 'This', { a: 'middle', b: 700 }); });
   if (o.trend) { const m = L.length, mx = (m - 1) / 2, my = L.reduce((a, b) => a + b, 0) / m; let a = 0, b = 0; L.forEach((v, i) => { a += (i - mx) * (v - my); b += (i - mx) ** 2; }); const k = b ? a / b : 0, at = i => Y(clamp(my + k * (i - mx), 0, hi)), X = i => x0 + i * (cw + gap) + cw / 2; const e = min(n - .5, m + .5); s += line(max(0, X(-.5)), at(0), m > 1 ? min(w, X(e)) : w, at(m > 1 ? e : 0), { s: 'var(--pen)', w: 2.5, dash: '7 5', c: 'fa', d: .8 }); }
-  return svg(w, h, s, L.map(short).join(', '));
+  return svg(w, h, s + over, L.map(short).join(', '));
 }
 /* rows from the worst to the least: [name, number of dots]. Everything that happened is in the last column, since it happened */
 export function matrix(w, h, rows) {
