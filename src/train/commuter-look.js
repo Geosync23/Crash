@@ -5,7 +5,7 @@ import { TYPES, addTypes, box, cyl, pad, pill, glow, col, COL as C } from '../je
 import { K } from './body.js';
 import { sheet, rough, GLASS, VOID } from './car-paint.js';
 import { SPEC, LAY, XS } from './fleet-commuter.js';
-import { STAND } from './look-kit.js';
+import { STAND, standing } from './look-kit.js';
 const F = 1.05, cream = '#e8e3d6', teal = '#174a52', red = '#d92a20', pink = '#f7c3cd', dark = '#1d2427', NAME = 'OVERDUE METRO';
 /* windows: middle and half width */
 export const PANES = { mid: LAY.bay.flatMap(([a, b, n]) => Array.from({ length: n }, (_, i) => [a + (b - a) * (i + .5) / n, (b - a) / n / 2 - .17])), cab: null }; PANES.cab = PANES.mid.filter(([x]) => x < 7.5);
@@ -70,6 +70,7 @@ export const LOOK = {
     if (cab) { at('tplough', 9.75, .5, 0, 0, 'front', { hold: 1.4 }); at('tdesk', 9.05, F + .72, 0, 0, 'front', { hold: 1.6, out: false }); at('sofa', 8.35, F + .5, -.35, 0, 'floor', { hold: 1.6 }); if (!J.tail) at('dummy', 8.38, F + .5, -.35, 0, 'floor', { hold: .8, who: 'Driver' }); for (const s of [1, -1]) at(J.tail ? 'tred' : 'tglow', 9.96, 1.23, s * (J.tail ? .82 : 1.03), 0, 'front', { hold: 1.2, lamp: true }); }
   },
   hold(J, c) {
+    if (c.stand && c.person && !c.person.stood) standing(c);
     const { N, XS } = J, [x, , z] = c.x; let i = 0; for (let q = 1; q < XS.length; q++) if (Math.abs(XS[q] - x) < Math.abs(XS[i] - x)) i = q; i = Math.max(1, Math.min(XS.length - 2, i)); const j = x > XS[i] ? i - 1 : i + 1, s = z >= 0 ? 1 : -1, w = a => s > 0 ? a : 20 - a; let a;
     if (c.how === 'front') { a = [N(0, 8), N(0, 12), N(1, 10)]; return [a, [...a, N(0, 10), J.walls[0].mid]]; } if (c.how === 'rear') { a = [N(XS.length - 1, 8), N(XS.length - 1, 12), N(XS.length - 2, 10)]; return [a, [...a, N(XS.length - 1, 10), J.walls[1].mid]]; }
     if (c.how === 'side') { if (c.x[1] > F + 1) { a = [N(i, w(4)), N(i, w(6)), N(j, w(5))]; return [a, [...a, N(j, w(4)), N(i, w(7)), N(i, w(3))]]; } a = [N(i, w(9)), N(i, w(7)), N(j, w(8))]; return [a, [...a, N(i, w(8)), N(j, w(7)), N(j, w(9))]]; }
