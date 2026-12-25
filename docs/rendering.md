@@ -31,11 +31,22 @@ Cars work differently: each vertex is bound to a cell of eight nodes, looked up 
 |---|---|
 | Seats, bags, people | one mesh; each vertex looks up the place of its item in a texture |
 | Rivets, scraps, glass, clods | one instanced mesh per kind; on a phone a plain shape, plus one small mesh each for the few rivets, scraps and clods near the camera |
-| Rescue vehicles and crews | one mesh with "bones" in a texture, for each of the four parties; coarser people below high quality |
+| Rescue vehicles and crews | one mesh with "bones" in a texture, for each of the four parties |
 | Evacuation | one such mesh for doors, stairs, blankets and the light walking figures, one for all slides; everybody else walks in the cargo mesh. The nearest few light figures (5 on a phone, 9 else) are replaced by full ones, one for each set of clothes; their shapes are made while the game loads |
 | A building | one mesh; every part it can lose is an element with its own place |
 | The sleeping town | one mesh for all buildings; damaged and nearby ones get their own |
 | Trees | instanced models nearby, pictures from an atlas further away |
+
+### People
+
+Everybody in aircraft, trains and the ship, and every rescuer, is the same figure with other clothes: `src/people/figure.js`. `look(number, wishes)` decides on build, age, skin, hair and
+clothes, `figure(look, sizes, level)` makes the ten jointed parts. Uniforms are in `people.js` (`DRESS`) and `rescue-models.js` (`clothes`). The parts are only clothing over the
+bodies of the physics: sizes, joints and masses are in `people.js` and do not depend on the looks. The highway has figures of its own.
+
+- **Four levels**, about 3,200, 1,700, 820 and 260 triangles, made as such and not melted down. They hang on the shapes as `lod`. On a phone `lean.js` and `herd.js` take them and
+  draw at most the nearest six people in full; in trains `src/people/crowd.js` lists the level for each person in one mesh per car.
+- **Heads turn** now and then while somebody sits or stands belted in or holding on (`src/people/idle.js`): only in the picture, a function of time alone, so a replay shows the same.
+- Replay files compare what is aboard without its clothes (`bare` in `tape-file.js`), so people may change them. Trains compare the number of things aboard: never leave one out.
 
 This is what keeps a crash affordable on a phone. A new kind of object should join one of these, not add meshes of its own.
 

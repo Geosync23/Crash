@@ -28,18 +28,18 @@ export function melt(g, cell, big = 1e9) {
   if (!idx.length) return false; if (idx.length >= n) return null; const pos = new Float32Array(M * 3), nor = new Float32Array(M * 3), src = new Int32Array(M); V.forEach((u, i) => { const l = hypot(u[2], u[3], u[4]) || 1; for (let j = 0; j < 3; j++) { pos[i * 3 + j] = S[u[0]][j]; nor[i * 3 + j] = u[2 + j] / l; } src[i] = u[1]; }); return { pos, nor, src, idx };
 }
 
-const DONE = new WeakMap(), KIT = [0, 2, 3]; /* two coarser versions are enough for people and vehicles */
+const DONE = new WeakMap(), KIT = [0, 1, 2, 3]; /* two coarser versions are enough for vehicles; people (src/people/figure.js) bring three of their own: g.lod */
 export function* pack(parts, L) {
   const at = [], base = L[0][2].length / 3; let n = 0, extra = 0, m = 0; const big = []; for (const [g, id] of parts) { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; big[id] = max(big[id] || 0, hypot(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z)); }
-  for (const [g, id] of parts) { let q = DONE.get(g); const c = g.attributes.position.count; if (!q) { DONE.set(g, q = KIT.map(l => l ? melt(g, CELLS[l], big[id]) : null)); if ((m += c) > 1500) { m = 0; yield; } } at.push(q); for (const v of q) if (v) extra += v.src.length; }
+  for (const [g, id] of parts) { let q = DONE.get(g); const c = g.attributes.position.count; if (!q) { DONE.set(g, q = g.lod ? g.lod.map(s => s && { pos: s.p, nor: s.normals, col: s.c, rm: s.m, idx: s.i, src: { length: s.p.length / 3 } }) : KIT.map(l => l > 1 ? melt(g, CELLS[l], big[id]) : null)); if ((m += c) > 1500) { m = 0; yield; } } at.push(q); for (const v of q) if (v) extra += v.src.length; }
   for (const e of L) { const [k, z, a] = e, A = new Float32Array((base + extra) * z); A.set(a); e[2] = A; void k; } yield;
   const A = Object.fromEntries(L.map(([k, z, a]) => [k, [z, a]])), lists = [], reach = []; let free = base, i = 0;
   for (const [g, id] of parts) {
     const c = g.attributes.position.count, B = lists[id] ||= Array.from({ length: LV }, () => []), P = g.attributes.position.array; for (let k = 0; k < P.length; k += 3) reach[id] = max(reach[id] || 0, P[k] * P[k] + P[k + 1] * P[k + 1] + P[k + 2] * P[k + 2]);
-    let was = null; KIT.forEach((l, e) => { let q = at[i][e], ix; if (q === false) ix = []; else if (!q) ix = was || Array.from({ length: c }, (_, k) => n + k); else { ix = q.idx.map(k => k + free); A.position[1].set(q.pos, free * 3); A.normal[1].set(q.nor, free * 3); for (const [k, [z, a]] of Object.entries(A)) if (k !== 'position' && k !== 'normal') q.src.forEach((s, j) => { for (let y = 0; y < z; y++) a[(free + j) * z + y] = a[(n + s) * z + y]; }); free += q.src.length; } if (!e) was = ix; for (const k of ix) B[l].push(k); });
+    let was = null; KIT.forEach((l, e) => { let q = at[i][e], ix; if (q === false) ix = []; else if (!q) ix = was || (g.index ? Array.from(g.index.array, k => n + k) : Array.from({ length: c }, (_, k) => n + k)); else { ix = q.idx.map(k => k + free); A.position[1].set(q.pos, free * 3); A.normal[1].set(q.nor, free * 3); for (const [k, [z, a]] of Object.entries(A)) if (k !== 'position' && k !== 'normal') if (q.col) { if (k === 'color') a.set(q.col, free * z); else if (k === 'rm') a.set(q.rm, free * z); else if (k === 'uv') for (let j = 0; j < q.src.length; j++) { a[(free + j) * 2] = .5; a[(free + j) * 2 + 1] = .985; } else if (k === 'sid') a.fill(id, free, free + q.src.length); } else q.src.forEach((s, j) => { for (let y = 0; y < z; y++) a[(free + j) * z + y] = a[(n + s) * z + y]; }); free += q.src.length; } if (!e || g.lod) was = ix; for (const k of ix) B[l].push(k); });
     n += c; i++; if ((m += c) > 4000) { m = 0; yield; }
   }
-  return { lists: lists.map(B => { B[1] = B[0]; return B.map(q => Uint32Array.from(q)); }), reach: reach.map(sqrt) };
+  return { lists: lists.map(B => B.map(q => Uint32Array.from(q))), reach: reach.map(sqrt) };
 }
 
 const ALL = new Set(), FR = new THREE.Frustum(), PV = new THREE.Matrix4(), FW = new THREE.Vector3(), SD = new THREE.Vector3();
@@ -50,6 +50,8 @@ export class Herd {
     let k = 0; for (const q of lists) { this.ix.array.set(q[0], k); k += q[0].length; } this.a = 0; this.b = this.n = k; const main = () => g.setDrawRange(this.a, this.n - this.a); mesh.onBeforeRender = main; mesh.onAfterShadow = main; mesh.onBeforeShadow = () => g.setDrawRange(0, this.b); main(); this.age = 99; this.px = 0; this.at = new THREE.Vector3(1e9, 0, 0); this.fw = new THREE.Vector3(); this.close = 0; ALL.add(this);
   }
   dispose() { ALL.delete(this); }
+  /* L: numbers of the things that make up one person each. Only the few nearest people of all are ever drawn in full */
+  people(L) { this.folk = L; this.whose = new Int16Array(this.lists.length).fill(-1); L.forEach((q, k) => { for (const i of q) this.whose[i] = k; }); this.top = new Uint8Array(L.length); }
   /* for those who know more: before() for each round, rule(i, d, level) may change this.l (LV: leave out) and this.s (shadow) */
   before() { } rule() { }
   frame(cam, px, sun) {
@@ -60,7 +62,7 @@ export class Herd {
       if (this.kit && D[o + 3] === 0) l = LV; else {
         const x = X - p.x, y = Y - p.y, z = Z - p.z, e = sqrt(x * x + y * y + z * z), d = max(.1, e - r); if (d < close) close = d; while (l < LV - 1 && CELLS[l + 1] * px / d < NEAR[l + 1] * (was > l && was < LV ? 1.12 : 1)) l++;
         w = 2; const pad = r + .6 + .12 * e; for (let k = 0; k < 4; k++) if (F[k].normal.x * X + F[k].normal.y * Y + F[k].normal.z * Z + F[k].constant < -pad) { w = 0; break; }
-        let s = r * px / d > 5; if (s && sun) { const a = X - T.x, b = Y - T.y, c = Z - T.z, t = a * SD.x + b * SD.y + c * SD.z; s = a * a + b * b + c * c - t * t < (W + r) * (W + r); } this.l = l; this.s = s; this.rule(i, d); if (tend.full) { this.l = 0; this.s = true; w = 2; } l = this.l; if (this.s) w |= 1; if (!w) l = LV;
+        let s = r * px / d > 5; if (s && sun) { const a = X - T.x, b = Y - T.y, c = Z - T.z, t = a * SD.x + b * SD.y + c * SD.z; s = a * a + b * b + c * c - t * t < (W + r) * (W + r); } this.l = l; this.s = s; this.rule(i, d); if (this.whose && !this.l && this.whose[i] >= 0 && !this.top[this.whose[i]]) this.l = 1; if (tend.full) { this.l = 0; this.s = true; w = 2; } l = this.l; if (this.s) w |= 1; if (!w) l = LV;
       }
       if (l !== was || w !== this.show[i]) { this.level[i] = l; this.show[i] = w; diff = true; }
     }
@@ -68,5 +70,7 @@ export class Herd {
     this.n = k; this.ix.clearUpdateRanges(); this.ix.addUpdateRange(0, k); this.ix.needsUpdate = true; this.g.setDrawRange(this.a, k - this.a);
   }
 }
-export function tend(camera, height, sun) { if (!ALL.size) return; camera.updateMatrixWorld(); FR.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); camera.getWorldDirection(FW); const px = height / (2 * tan(camera.fov * PI / 360)); for (const h of ALL) h.frame(camera, px, sun); }
+export function tend(camera, height, sun) { if (!ALL.size) return; camera.updateMatrixWorld(); FR.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); camera.getWorldDirection(FW); const px = height / (2 * tan(camera.fov * PI / 360)); crowd(camera.position); for (const h of ALL) h.frame(camera, px, sun); }
+let turn_ = 0; const FULL = 6, C = [];
+function crowd(p) { if (++turn_ % 6) return; C.length = 0; for (const h of ALL) { if (!h.folk || !h.m.visible || !h.m.parent) continue; const D = h.data; h.folk.forEach((q, k) => { const o = q[0] * 8; if (h.kit && D[o + 3] === 0) { h.top[k] = 0; return; } const x = D[o] - p.x, y = D[o + 1] - p.y, z = D[o + 2] - p.z, d = x * x + y * y + z * z; if (d < 120) C.push([h.top[k] ? d * .8 : d, h, k]); else h.top[k] = 0; }); } C.sort((a, b) => a[0] - b[0]); C.forEach(([, h, k], i) => { const on = i < FULL ? 1 : 0; if (h.top[k] !== on) { h.top[k] = on; h.age = 99; } }); }
 tend.on = tend.full = false; /* full: everything as it is, for comparing pictures (docs/tools/pop.js) */

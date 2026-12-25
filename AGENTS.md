@@ -41,6 +41,7 @@ Then read [docs/decisions.md](docs/decisions.md), [docs/overview.md](docs/overvi
 |---|---|
 | Metal, tearing, sleeping | `src/jet/shell.js`, `solver.js`; compiled twin `fast.js`, both have to change together; measure with `docs/tools/cost.mjs`, `where.js` |
 | Aircraft loop, cameras, menu | `src/jet/main.js` |
+| What people look like, everywhere but on the highway | `src/people/figure.js`, `crowd.js` (trains), `idle.js`; uniforms in `src/jet/people.js`, `rescue-models.js` |
 | Failure for aircraft | `src/jet/failures.js` |
 | Loose things and walls, pieces hitting each other, cargo charges | `src/jet/walls.js`, `rub.js`, `charge.js`; check with `docs/tools/charge.mjs` |
 | Triangles on a phone | `src/jet/herd.js`, `lean.js`; count with `docs/tools/triangles.js`, look for popping with `docs/tools/pop.js` |

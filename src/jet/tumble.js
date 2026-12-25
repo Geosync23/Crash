@@ -23,8 +23,9 @@ class Tumbler {
     c.people.forEach((P, i) => { P.still = still[i]; if (P.live && !P.asleep && !folk[i * 3 + 2]) { P.asleep = true; for (const q of P.parts) q.asleep = true; } });
   }
   step(dt, at, of) {
-    const { c, X, n, T, V, flags, held } = this, { S, g } = c, f = !g.sea && g.field; if (!this.ok || !f || !within(f.H) || !within(f.soil.D)) return false; const soil = f.soil;
-    if (at === 0) this.load(); else c.people.forEach((P, i) => { if (P.live && !P.asleep && !P.body.on) this.put(this.folk[i * 3], P.body); }); /* belted in: the seat has moved on */
+    const { c, X, n, L, T, V, flags, held } = this, { S, g } = c, f = !g.sea && g.field; if (!this.ok || !f || !within(f.H) || !within(f.soil.D)) return false; const soil = f.soil;
+    if (at === 0) this.own = c.people.some(P => P.live && (P.held || P.limp)); if (this.own) return false; /* bracing, or hanging in the belt: people.js knows how */ if (at === 0) this.load(); else c.people.forEach((P, i) => { if (P.live && !P.asleep && !P.body.on) this.put(this.folk[i * 3], P.body); }); /* belted in: the seat has moved on */
+    for (let i = 0; i < n; i++) { const q = L[i]; if (!q.up || !(flags[i] & 1) || q.person.body.on) continue; const o = i * ROW, k = 1 + dt * .006 * Math.hypot(T[o + 3], T[o + 4], T[o + 5]); T[o + 3] *= k; T[o + 4] *= k; T[o + 5] *= k; } /* there is no headwind on the arms and legs of somebody belted in: what the module is about to take off is put on first */
     X.tumble(T.byteOffset, flags.byteOffset, n, dt, c.grav); const solids = g.solids?.list.length ? g.solids : null, { brick, wood } = g; for (let i = 0; i < n; i++) if ((flags[i] & 3) === 1) { const a = i * ROW, r = T[a + 16]; let hit = held[i]; if (solids && solids.bit(T, V, a, r)) hit = 1; if (brick && g.brick(T, V, a, r * 1.2)) hit = 1; if (wood && wood.bit(T, V, a, r)) hit = 1; T[a + 18] = hit; }
     X.on(f); soil.lend(X); c.awake = X.lands(T.byteOffset, flags.byteOffset, n, dt, S.head && S.crashed && S.pn >= 0 ? 1 : 0, 1 / S.cell); soil.take(X); X.tone(exp(-dt * 2.2), exp(-dt * 7)); X.joints(T.byteOffset, flags.byteOffset, this.up.byteOffset, this.folk.byteOffset, this.still.byteOffset, c.people.length, dt); if (at === of - 1) this.store(); return true;
   }

@@ -15,6 +15,7 @@
      standing(c)                   turns a seated person into a standing one; c.reach: one hand up at a strap or pole             */
 import * as THREE from 'three';
 import { TYPES, addTypes, box, cyl, pad, pill, glow, col, COL } from '../jet/debris.js';
+import { turned } from '../jet/people.js';
 import { K } from './body.js';
 
 export { TYPES, box, cyl, pad, pill, glow, col, COL };
@@ -149,7 +150,7 @@ function limb(c, a, joint, from, tag) {
   const name = c.type + tag, [hx, hy, hz, parts] = TYPES[c.type];
   if (!TYPES[name]) {
     const s = Math.abs(Math.sin(a)), q = Math.abs(Math.cos(a));
-    addTypes({ [name]: [hx * q + hy * s, hx * s + hy * q, hz, parts.map(g => g.clone().rotateZ(a))] });
+    addTypes({ [name]: [hx * q + hy * s, hx * s + hy * q, hz, turned(parts, a)] });
   }
   c.type = name; c.h = TYPES[name].slice(0, 3); c.jb = spin(c.jb, a);
   const middle = add(joint, c.jb, -1); c.ja = add(joint, from, -1);

@@ -5,6 +5,7 @@ import { Walls } from './walls.js';
 import { room } from './arena.js';
 import { crumbler } from './fast.js';
 import { tumbler } from './tumble.js';
+import { glance } from '../people/idle.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TOWN } from './town-shade.js';
@@ -113,7 +114,7 @@ export class Cargo {
   constructor(J, scene, ground, haze, craft) {
     this.J = J; this.g = ground; this.S = J.S; const L = this.items = [], N = J.N, X = J.S.x0; const at = (type, x, y, z, yaw = 0, how = 'cabin', o = {}) => { const [a, b, c] = TYPES[type]; L.push({ type, h: [a, b, c], x: [x, y, z], yaw, how, on: false, p: [0, 0, 0], q: [0, 0, 0, 1], v: [0, 0, 0], w: [0, 0, 0], r: Math.hypot(a, b, c), ...o }); };
     craft.cargo(J, at, rr);
-    this.people = populate(L, craft.fine);
+    this.people = populate(L, craft.kinds);
     // anchor each item to three solid nodes near it, keeping its place in their frame
     for (const c of L) { if (c.up) continue; [c.a, c.watch] = craft.hold(J, c); const m = this.frame(c.a, X); c.loc = new THREE.Vector3(...c.x).sub(m.o).applyQuaternion(m.q.clone().invert()); c.lq = m.q.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw)); c.hold = c.hold || .6; c.strain = 0; }
     // one draw call: every vertex looks up its item
@@ -150,5 +151,5 @@ export class Cargo {
     joints(this.people, dt); this.awake = awake; if (at === of - 1) walls.end(dt * of, this.items); /* closed metal in the way */
   }
   stir() { for (const c of this.items) if (c.asleep && !c.raft && !c.up && Math.abs(this.g.height(c.p[0], c.p[2]) - c.gy) > .04) { c.asleep = false; c.still = 0; if (c.person) { c.person.asleep = false; c.person.still = 0; for (const q of c.person.parts) q.asleep = false; } } } // the ground under it moved
-  sync(lag) { const D = this.data; this.items.forEach((c, i) => { if (!c.on) this.ride(c); const o = i * 8, k = c.on && !c.asleep ? lag : 0; if (c.sp && !this.raw) { /* walking off or being carried (evac.js, rescue.js): shown there, while the simulated body stays; never in a replay */ for (let j = 0; j < 3; j++) D[o + j] = c.sp[j]; for (let j = 0; j < 4; j++) D[o + 4 + j] = c.sq[j]; return; } for (let j = 0; j < 3; j++) D[o + j] = c.p[j] - (c.on ? c.v[j] * k : 0); for (let j = 0; j < 4; j++) D[o + 4 + j] = c.q[j]; if (this.spin && !c.on && c.eng && (c.type === 'fan' || c.type === 'bfan')) { const h = this.spin[c.eng] / 2, s = Math.sin(h), w = Math.cos(h), [x, y, z, q] = c.q; D[o + 4] = q * s + x * w; D[o + 5] = y * w + z * s; D[o + 6] = z * w - y * s; D[o + 7] = q * w - x * s; } }); if (this.g.sea?.flot) this.g.sea.flot.frame(this, this.S.time); this.tex.needsUpdate = true; }
+  sync(lag) { const D = this.data; this.items.forEach((c, i) => { if (!c.on) this.ride(c); const o = i * 8, k = c.on && !c.asleep ? lag : 0; if (c.sp && !this.raw) { /* walking off or being carried (evac.js, rescue.js): shown there, while the simulated body stays; never in a replay */ for (let j = 0; j < 3; j++) D[o + j] = c.sp[j]; for (let j = 0; j < 4; j++) D[o + 4 + j] = c.sq[j]; return; } for (let j = 0; j < 3; j++) D[o + j] = c.p[j] - (c.on ? c.v[j] * k : 0); for (let j = 0; j < 4; j++) D[o + 4 + j] = c.q[j]; if (c.mass === 5 && !c.on && c.up && !c.person.live) glance(D, o, c, this.S.time, i); if (this.spin && !c.on && c.eng && (c.type === 'fan' || c.type === 'bfan')) { const h = this.spin[c.eng] / 2, s = Math.sin(h), w = Math.cos(h), [x, y, z, q] = c.q; D[o + 4] = q * s + x * w; D[o + 5] = y * w + z * s; D[o + 6] = z * w - y * s; D[o + 7] = q * w - x * s; } }); if (this.g.sea?.flot) this.g.sea.flot.frame(this, this.S.time); this.tex.needsUpdate = true; }
 }

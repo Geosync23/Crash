@@ -145,7 +145,7 @@ Options a train may set, all optional; without them everything is as for the com
 
 Paint with a roughness below .09 counts as glass and below .03 as an opening. Lamps and shiny surrounds must stay above that.
 
-**Triangles:** a seat stays under 300, small things around 60. People are by far the largest part of a passenger car.
+**Triangles:** a seat stays under 300, small things around 60. People are by far the largest part of a passenger car; `src/people/crowd.js` picks the level of detail for each of them.
 
 ### Freight
 - `consist(n)` draws the wagons: always one absurd load (yacht, pineapple, church organ, garden gnome), always an open hopper, a caboose, two diesels from 14 vehicles on.
