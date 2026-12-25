@@ -45,7 +45,7 @@ const doorAt = (X, i, D) => { const x = (X[i] + X[i + 1]) / 2; return D.some(d =
 const base = (X, D) => ({
   id: 'bullet', len: LAY.L, xs: X, prof: PROF, floor: [8, 12], eaves: 3.24, floorY: 1.0, dado: 1.75, tone: 1, frames: 1.05,
   bogies: { x: [8.6, -8.6], base: 2.5, r: .43, mass: 5400 }, coup: { y: .95, front: LAY.coupler, rear: -LAY.coupler },
-  mat, law: { zip: 2.2, run: .95, e: 1.36 },
+  mat, tough: 1.25, bomb: 1.7, law: { zip: .9, run: .95, e: 1.42, wear: 2.8e-4 },
   /* production joints run along the car; rings are only whole extrusions, so nothing unzips round it */
   joint: (i, a) => seam.has(a),
   weak: (i, a) => (seam.has(a) ? .8 : 1.06) * ((doorAt(X, i, D) || (i && doorAt(X, i - 1, D))) && (a >= 4 && a <= 8 || a >= 12 && a <= 16) ? .8 : 1),

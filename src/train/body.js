@@ -3,7 +3,7 @@
      buildBody(spec) -> J
    spec: { len, xs: ring positions front to back, prof: closed outline [[z, y]...] from the roof centre round by the right side, warp(x, z, y) -> [x, y, z]
            floor: [a0, a1] outline numbers that are floor, mass, bogies: { x: [front, rear], base, r, mass }, coup: { x, y, front, rear },
-           walls: [{ i: ring number, kind }], weak(i, a) -> strength, mat: overrides, scale: of all strengths (a road car is no railway car), half: half width, tall: height, bogies and coup may be left out, load(J): extra masses, open(i, a): no sheet there }
+           walls: [{ i: ring number, kind }], weak(i, a) -> strength, mat: overrides, scale: of all strengths (a road car is no railway car), tough: how much more its sheets stand before they part, bending as easily as ever, half: half width, tall: height, bogies and coup may be left out, load(J): extra masses, open(i, a): no sheet there }
    J:    { S, spec, ring, N(i, a), uv, NA, bog: [{ x, w: [4 wheel nodes], t: [4 frame nodes], pin, all, mounts }], coup: [front node, rear node], base, m, com, I } */
 import { Shell, FRAME } from '../jet/shell.js';
 export const K = { SKIN: 0, FLOOR: 1, ROOF: 2, END: 3, WALL: 4, BED: 5, SIDE: 6 }, HT = 1 / 500;
@@ -50,7 +50,7 @@ export function buildBody(spec) {
   /* coupler heads on a short beam to the floor */
   for (const [e, x] of coup ? [[0, coup.front], [1, coup.rear]] : []) { const n = S.node(x, coup.y, 0, 120), i = e ? NR - 1 : 0, j = e ? NR - 3 : 2; const L = []; for (let a = floor[0]; a <= floor[1]; a++) L.push(N(i, a), N(j, a)); for (const q of L) fr(n, q, 3e7, 3.4e5, 5.5e5, .5); J.coup.push(n); }
   if (spec.load) spec.load(J);
-  S.sew(k => mat[k]); for (let b = 0; b < S.nb; b++) if (S.bt[b] === 0 && !S.riv[b]) { S.fb[b] *= 1.25; S.fy[b] *= 1.12; } if (spec.scale) for (let b = 0; b < S.nb; b++) { S.k[b] *= spec.scale; S.fy[b] *= spec.scale; S.fb[b] *= spec.scale; } S.finish(); J.base = { nn: S.nn, nt: S.nt, nb: S.nb, t: S.t.slice(0, S.nt * 3) };
+  S.sew(k => mat[k]); for (let b = 0; b < S.nb; b++) if (S.bt[b] === 0 && !S.riv[b]) { S.fb[b] *= 1.25; S.fy[b] *= 1.12; } if (spec.tough) for (let b = 0; b < S.nb; b++) if (S.bt[b] === 0) S.fb[b] *= spec.tough; if (spec.scale) for (let b = 0; b < S.nb; b++) { S.k[b] *= spec.scale; S.fy[b] *= spec.scale; S.fb[b] *= spec.scale; } S.finish(); J.base = { nn: S.nn, nt: S.nt, nb: S.nb, t: S.t.slice(0, S.nt * 3) };
   /* what it weighs and how that is spread, about the centre of mass */
   let m = 0; const c = [0, 0, 0], X = S.x0, I = [0, 0, 0]; for (let i = 0; i < S.nn; i++) { const q = 1 / S.w[i]; m += q; for (let k = 0; k < 3; k++) c[k] += X[i * 3 + k] * q; } for (let k = 0; k < 3; k++) c[k] /= m; c[2] = 0; for (let i = 0; i < S.nn; i++) { const q = 1 / S.w[i], x = X[i * 3] - c[0], y = X[i * 3 + 1] - c[1], z = X[i * 3 + 2]; I[0] += q * (y * y + z * z); I[1] += q * (x * x + z * z); I[2] += q * (x * x + y * y); } J.m = m; J.com = c; J.I = I; return J;
 }

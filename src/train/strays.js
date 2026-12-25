@@ -20,17 +20,17 @@ export class Strays {
   step(loads, dt) {
     const L = this.L; L.length = 0; this.pairs = this.hits = 0; let live = false, turn = this.beat = (this.beat || 0) + 1; if (!(dt > 0)) return;
     loads.forEach((l, i) => { if (!l.loose) return; l.big ||= l.items.filter(c => !c.person && !c.up && ((c.kg || 0) >= HEAVY || c.r >= LARGE || c.lump)); for (const c of l.big) { if (!c.on || c.in) continue; if (c.lump && (turn++ & 1)) continue; /* coal takes turns */ if (c.asleep && c.perch) this.fallen(c); const s = c.rod_ ||= Object.assign(rod(c), { c, ax: [1, 0, 0] }); s.i = i; s.reach = s.rad + s.half; along(c.q, s.axis, s.ax); if (!c.asleep) { live = true; c.perch = null; } L.push(s); } });
-    this.n = L.length; if (!L.length) return; const rolling = live || loads.some(l => !l.car.still); if (!rolling) return;
-    if (live && loads.length > 1) this.meet(L, dt); this.bump(L, loads, dt);
+    this.n = L.length; if (!L.length) return; const rolling = live || loads.some(l => l.car && !l.car.still); if (!rolling) return;
+    if (live) this.meet(L, dt, loads); this.bump(L, loads, dt);
     for (const s of L) { const c = s.c; if (c.asleep) continue; if (s.touch) { s.touch = false; if (hypot(...c.v) < .3 && hypot(...c.w) < .9) { s.calm = (s.calm || 0) + dt; if (s.calm > .5) { c.asleep = true; c.still = 0; c.v.fill(0); c.w.fill(0); c.perch = s.on; s.calm = 0; const g = loads[s.i].g; c.gy = g.height(c.p[0], c.p[2]); } } else s.calm = 0; } else s.calm = 0; s.on = null; }
   }
   /* what a sleeping thing lies on has gone: it falls */
   fallen(c) { const q = c.perch, P = q.at; if (q.car ? !q.car.still : !q.thing.on || !q.thing.asleep && hypot(q.thing.p[0] - P[0], q.thing.p[1] - P[1], q.thing.p[2] - P[2]) > .12) { c.perch = null; c.asleep = false; c.still = 0; } }
 
   /* thing against thing of another wagon: sorted along x, then the nearest points of the two axes */
-  meet(L, dt) {
+  meet(L, dt, loads) {
     for (const s of L) s.x = s.c.p[0] - s.reach; L.sort((a, b) => a.x - b.x);
-    for (let i = 0; i < L.length; i++) { const a = L[i], p = a.c.p, end = p[0] + a.reach; for (let j = i + 1; j < L.length; j++) { const b = L[j], q = b.c.p; if (b.x > end) break; if (a.i === b.i || a.c.asleep && b.c.asleep || a.c.lump && b.c.lump) continue; /* coal of two wagons may mix */ const r = a.reach + b.reach; if (abs(p[2] - q[2]) > r || abs(p[1] - q[1]) > r) continue; this.pairs++; this.knock(a, b, dt); } }
+    for (let i = 0; i < L.length; i++) { const a = L[i], p = a.c.p, end = p[0] + a.reach; for (let j = i + 1; j < L.length; j++) { const b = L[j], q = b.c.p; if (b.x > end) break; if (a.i === b.i && !loads[a.i].own || a.c.asleep && b.c.asleep || a.c.lump && b.c.lump) continue; /* coal of two wagons may mix */ const r = a.reach + b.reach; if (abs(p[2] - q[2]) > r || abs(p[1] - q[1]) > r) continue; this.pairs++; this.knock(a, b, dt); } }
   }
   knock(a, b, dt) {
     const p = a.c.p, q = b.c.p, x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], u = a.ax, w = b.ax, la = a.half, lb = b.half; let s = 0, t = 0;
@@ -51,7 +51,7 @@ export class Strays {
   /* thing against wagon */
   bump(L, loads, dt) {
     for (let i = 0; i < loads.length; i++) {
-      const { car, bay } = loads[i], still = car.still; let near = null; const R = car.J.spec.len * .75 + 6;
+      const { car, bay } = loads[i]; if (!car) continue; const still = car.still; let near = null; const R = car.J.spec.len * .75 + 6;
       for (const s of L) { if (s.i === i || s.c.asleep && still) continue; const p = s.c.p; if (abs(p[0] - car.c[0]) > R + s.reach || abs(p[2] - car.c[2]) > R + s.reach) continue; near ||= this.tube(car, bay); for (const t of near) this.touch(s, t, car, dt); }
     }
   }

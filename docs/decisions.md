@@ -44,6 +44,8 @@ Changes 3 to 5 took the ship from "running pretty poorly" to "pretty smooth" on 
 - **Loose things ride along cheaply** until the thing they stand on tilts, stops or tears; from then on they are bodies.
 - **Craters and marks are part of the ground**, not decals, so that later wreckage feels them.
 
+- **Wear is slow, tears are rare, bending is easy.** The trains went the way of the aircraft: cars that stay recognisable are more violent to look at than a cloud of scraps, and only a body that survives can roll.
+- **Track is conserved.** A rail leaves its place only by becoming a loose rail. When there are no more loose ones, the rest stays put.
 - Train failures must have a consequence one can watch: a parted coupling ends in a collision, open gates put somebody on the crossing, a leaking tank burns and goes up.
 - Flagged test runs are traced to their cause before a limit is changed. Three of them were real faults (sinking cars, passengers left behind, wagons climbing the rail), two were the test's own measure (wind counted as energy from nowhere, distance measured from a car that had driven on).
 

@@ -13,9 +13,9 @@
      R.cutPier(s)                                      one bent or pier is knocked out; the deck above follows after a moment
      R.rockfall(s, n)  R.slide(s, len)                 stones on the line, a slope that comes down; both leave solid heaps
      R.snapMast(s)                                     nearest mast falls
-     R.spare(kind, p, a, v)                            'rail' | 'sleeper' | 'stone': one loose piece from the store
+     R.spare('stone', p, a, v)                         one loose stone from the store; rails and sleepers: R.scrap (track-bits.js)
      R.pose() / R.setPose(x)                           everything that moved, for the replay
-     R.on = { dust(p, size, v), noise(kind, p, size), stones(p, v, n) }   set these to get smoke, sound and flying ballast
+     R.on = { dust(p, size, v), noise(kind, p, size), stones(p, v, n), clips(p, v, n) }   set these to get smoke, sound and flying ballast
      R.dark(s)                                         0 daylight .. 1 deep inside a tunnel, for the light on the train */
 import * as THREE from 'three';
 import { Kit, V } from './kit.js';
@@ -23,6 +23,8 @@ import { RailSolids, BORE, DECK } from './solids.js';
 import { TRACKV, TRACKF, WIREV, WIREF, PARTSV, PARTSF } from './line-glsl.js';
 import { FORM, RNG, ss, clamp } from './land.js';
 import { Damage } from './damage.js';
+import { TrackBits } from './track-bits.js';
+import { hazed } from '../jet/debris.js';
 const { abs, min, max, hypot, floor, round, ceil, sin, cos, atan2, sqrt, PI } = Math;
 const SUB = 9.6, BIG = 12;                                              /* metres of track per piece, pieces per long piece */
 const STONE = [.33, .30, .26], DARKSTONE = [.22, .20, .18], WOOD = [.150, .105, .070], OLDWOOD = [.205, .172, .135], IRON = [.120, .150, .140], RED = [.330, .075, .045], GALV = [.36, .38, .39], CONC = [.42, .41, .385], YELLOW = [.72, .48, .05], WHITE = [.72, .71, .68], WARN = [.60, .03, .02], BLACK = [.02, .02, .022];
@@ -31,9 +33,9 @@ const STONE = [.33, .30, .26], DARKSTONE = [.22, .20, .18], WOOD = [.150, .105, 
 function track(len, near, painted, clips) {
   const P = [], N = [], A = [], I = []; const quad = (a, b, c, d, k, xc = 0) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = V.norm(V.cross(u, v)), o = P.length / 3; for (const p of [a, b, c, d]) { P.push(...p); N.push(...n); A.push(k, 0, xc); } I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
   /* a strip along the line; (y0, z0) to (y1, z1) across, seen from the side the normal points to */
-  const strip = (y0, z0, y1, z1, k, n) => { for (let i = 0; i < n; i++) { const a = len * i / n, b = len * (i + 1) / n; quad([a, y1, z1], [b, y1, z1], [b, y0, z0], [a, y0, z0], k); } };
+  const m = near ? 8 : painted ? 12 : 12, strip = (y0, z0, y1, z1, k, n) => { for (let i = 0; i < n; i++) { const a = len * i / n, b = len * (i + 1) / n; quad([a, y1, z1], [b, y1, z1], [b, y0, z0], [a, y0, z0], k); } };
   const bed = [[-4.3, -1.5], [-3.1, -.95], [-1.85, -.238], [-.9, -.222], [.9, -.222], [1.85, -.238], [3.1, -.95], [4.3, -1.5]], n = near ? 4 : painted ? 12 : 6; for (let i = 0; i + 1 < bed.length; i++) strip(bed[i][1], bed[i][0], bed[i + 1][1], bed[i + 1][0], 0, n);
-  if (!painted) for (const c of [-.7525, .7525]) { if (near) { const f = .075, w = .010, h = .036; strip(0, c - h, 0, c + h, 3, n); strip(-.040, c - h, 0, c - h, 2, n); strip(0, c + h, -.040, c + h, 2, n); strip(-.150, c - w, -.040, c - w, 2, n); strip(-.040, c + w, -.150, c + w, 2, n); strip(-.166, c - f, -.150, c - w, 2, n); strip(-.150, c + w, -.166, c + f, 2, n); } else { strip(0, c - .036, 0, c + .036, 3, n); strip(-.18, c - .05, 0, c - .036, 2, n); strip(0, c + .036, -.18, c + .05, 2, n); } }
+  if (!painted) for (const c of [-.7525, .7525]) { if (near) { const f = .075, w = .010, h = .036; strip(0, c - h, 0, c + h, 3, m); strip(-.040, c - h, 0, c - h, 2, m); strip(0, c + h, -.040, c + h, 2, m); strip(-.150, c - w, -.040, c - w, 2, m); strip(-.040, c + w, -.150, c + w, 2, m); strip(-.166, c - f, -.150, c - w, 2, m); strip(-.150, c + w, -.166, c + f, 2, m); } else { strip(0, c - .036, 0, c + .036, 3, m); strip(-.18, c - .05, 0, c - .036, 2, m); strip(0, c + .036, -.18, c + .05, 2, m); } }
   if (near) for (let i = 0; i < 16; i++) { const x = (i + .5) * .6, a = x - .13, b = x + .13, y = -.178, z = 1.26, y0 = -.42; quad([a, y, z], [b, y, z], [b, y, -z], [a, y, -z], 1, x); quad([a, y0, -z], [a, y0, z], [a, y, z], [a, y, -z], 1, x); quad([b, y0, z], [b, y0, -z], [b, y, -z], [b, y, z], 1, x); quad([a, y0, z], [b, y0, z], [b, y, z], [a, y, z], 1, x); quad([b, y0, -z], [a, y0, -z], [a, y, -z], [b, y, -z], 1, x);
     if (clips) for (const c of [-.7525, .7525]) for (const e of [-1, 1]) { const z0 = c + e * .05, z1 = c + e * .16, h = -.135, u = x - .06, w = x + .06, lo = min(z0, z1), hi = max(z0, z1); quad([u, h, hi], [w, h, hi], [w, h, lo], [u, h, lo], 5, x); quad([u, y, lo], [u, y, hi], [u, h, hi], [u, h, lo], 5, x); quad([w, y, hi], [w, y, lo], [w, h, lo], [w, h, hi], 5, x); const o = e > 0 ? hi : lo; e > 0 ? quad([u, y, o], [w, y, o], [w, h, o], [u, h, o], 5, x) : quad([w, y, o], [u, y, o], [u, h, o], [w, h, o], 5, x); } }
   if (clips) for (const c of [-.7525, .7525]) for (const e of [-1, 1]) { const z = c + e * .028, a = 4.8 - .3, b = 4.8 + .3; e > 0 ? quad([a, -.140, z], [b, -.140, z], [b, -.052, z], [a, -.052, z], 4) : quad([b, -.140, z], [a, -.140, z], [a, -.052, z], [b, -.052, z], 4); quad([a, -.052, c + (e > 0 ? .028 : 0)], [b, -.052, c + (e > 0 ? .028 : 0)], [b, -.052, c - (e > 0 ? 0 : .028)], [a, -.052, c - (e > 0 ? 0 : .028)], 4); }
@@ -55,7 +57,7 @@ export class LineLook {
     for (const w of L.works) { K.group(w.kind + w.s0, { far: w.kind === 'tunnel' ? 900 : 6500 }); if (w.kind === 'tunnel') this.tunnel(w); else if (w.style === 'arch') this.arch(w); else if (w.style === 'girder') this.girder(w); else this.trestle(w); await pause(); }
     if (L.crossing) { K.group('crossing', { far: 1500 }); this.crossing(L.crossing); } if (L.halt) { K.group('halt', { far: 1500 }); this.platform(L.halt); } if (L.plan.quay) { K.group('quay', { far: 2600 }); this.quay(L.plan.quay); }
     this.trackside(); if (this.field) this.overhead(); this.stores(); this.graphics(); this.shadows();
-    const S = this.solids = new RailSolids([...this.w.solids.list, ...B], L, { deck: this.deck, wall: this.wall, heapAt: (h, s, d) => this.heapAt(h, s, d) }).materials(); S.on = { ballast: (p, v, j, s, side) => { this.on.stones(p, v, min(6, 1 + j * 2 | 0)); this.plough(s, side, .05 + j * .02, true); }, parapet: (i, p, v) => this.breakRail(i * L.h, p, v) }; this.w.solids = S; this.stats.ms = round(performance.now() - t0); this.stats.tris = K.tris; progress(1); return this;
+    const S = this.solids = new RailSolids([...this.w.solids.list, ...B], L, { deck: this.deck, wall: this.wall, heapAt: (h, s, d) => this.heapAt(h, s, d) }).materials(); S.on = { ballast: (p, v, j, s, side) => { this.on.stones(p, v, min(6, 1 + j * 2 | 0)); this.plough(s, side, .05 + j * .02, true); }, parapet: (i, p, v) => this.breakRail(i * L.h, p, v) }; this.w.solids = S; this.scrap = new TrackBits({ ground: (x, z, y, N) => this.under(x, z, y, N), solids: S, concrete: this.field, few: this.q < .7 }); this.scrap.show(this.w.group, this.w, hazed, this.q < .7); this.stats.ms = round(performance.now() - t0); this.stats.tris = K.tris; progress(1); return this;
   }
 
   /* ---------- the line as a texture ---------- */
@@ -177,11 +179,9 @@ export class LineLook {
       const y0 = g - F.p[1]; for (const [w, d, o] of [[.2, .014, .1], [.2, .014, -.1], [.01, .2, 0]]) K.box(id, V.add(at((y0 + 7.3) / 2, z), F.f, o), [d / 2 + (o ? 0 : .09), (7.3 - y0) / 2, w / 2], F.a, GALV, 2, 1); K.box(id, at(y0 + .15, z), [.4, .3, .4], F.a, CONC, 0, 1);
       K.tube(id, at(6.95, z), at(6.75, st), .032, .032, 6, GALV, 2); K.tube(id, at(5.75, z), at(6.7, st + sg * .3), .03, .03, 6, GALV, 2); K.tube(id, at(5.78, z), at(5.62, st - sg * .9), .024, .024, 5, GALV, 2); K.tube(id, at(5.62, st - sg * .8), at(5.36, st), .014, .014, 4, GALV, 2); for (const y of [6.95, 5.76]) K.tube(id, at(y, z - sg * .22), at(y - .01, z - sg * .55), .075, .075, 8, [.30, .13, .08], 4); this.solid(p, F.a, .14, .14, g, F.p[1] + 7.3, { hp: 5.5e4, part: id, kind: 'steel', snap: (q, v) => this.off(id, v) }); this.masts.push({ s, id }); }
   }
-  /* pieces kept back for damage: rails, sleepers, stones, all hidden until something needs them */
+  /* pieces kept back for damage: stones, all hidden until something needs them */
   stores() {
-    const { K } = this; K.group('store', { far: 1e4 }); this.store = { rail: [], sleeper: [], stone: [] }; const nr = this.q < .7 ? 14 : 26, ns = this.q < .7 ? 40 : 80, nb = this.q < .7 ? 34 : 60; const put = (kind, h, m, f) => { const id = K.part([0, -900, 0], { m, h, tag: kind }); f(id); K.parts[id].gone = true; this.store[kind].push(id); return id; };
-    for (let i = 0; i < nr; i++) put('rail', [2.6, .09, .07], 310, id => { const c = [0, -900, 0], a = this.r() * .5 + .1; let p = null; for (let k = 0; k <= 5; k++) { const u = -2.6 + 5.2 * k / 5, q = [u, c[1] + a * (1 - (u / 2.6) ** 2) * .5, a * .5 * (u / 2.6) ** 2]; if (p) { K.beam(id, V.add(p, [0, .07, 0]), V.add(q, [0, .07, 0]), .072, .04, [.30, .29, .29], 4); K.beam(id, p, q, .02, .12, [.20, .11, .07], 2); K.beam(id, V.add(p, [0, -.07, 0]), V.add(q, [0, -.07, 0]), .15, .02, [.20, .11, .07], 2); } p = q; } });
-    for (let i = 0; i < ns; i++) put('sleeper', [1.26, .11, .13], this.field ? 260 : 85, id => K.box(id, [0, -900, 0], [1.26 * (i % 5 === 4 ? .55 : 1), .11, .13], 0, this.field ? CONC : WOOD, this.field ? 0 : 1));
+    const { K } = this; K.group('store', { far: 1e4 }); this.store = { stone: [] }; const nb = this.q < .7 ? 44 : 80; const put = (kind, h, m, f) => { const id = K.part([0, -900, 0], { m, h, tag: kind }); f(id); K.parts[id].gone = true; this.store[kind].push(id); return id; };
     const R = RNG(4); for (let i = 0; i < nb; i++) { const r = .25 + R() ** 2.2 * 1.35; put('stone', [r * .75, r * .62, r * .7], 2600 * r ** 3 * 2, id => { const P = []; for (let a = 0; a < 3; a++) for (let b = 0; b < 5; b++) { const y = [-.6, .1, .62][a], q = [.62, 1, .55][a], t = b / 5 * 6.283 + a * .5; P.push([cos(t) * r * q * (.75 + R() * .4), -900 + y * r * (.8 + R() * .4), sin(t) * r * q * (.75 + R() * .4)]); } const sh = .85 + R() * .5, col = [.25 * sh, .228 * sh, .205 * sh], top = [0, -900 + r * .72, 0], bot = [0, -900 - r * .7, 0]; for (let b = 0; b < 5; b++) { const c = (b + 1) % 5; for (let a = 0; a < 2; a++) { K.tri(id, P[a * 5 + c], P[a * 5 + b], P[a * 5 + 5 + b], col, 0); K.tri(id, P[a * 5 + c], P[a * 5 + 5 + b], P[a * 5 + 5 + c], col, 0); } K.tri(id, P[10 + c], P[10 + b], top, col, 0); K.tri(id, P[b], P[c], bot, col, 0); } }); K.parts[id0(this.store.stone)].r = r; }
   }
 
@@ -212,7 +212,7 @@ void main(){ int o=int(uvp.z+.5)*2; vec4 a=texelFetch(uParts,ivec2(o&255,o>>8),0
     h.draw = () => { F.forEach(([s, x, y, X, Z, gr], o) => { const e = this.heapAt(h, s, x), up = y + e, b = gr - .35; P[o * 3] = X - k0.c[0]; P[o * 3 + 1] = max(b, x * h.side > 9 ? gr + (e + 1.1) * .5 - .3 : up) - k0.c[1]; P[o * 3 + 2] = Z - k0.c[2]; }); g.computeVertexNormals(); g.attributes.position.needsUpdate = true; }; h.free = () => { this.w.group.remove(q); g.dispose(); }; h.draw();
   }
   update(cam, t, dt = 0) {
-    const { w, U, lu } = this, C = cam.position, [r0, r1, r2] = this.reach, N = [0, 0, 0], nw = [0]; this.t = t; this.act(dt, t); if (this.touched) { if ((this.wait = (this.wait || 0) - 1) <= 0 || !dt) { this.dt.needsUpdate = true; this.touched = false; this.wait = 3; } } this.K.sync(); lu.uPx.value = U.uPx.value = 2 * Math.tan(cam.fov * PI / 360) / (w.r.getDrawingBufferSize(this.v2 ||= new THREE.Vector2()).y || 800);
+    const { w, U, lu } = this, C = cam.position, [r0, r1, r2] = this.reach, N = [0, 0, 0], nw = [0]; this.t = t; this.act(dt, t); if (this.touched) { if ((this.wait = (this.wait || 0) - 1) <= 0 || !dt) { this.dt.needsUpdate = true; this.touched = false; this.wait = 3; } } this.K.sync(); this.scrap.sync(); lu.uPx.value = U.uPx.value = 2 * Math.tan(cam.fov * PI / 360) / (w.r.getDrawingBufferSize(this.v2 ||= new THREE.Vector2()).y || 800);
     const put = (g, i, l, s, k) => { if (i >= g.cap) return false; const a = g.attributes.inst.array, b = g.attributes.seg.array; a[i * 4] = s; a[i * 4 + 1] = k; b[i * 3] = l.row; b[i * 3 + 1] = l.n + 1; b[i * 3 + 2] = l.h; return true; }, T = this.tr, sp = this.sp;
     for (const B of this.big) { const d = C.distanceTo(B.c); if (d > r2) continue; sp.center.copy(B.c); sp.radius = B.len * .55 + 4; if (!w.fr.intersectsSphere(sp)) continue; const far = d - B.len * .55 > r1;
       if (far) { if (put(T[2].geometry, N[2], B.l, B.s, B.k)) N[2]++; continue; }
