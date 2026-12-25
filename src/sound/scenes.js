@@ -35,6 +35,7 @@ export class Train {
       if (c.off && c.v > 3 && random() < .2 * c.v / this.v0 * dt * 24) E.one('earth', { t: u(0, dt), g: u(.3, .55), p: u(.4, .75), pan, d }); });
     if (f.glass > q.glass) for (let i = 0; i < min(3, f.glass - q.glass); i++) E.one('glass', { t: u(0, .05), g: u(.25, .45), p: u(.85, 1.15), pan: u(-1, 1), d: dn });
     for (const e of ev) if (/^(Rail|Object|Obstacle)/.test(e[2] || '') && !this.horn) { this.horn = true; E.one('trainhorn', { t: .4, g: .55, pan: -.4, d: dn, a: .05 }); }
+    for (const e of ev) if (e[1] === 'blast') E.smash({ k: clamp(e[6] / 11, .5, 1.7), d: far(f.cam, e.slice(2, 5)), glass: 1, fire: 1, dry: 1.2 }); if (f.in !== undefined) { E.inside(f.in * (f.first >= 0 ? .45 : 1)); E.bed('cabin', f.in * .22 * v, .7 + .3 * v); } if (f.diesel) E.bed('truck', near * .34 * (f.first >= 0 ? max(0, 1 - (f.t - f.first) / 4) : 1), .5 + .12 * v, .5); { const b = min(1, (f.fires || 0) / 4) * near; E.bed('burn', .4 * b, .9); E.bed('fire', .26 * b, 1, .5); }
     if (drag > .05) this.slid = f.t; if (this.slid && v < .05 && f.t - this.slid < 5 && random() < 2.4 * dt) E.one(['creak', 'debris', 'rivet'][random() * 3 | 0], { g: u(.12, .26), p: u(.28, .5), pan: u(-.8, .8), d: 12, a: .02 }); /* it settles */
   }
 }
@@ -43,12 +44,12 @@ export class Road {
   constructor(E) { this.E = E; this.q = null; this.A = 0; this.T = 0; this.w = 0; this.big = -9; this.first = null; this.horn = 0; this.top = 0; }
   step(f, ev, dt) {
     const E = this.E, q = this.q || f, ease = min(1, dt * 9); this.q = f; let A = 0, T = 0, pv = 0; for (const [d, v, m] of f.near) { const g = pow(min(1, v / 24), 1.2) * pow(min(1, 9 / max(6, d)), .9); if (m > 4500) T += g; else A += g; pv = max(pv, v); } this.A += (min(1.6, A) - this.A) * ease; this.T += (min(1.4, T) - this.T) * ease; const p = min(1, pv / 24);
-    E.bed('road', .5 * pow(this.A, .8), .7 + .35 * p, -.5); E.bed('car', .16 * this.A, .6 + .35 * p, .5); E.bed('truck', .46 * this.T + .04, .75 + .35 * p, .5); const s = clamp(f.sk / 2.2, 0, 1); E.bed('skid', .55 * pow(s, 1.2), .92 + .1 * sin(f.t * 2.7), -.5); E.bed('skid~2', .36 * max(0, s - .35), 1.17 + .07 * sin(f.t * 1.9), .5); if (f.sk - q.sk > .25 && random() < .3) E.one('skids', { g: .3, p: u(.8, 1.15), pan: u(-.7, .7), d: 14, a: .01 });
+    E.bed('road', .5 * pow(this.A, .8), .7 + .35 * p, -.5); E.bed('car', .16 * this.A, .6 + .35 * p, .5); E.bed('truck', .46 * this.T + .04, .75 + .35 * p, .5); const s = clamp(f.sk / 2.2, 0, 1); E.bed('skid', .55 * pow(s, 1.2), .92 + .1 * sin(f.t * 2.7), -.5); E.bed('skid~2', .36 * max(0, s - .35), 1.17 + .07 * sin(f.t * 1.9), .5); if (f.sc !== undefined) { this.sc = (this.sc || 0) + (min(1.2, f.sc) - (this.sc || 0)) * ease; E.bed('grind2', .5 * this.sc, .55 + .25 * min(1, this.sc)); E.bed('grind2~low', .4 * max(0, this.sc - .3), .34, .5); } if (f.sk - q.sk > .25 && random() < .3) E.one('skids', { g: .3, p: u(.8, 1.15), pan: u(-.7, .7), d: 14, a: .01 });
     let shut = 0; for (const e of ev) if (e[1] === 'hit') {
       const d = far(e.slice(2, 5), f.cam), k = clamp(pow(e[5] / 3e6, .5), .1, 1.8), pan = u(-.8, .8); this.first ??= f.t; if (k > .9) this.top = f.t; shut = d;
       if (k > .4 && f.t - this.big > .3) { this.big = f.t; E.smash({ k: k * (d < 70 ? 1 : .8), d, pan: pan * .5, glass: min(1, k), dry: k < 1.4 ? 3.2 : 1.6 }); } else { E.one('plate', { g: .5 + .8 * k, p: u(.6, 1), pan, d }); E.one('plate', { t: u(0, .03), g: .4 + .8 * k, p: u(.6, 1), pan, d }); E.one('body', { g: .7 + k, p: u(.6, .95), pan, d }); E.one('soft', { g: .5 * k, p: u(.6, .9), pan, d }); }
       for (let i = 0; i < 2 + 4 * k; i++) E.one('rivet', { t: u(0, .4), g: u(.07, .18), p: u(.7, 1.3), pan: pan + u(-.3, .3), d }); for (let i = 0; i < 2 * k; i++) E.one('tear', { t: u(0, .3), g: u(.2, .45) * k, p: u(.4, .8), pan, d });
-    } else if (e[1] === 'glass') for (let i = 0; i < min(3, e[2]); i++) E.one('glass', { t: u(0, .08), g: u(.3, .5), p: u(.9, 1.2), pan: u(-1, 1), d: shut || 20 });
+    } else if (e[1] === 'blast') E.smash({ k: clamp(.7 + e[5] * .35, .7, 1.7), d: far(f.cam, e.slice(2, 5)), glass: 1, fire: 1 }); else if (e[1] === 'glass') for (let i = 0; i < min(3, e[2]); i++) E.one('glass', { t: u(0, .08), g: u(.3, .5), p: u(.9, 1.2), pan: u(-1, 1), d: shut || 20 });
     if (this.first !== null && f.t > this.horn) { this.horn = f.t + u(.45, 1.6); E.one('horn', { g: u(.12, .32), p: u(.86, 1.12), pan: u(-1, 1), d: u(14, 60), a: .012 }); }
     E.bed('alarm', this.top && f.t - this.top > 2.2 ? .14 : 0, 1, -1); E.bed('fire', min(1, f.fires) * .3, 1, .5);
   }

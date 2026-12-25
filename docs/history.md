@@ -28,6 +28,7 @@ What each version brought. The first commit in this repository's present history
 | 0.30 | Graphics settings: six levels from Minimum to Maximum and some 30 single settings, the same for all modes (`src/gfx.js`). The entrance fades in slowly. 0.30.2: See total loss (once Skip rescue) sits beside Start over and Watch replay and turns grey once used. 0.30.3: a start that fails for want of a file tries again by itself. 0.30.4: the button says See total loss. |
 | 0.31 | Trains go right over: a leaning car's speed becomes roll, couplings let go in a real roll. Highway failure Flip a semi; a trailer that goes over takes its tractor along. |
 | 0.32 | Sound, first in the aircraft: real recordings set off by the physics, also in replays; Sound on or off and loudness in the menu. |
+| 0.33 | Highway: hill road (guardrails, hairpins, a long drop). Sound for trains and highway. Trains really go over now (0.31 had a mistake that kept it from working in the game). |
 
 What is being worked on elsewhere is in [roadmap.md](roadmap.md).
 

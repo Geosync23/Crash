@@ -40,6 +40,7 @@ Changes 3 to 5 took the ship from "running pretty poorly" to "pretty smooth" on 
 - **Nobody at the controls, nobody flying.** Steering depends on the crew being present and conscious.
 - **Panic is a crowd, not an animation.** People aboard are discs that push, shove and lose their balance, and their poses follow from how they really move. Loose jointed bodies are kept for falls near the camera, because ten jointed parts per person is what a phone cannot pay for a hundred times over.
 - **The ship always meets the ice** (`aim()`, course correction, a gentle pull at the very end), because that is the point of the mode; everything after it is free. She steams on afterwards unless stopped dead, badly flooded or being abandoned.
+- **The hill road has a coordinate of its own.** Hairpins were wanted because a car that falls from one leg can land on the next; with them x no longer names a place on the road. Distance along the road and metres beside it do, on both maps, and the flat one gives the same crashes as before.
 - **Highway accidents stay on their side** unless something reaches the other one. Half pipe stretches exist to make that happen.
 - **Loose things ride along cheaply** until the thing they stand on tilts, stops or tears; from then on they are bodies.
 - **Craters and marks are part of the ground**, not decals, so that later wreckage feels them.

@@ -29,6 +29,7 @@ import { floatTrack } from './flotsam.js';
 import { Rescue } from './rescue.js';
 import { health } from './triage.js';
 import { Live } from '../sound/live.js';
+import { sirens } from '../sound/ears.js';
 import { ready } from './cabin-crew.js';
 import { prepare } from './evac.js';
 import { Hold, blow, toss } from './charge.js';
@@ -113,7 +114,7 @@ function resize() { view.size(); }
 /* ---- sound: what the flight tells src/sound each picture. Everything is read, nothing is changed */
 const snd = new Live({ scene: 'aircraft', active: () => G.active, only: ['crash', 'pane', 'body', 'blast', 'debris', 'earth', 'tear', 'glass', 'creak', 'rivet', 'plate', 'heavy', 'soft', 'splash', 'launch', 'eng0', 'eng1', 'wind0', 'wind1', 'rotor', 'rotorin', 'cabin', 'fire', 'burn', 'siren0', 'siren1'] }), ear = { ev: [], claims: 0, glass: 0, shots: 0, w: new WeakMap() };
 function heard(S) { const b = S.blast; S.blast = function (x, y, z, r, pw, ...a) { if (ear.ev.length < 40) ear.ev.push([this.time, 'blast', x, y, z, r, pw]); return b.call(this, x, y, z, r, pw, ...a); }; ear.ev.length = ear.claims = ear.glass = 0; snd.reset(); }
-snd.extra = E => { const up = !tape.on && rescue?.active, t = up ? S.time - rescue.t0 : -1, a = up && rescue.cars[0], t1 = a ? a.path ? a.path.t1 : a.t1 : 0, near = t > 0 ? clamp(t / Math.max(4, t1 * .8)) ** 1.5 * clamp((t1 + 7 - t) / 6) : 0; E.bed('siren0', .16 * near, .97 + .03 * Math.sin(t * .4), -.5); E.bed('siren1', .10 * near * clamp((t - 4) / 6), 1.02, .5); };
+snd.extra = E => sirens(E, tape.on ? null : rescue, S.time);
 const within = () => { const c = camera.position, d = [c.x - F.pos[0], c.y - F.pos[1], c.z - F.pos[2]], a = d[0] * F.f3[0] + d[1] * F.f3[1] + d[2] * F.f3[2], l = craft.len, w = Math.sqrt(Math.max(0, d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - a * a)); return Math.abs(a) < l * .52 ? clamp(((l > 30 ? 1.98 : 1.02) - w) / .2) : 0; };
 function hear(moved) {
   if (!snd.on) { ear.ev.length = 0; return; } const ts = G.tsUser === '0' ? 0 : G.ts; if (tape.on) { snd.again(tape.t, camera.position.toArray(), tape.hold || tape.done ? 0 : ts, within()); return; } if (!moved) { if (!ts) snd.rest(); return; }

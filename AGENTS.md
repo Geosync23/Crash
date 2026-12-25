@@ -56,7 +56,7 @@ Then read [docs/decisions.md](docs/decisions.md), [docs/overview.md](docs/overvi
 | Cars | `src/main.js`, `car.js`, `garage.js`, `physics.js` |
 | Ship | `src/ship/main.js`, `ship-sim.js`, `failures.js` |
 | Lifeboats, crowd | `src/ship/lifeboats.js`, `crowd.js` |
-| Highway | `src/road/main.js`, `sim.js`, `drivers.js`, `fleet.js` |
+| Highway | `src/road/main.js`, `sim.js`, `drivers.js`, `fleet.js`; the hill road `hill.js`, `hill-*.js`, check with `docs/tools/hill.mjs`. A place on the road is `S.sx(i)`, never x |
 | Sea rescue | `src/ship/coastguard.js`, `coastguard-hull.js`; count the rescued with `docs/tools/ship-rescue.mjs` |
 
 ## Never commit

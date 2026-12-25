@@ -12,7 +12,7 @@ function tripod(S, q, { rings, eye = 2, person, T = 3, from = 0, ahead = 14 }) {
   const judge = (P, w) => { if (h.far?.(P)) w += 40; if (h.inside(P, .6, 0)) w += 20; for (const t of [0, 1, 2, T]) { w += h.ray(P, add([q.x, q.y + q.high * .5, q.z], q.v, t), q.group, t) * 4; if (h.inside(P, .5, t)) w += 4; if (w > bs) return; } if (w < bs) { bs = w; best = P; } };
   for (const P of h.spots?.(X, Z, rings) || []) judge(P, .6 + S.rnd() * .5);
   for (const [j, up] of eyes.entries()) for (const r of rings) { if (bs < 1.6) break; for (let i = 0; i < 14; i++) {
-    const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .44, x = X + cos(a) * r * K, z = Z + sin(a) * r * K, P = [x, h.ground(x, z) + up, z]; let w = j * .6 + abs(near(a - a0)) * .5 + S.rnd() * .5; if (person && h.stand && !h.stand(x, z)) w += 7; if (h.far?.(P)) w += 40;
+    const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .44, x = X + cos(a) * r * K, z = Z + sin(a) * r * K, P = [x, (h.level && !(person && up < 3) ? h.level(x, z, q) : h.ground(x, z)) + up, z]; let w = j * .6 + abs(near(a - a0)) * .5 + S.rnd() * .5; if (person && h.stand && !h.stand(x, z)) w += 7; if (h.far?.(P)) w += 40;
     if (h.inside(P, 1, 0)) w += 20; for (const t of [0, 1, 2, T]) { w += h.ray(P, add([q.x, q.y + q.high * .5, q.z], q.v, t), q.group, t) * 4; if (h.inside(P, .9, t)) w += 4; if (t < 1.5) w += S.clutter(P, [q.x + q.vx * t, q.y, q.z + q.vz * t], t, q.group) * 1.5; if (w > bs) break; } if (w < bs) { bs = w; best = P; }
   } }
   return best;

@@ -6,7 +6,7 @@
    want is the name app.js knows a mode by (cars, jet, a320, dolphin, ship, road, train); picks: { row id: value }. What is chosen is written where the
    modes themselves remember it. */
 import { MAPS } from '../jet/maps.js';
-import { ZONES, CONDS } from '../road/lay.js';
+import { PLACES, CONDS } from '../road/lay.js';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } }, esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), here = p => new URL(p, import.meta.url).href;
 const air = { id: 'place', key: 'tl-jet-map', def: 'valley', dir: 'jet', list: MAPS.map(m => [m.id, m.name, m.blurb]) };
 /* id, name on the wall, colour of the wall, label; row: a choice in words; place: photographs; show: which file hangs there, if not id */
@@ -16,7 +16,7 @@ export const EXHIBITS = [
   { id: 'dolphin', name: 'Dolphin', wall: '#8a5c17', label: 'Helicopter. Carbon fiber, glass, one rotor that matters. Please do not stand underneath.', place: air },
   { id: 'train', name: 'Trains', wall: '#4d5a2a', row: { id: 'kind', label: 'Train', key: 'tl-train-kind', def: 'commuter', list: [['commuter', 'Commuter', 'Steel, vinyl, everybody standing. Acquired late.'], ['bullet', 'Bullet train', 'Welded aluminum. Arrived exactly on time, then kept going.'], ['lrv', 'Light rail', 'Steel and safety glass. Gift of the city, which would like it back.'], ['freight', 'Freight', 'Steel, timber, contents not declared. Best viewed from a distance.']] }, place: { id: 'place', key: 'tl-train-place', def: 'field', dir: 'train', list: [['field', 'Field', 'Flat, open, one level crossing too many.'], ['mountain', 'Mountain', 'Steep grades, tight curves, long drops.']] } },
   { id: 'ship', name: 'Ship', wall: '#5f5a4e', label: 'Riveted steel, teak, 102 aboard. The iceberg is not on display. You choose it next, with speed and course.' },
-  { id: 'road', name: 'Highway', wall: '#1e5b50', label: 'Ice cream van. Sheet steel, vanilla. One of some 240 vehicles in the same accident.', row: { id: 'cond', label: 'Road surface', key: 'tl-road-cond', def: 'dry', list: Object.entries(CONDS).map(([k, c]) => [k, c.name]) }, place: { id: 'place', key: 'tl-road-zone', def: 'open', dir: 'road', list: ZONES.map(z => [z.key, z.name]) } },
+  { id: 'road', name: 'Highway', wall: '#1e5b50', label: 'Ice cream van. Sheet steel, vanilla. One of some 240 vehicles in the same accident.', row: { id: 'cond', label: 'Road surface', key: 'tl-road-cond', def: 'dry', list: Object.entries(CONDS).map(([k, c]) => [k, c.name]) }, place: { id: 'place', key: 'tl-road-zone', def: 'open', dir: 'road', list: PLACES.map(z => [z.key, z.name, z.say]) } },
   { id: 'cars', name: 'Cars', wall: '#43405f', label: 'Coupe. Paint, leather, two careful owners. The other vehicle is chosen on the floor of the hall.', place: { id: 'place', key: 'tl.place', def: 'hall', dir: 'cars', list: [['hall', 'Test hall', 'A clean floor. Not for long.'], ['town', 'Downtown', 'Corners, shop windows, other people.']] } }];
 const CSS = `
 #home{position:fixed;inset:0;z-index:8;background:var(--wall);color:#fff;overflow:hidden;font-family:Ysabeau,Optima,Candara,sans-serif;font-variant-numeric:lining-nums;transition:background .9s,opacity .5s;--in:22px}#home[hidden]{display:none}#home.gone{opacity:0;pointer-events:none}
