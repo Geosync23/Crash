@@ -32,11 +32,11 @@ The look: pink carbon-copy paper, red for things that break something, dark see-
 
 A place never moves. What a mode does not have just now is grey or empty.
 
-- **Fail**: eight failures, *All failures*, *Edit list*. A swipe across them, or the small red arrows at the sides, turn pages: first the player's own choice, then all others, eight at a time (`pages()` in `bar.js`); the number keys work on the page in sight. Up to twelve of one's own choice, kept per mode (per aircraft in the air). The tray steps aside at the first damage and comes back with the next start; opened again by hand it stays.
-- **The tab at the right edge** (`bare()`, key H) takes the whole interface away and brings it back, at any time; it stays in the same place, so that one can tap twice. It replaced an eye at the top right that nobody found.
+- **Fail**: eight failures to a page and *All failures*, the full list. A swipe across them, or the small red arrows at the sides, turn pages: first the best known, then all others (`pages()` in `bar.js`); every failure is on a page. The number keys work on the page in sight. (*Edit list* went in 0.35: with pages nobody needed a list of their own.)
+- **The eye at the right edge** (`bare()`, key H) has three steps: everything (open), without the buttons below (half closed), nothing but the picture (closed), and round again. For a moment it says in words what it has done. It stays in the same place, so that one can tap on.
 - **Speed**: Auto, 1x, 1/4, 1/20, 1/100, 1/400; the ship has 4x, 16x and 60x after them. The word under the icon is the speed there is, not the one asked for: `rateText()` in `pace.js`, "1x" only when it is.
 - **Touch**: the tools in a grid and one line about the chosen one. Switched on it stays on while other trays open; Fail or one of the mode's own trays ends it.
-- **After a crash**: *Start over*, *Watch replay*, *Claim form*, in this order.
+- **After a crash**: *Start over*, *Watch replay*, *See total loss*, in this order. One name in all modes.
 - **Replay**: Pause, timeline, time, Mark; marks; steps; then the bar.
 - **Menu**: Flight, Voyage or Test, All failures, Mid-air collision, Touch tools, Replays, Physics, Graphics, Display, Help. A mode shows the ones it has, always in this order.
 - What is open is remembered for all modes together (`tl-trays`).
@@ -56,7 +56,7 @@ bar.panel.add({ id: 'extra', title: 'Extra', note: () => G.extra ? 'On' : '', it
 
 The tray is the same in every mode that uses `src/cams/tray.js`: views in the first row, styles in the second, and below them what the chosen camera can be told. The names of its views stand there; tapping the camera again goes to the next one. The choice is stored. Which camera exists where, and why one is missing: [cameras.md](cameras.md).
 
-After a crash with a rescue, *Claim form* is a button next to *Start over* and *Watch replay*. The form opens by itself when the rescue is over, because who was saved is part of the outcome. While a rescue runs, a *See total loss* button (it was called Skip rescue) beside *Start over* and *Watch replay*, grey once it has been used, (`bar.skip`) hands it out at once, with the outcome as it stands; put away, the scene goes on behind it. While flying by hand, dragging the picture turns the camera with up and down inverted (menu, Flight); a double tap looks ahead again.
+  *See total loss* opens the claim. It opens by itself when the rescue is over, because who was saved is part of the outcome; the button brings it forward while the rescue goes on, and opens it again afterwards.
 
 The Rescue camera has three views: Crews (goes by itself to whatever is happening), Press line, Investigators.
 

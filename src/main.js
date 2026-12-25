@@ -1,6 +1,7 @@
 import { CarCams, IDS } from './car-cams.js';
 import { Clock, trail } from './cams/steady.js';
 import { Replay, crashSpeed, boomSpeed } from './replay.js';
+import { CarEars } from './car-hear.js';
 import { Frames } from './frames.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -139,7 +140,7 @@ function monitor(h) { // 10 ms windows: deceleration, first contact, drivetrain
 
 const tmp = new THREE.Vector3(), spin = new THREE.Quaternion();
 function effects(dt, steps) {
-  const E = W.ev; W.ev = [];
+  const E = W.ev; W.ev = []; ears.take(E);
   for (const [k, x, y, z, vx, vy, vz, a] of E) {
     if (k === 0) { sparks.burst(x, y + .02, z, vx * .55, .8, vz * .55, 1 + (a * 3 | 0), 1.6); stage.mark(x - vx * .012, z - vz * .012, x + vx * .012, z + vz * .012, .03 + a * .03, .1, .5 * a + .15, 0); if (Math.random() < .12) smoke.add(0, x, .08, z, vx * .2, .3, vz * .2, .12, { a: .5 }); }
     else if (k === 1) sparks.burst(x, y, z, vx, vy + .6, vz, 1 + (a * 4 | 0), 4.5); else if (k === 2) { sparks.burst(x, y, z, vx, vy + .5, vz, 1 + (a * 3 | 0), 3.5); if (Math.random() < .15) smoke.add(0, x, y, z, vx * .1, .3, vz * .1, .2, { a: .8 }); }
@@ -211,10 +212,11 @@ function shakes(C, rt, sway) {
 
 // ---- main loop -------------------------------------------------------------
 let last = 0; const app = { on: true };
-export function active(on) { app.on = on; if (on && stage) view.size(); }
+export function active(on) { app.on = on; if (!on) ears.snd.rest(); if (on && stage) view.size(); }
 const clock = new Clock(), pacer = new Pacer(); function frame(now) {
   requestAnimationFrame(frame); if (!app.on || G.moving) { last = now; return; } if (!view.due(now)) return; const most = view.most(G.tsUser !== 'auto'), rt = Math.min(most, (now - last) / 1000 || .016); last = now; const t0 = performance.now(); tick(clock.even(rt, most)); view.quiet = !!G.locked; view.keepUp(rt, (performance.now() - t0) / 1000);
 }
+const ears = new CarEars(() => ({ W, G, rep, camera: stage.camera, on: app.on }));
 export function tick(rt) {
   G.real += rt; let steps = 0, st = 0;
   if (rep.on) { G.snap = rep.want !== undefined; st = rep.play(rt); }
@@ -231,7 +233,7 @@ export function tick(rt) {
   for (const g of G.glass) g.sync(lag); chunks.sync(lag); sparks.exposure(G.mode === 'run' ? G.ts : 1);
   G.views.forEach(v => { const q = v.car, L = v.uni.uLamp.value; L.y = G.mode === 'run' && q.hitAt >= 0 ? 1.2 : .3; L.z = q.hitAt >= 0 && Math.sin(G.real * 9) > 0 ? 1 : .12; if (G.mode === 'run') v.update(); });
   for (const [m, b] of G.loose) { const k = b.asleep || !W.fine ? 0 : lag; m.position.set(b.p[0] - b.v[0] * k, b.p[1] - b.v[1] * k, b.p[2] - b.v[2] * k); m.quaternion.set(b.q[0], b.q[1], b.q[2], b.q[3]); if (k) { spin.set(-b.w[0] * k / 2, -b.w[1] * k / 2, -b.w[2] * k / 2, 1).normalize(); m.quaternion.premultiply(spin); } }
-  if (!rep.on) G.shake *= Math.exp(-rt * 2.6); if (!rep.on) for (const f of stage.flash) f.intensity *= Math.exp(-rt * (f.intensity > 100 ? 3.2 : 7)); cams.grip.before(stage.camera); cams.slow = 0; camera(rt, st); cams.hold(rt); { const t = G.mode === 'run' ? cams.tag : '', e = $('camtag'); if (e.textContent !== t) { e.textContent = t; e.hidden = !t; } } G.snap = false; W.restore(); smoke.step(rep.on ? 0 : st || (G.mode === 'run' ? 0 : rt), stage.camera.position);
+  if (!rep.on) G.shake *= Math.exp(-rt * 2.6); if (!rep.on) for (const f of stage.flash) f.intensity *= Math.exp(-rt * (f.intensity > 100 ? 3.2 : 7)); cams.grip.before(stage.camera); cams.slow = 0; camera(rt, st); cams.hold(rt); ears.frame(st, rt); { const t = G.mode === 'run' ? cams.tag : '', e = $('camtag'); if (e.textContent !== t) { e.textContent = t; e.hidden = !t; } } G.snap = false; W.restore(); smoke.step(rep.on ? 0 : st || (G.mode === 'run' ? 0 : rt), stage.camera.position);
   const U = stage.fin.uniforms; U.uCA.value = lerp(U.uCA.value, .006 + G.shake * .018, .2); if (G.shock) { if (!rep.on) G.shock.t += st; tmp.copy(G.shock.p).project(stage.camera); U.uW.value.set(tmp.x / 2 + .5, tmp.y / 2 + .5, G.shock.t * 2.4, Math.max(0, 1 - G.shock.t * 2)); if (!rep.on && G.shock.t > .6) { G.shock = null; U.uW.value.z = -1; } } U.uBars.value = lerp(U.uBars.value, G.mode === 'run' && G.cam === 'auto' && G.first < 0 ? .07 : 0, .12);
   if (G.mode === 'run') hud(); else drawOverlay(); stage.render(G.real, focus);
 }
@@ -321,7 +323,7 @@ function controls_() {
     keys: { x: () => detonate(), t: () => { if (cams.free) cams.setTrack(!cams.track); } }, plan: { delete: () => $('del')?.click(), backspace: () => $('del')?.click() }, help: [['X', 'Detonate'], ['Delete', 'Remove what is selected while planning'], ['Escape', 'From a test back to planning']] });
   bar.panel.add({ id: 'start', title: 'Test', note: () => tests_()[G.test]?.[0] || 'Your own', items: [{ kind: 'choice', label: 'Set-up', list: () => tests_().map(([n], i) => [i, n]), get: () => G.test, set: i => { pickTest(i); } }, { kind: 'switch', label: 'Seat belts', hint: 'From the next run on.', get: () => G.belts, set: on => { G.belts = on; $('belts').setAttribute('aria-pressed', on); save(); } }] })
     .add({ id: 'replays', title: 'Replays', items: [{ kind: 'text', text: () => rep.on ? 'Playing back this crash.' : G.mode === 'run' && rep.ready ? 'This test is being recorded.' : 'Nothing recorded yet.' }, { kind: 'buttons', label: 'This crash', hint: 'Car tests cannot be saved to a file yet.', list: () => [{ id: 'watch', text: rep.on ? 'Exit' : 'Watch replay', off: G.mode !== 'run' || !rep.ready }], pick: () => { rep.on ? leave() : watch(); if (innerWidth < 900) bar.panel.close(); } }] })
-    .add(gfx.section(() => view)).add({ id: 'look', title: 'Display', items: [{ kind: 'choice', label: 'Units', list: () => [['mph', 'mph'], ['kph', 'km/h']], get: () => G.unit, set: v => { G.unit = v; store.set('unit', v); ui(); } }] });
+    .add(gfx.section(() => view)).add(ears.snd.menu()).add({ id: 'look', title: 'Display', items: [{ kind: 'choice', label: 'Units', list: () => [['mph', 'mph'], ['kph', 'km/h']], get: () => G.unit, set: v => { G.unit = v; store.set('unit', v); ui(); } }] });
 }
 /* a test chosen while another one runs starts at once */
 function pickTest(i) { const run = G.mode === 'run'; if (rep.on) leave(); if (run) back(); loadTest(i); if (run) again(); bar.panel.refresh(); }
@@ -353,5 +355,5 @@ export async function boot() {
   for (let i = 0; i < keys.length; i++) { msg.textContent = `Building ${CARS[keys[i]].name}`; meter.style.width = `${(i + .5) / keys.length * 100}%`; await paint(); template(keys[i], CARS[keys[i]]); } meter.style.width = '100%'; msg.textContent = 'Fuelling'; await paint();
   const s = store.get('scene', null); G.test = 0; G.items = TESTS[0][1](); if (s && Array.isArray(s.items) && s.items.length && s.items.every(o => (o.t === 'car' ? CARS : PROPS)[o.key])) { G.items = s.items.map(o => ({ ...o })); G.belts = s.belts !== false; G.test = s.test ?? -1; }
   cams = new CarCams({ G, W, rep, stage, controls, focus, street: () => street }); Object.assign(G.view, store.get('views', {}));
-  controls_(); wire(); bar.tool('kick'); if (store.get('place', 'hall') === 'town') await goPlace('town', true); places(); tests(); build(); G.mode = 'setup'; refresh(); homeCam(); ui();  window.__tl = { bar, gfx, view, get mischief() { return mischief; }, tick, cams, get street() { return street; }, goPlace, get sel() { return G.sel; }, rep, watch, leave, G, W, stage, tick, start, back, loadTest, detonate, setCam, setTs, get smoke() { return smoke; }, sparks, chunks }; if (!new URLSearchParams(location.search).has('manual')) requestAnimationFrame(frame);
+  controls_(); wire(); bar.tool('kick'); if (store.get('place', 'hall') === 'town') await goPlace('town', true); places(); tests(); build(); G.mode = 'setup'; refresh(); homeCam(); ui();  window.__tl = { ears, bar, gfx, view, get mischief() { return mischief; }, tick, cams, get street() { return street; }, goPlace, get sel() { return G.sel; }, rep, watch, leave, G, W, stage, tick, start, back, loadTest, detonate, setCam, setTs, get smoke() { return smoke; }, sparks, chunks }; if (!new URLSearchParams(location.search).has('manual')) requestAnimationFrame(frame);
 }
