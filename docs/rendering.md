@@ -31,8 +31,8 @@ Cars work differently: each vertex is bound to a cell of eight nodes, looked up 
 |---|---|
 | Seats, bags, people | one mesh; each vertex looks up the place of its item in a texture |
 | Rivets, scraps, glass, clods | one instanced mesh per kind; on a phone a plain shape, plus one small mesh each for the few rivets, scraps and clods near the camera |
-| Rescue vehicles and crews | one mesh with "bones" in a texture, for each of the three parties; coarser people below high quality |
-| Evacuation | one such mesh for doors, stairs and the light walking figures (30,000 triangles in the A320), one for all slides; everybody else walks in the cargo mesh |
+| Rescue vehicles and crews | one mesh with "bones" in a texture, for each of the four parties; coarser people below high quality |
+| Evacuation | one such mesh for doors, stairs, blankets and the light walking figures, one for all slides; everybody else walks in the cargo mesh. The nearest few light figures (5 on a phone, 9 else) are replaced by full ones, one for each set of clothes; their shapes are made while the game loads |
 | A building | one mesh; every part it can lose is an element with its own place |
 | The sleeping town | one mesh for all buildings; damaged and nearby ones get their own |
 | Trees | instanced models nearby, pictures from an atlas further away |
