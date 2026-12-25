@@ -1,6 +1,6 @@
 /* What each mode says to the engine. One call per picture with what the physics did since the last one; no scene knows what comes next.
    The shape of `f` is what docs/sound-lab/capx.mjs writes down, so a logged crash and a running game sound the same. */
-const { min, max, exp, abs, random, ceil, hypot, pow, sin } = Math, u = (a, b) => a + (b - a) * random(), clamp = (x, a, b) => x < a ? a : x > b ? b : x, far = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const { min, max, exp, abs, random, ceil, hypot, pow, sin, sqrt } = Math, u = (a, b) => a + (b - a) * random(), clamp = (x, a, b) => x < a ? a : x > b ? b : x, far = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /* small damage: rivets and tearing sheet */
 const bits = (E, dt, d, pop, tear, pan = 0) => { for (let i = 0; i < min(7, ceil(pow(max(0, pop), .6))); i++) E.one('rivet', { t: u(0, dt), g: u(.08, .22), p: u(.5, 1.2), pan: pan + u(-.6, .6), d }); for (let i = 0; i < min(5, ceil(pow(max(0, tear), .55))); i++) E.one('tear', { t: u(0, dt), g: u(.16, .36), p: u(.34, .75), pan: pan + u(-.6, .6), d }); };
 
@@ -54,4 +54,35 @@ export class Road {
     E.bed('alarm', this.top && f.t - this.top > 2.2 ? .14 : 0, 1, -1); E.bed('fire', min(1, f.fires) * .3, 1, .5);
   }
 }
-export const SCENES = { aircraft: Aircraft, train: Train, road: Road };
+/* two or more cars and whatever they meet. f.work: kJ of metal bent since the last picture; f.cars: { p, v, slip, hit, fire } */
+export class Cars {
+  constructor(E) { this.E = E; this.acc = 0; this.last = -9; this.met = false; this.s = 0; this.alarm = 0; }
+  step(f, ev, dt) {
+    const E = this.E; let run = 0, sk = 0, fire = 0, v0 = 0; f.cars.forEach((c, i) => { const d = far(c.p, f.cam), near = pow(min(1, 11 / max(8, d)), .8); if (c.hit < 0) { run = max(run, near * min(1, c.v / 14)); v0 = max(v0, c.v); } sk = max(sk, min(1, c.slip / 9) * near); fire = max(fire, c.fire * near); if (i < 2) E.bed('car~' + i, c.hit < 0 ? .34 * near * min(1, .25 + c.v / 26) : 0, .62 + c.v / 42 + i * .07, i ? .5 : -.5); }); E.bed('road', .20 * run, .7 + v0 / 70); this.v = max((this.v || 0) * .98, v0);
+    this.s += (sk - this.s) * min(1, dt * 14); E.bed('skid', .5 * pow(this.s, 1.2), .95 + .08 * sin(f.t * 5)); E.bed('burn', .4 * fire, .9); E.bed('fire', .28 * fire, 1, .5); this.acc += max(0, f.work); const d = far(f.at, f.cam);
+    if (!this.met && (this.acc > 4 || f.first >= 0 && this.acc > 1)) { this.met = true; this.last = f.t; this.acc = 0; E.smash({ k: clamp(this.v / 24, .35, 1.55), d, glass: .8, wide: 1, dry: 1.15 }); }
+    else if (this.met && this.acc > 26 && f.t - this.last > .26) { E.smash({ k: clamp(sqrt(this.acc / 260), .25, 1.1), d, glass: .3, dry: 1.8 }); this.last = f.t; this.acc = 0; } else if (this.met) this.acc *= exp(-dt * 1.4);
+    if (f.work > .4) { for (let i = 0; i < min(4, ceil(pow(f.work, .5))); i++) E.one('tear', { t: u(0, dt), g: u(.14, .32), p: u(.42, .85), pan: u(-.8, .8), d }); for (let i = 0; i < min(4, ceil(pow(f.work, .4))); i++) E.one('rivet', { t: u(0, dt), g: u(.08, .2), p: u(.7, 1.3), pan: u(-1, 1), d }); if (random() < .5 * dt * 24) E.one('creak', { g: u(.12, .26), p: u(.3, .55), pan: u(-.5, .5), d, a: .02 }); }
+    this.g = (this.g || 0) + (min(1, f.scrape / 6) - (this.g || 0)) * min(1, dt * 10); E.bed('grind2', .42 * this.g, .8); for (const [x, y, z, j] of f.drops) E.one(j > 60 ? 'heavy' : 'plate', { t: u(0, dt), g: clamp(j / 220, .06, .5), p: u(.8, 1.3), pan: u(-1, 1), d: far(f.cam, [x, y, z]) });
+    for (const e of ev) if (e[1] === 'blast') E.smash({ k: 1.6, d: far(f.cam, e.slice(2, 5)), glass: 1, fire: 1, wide: 1 }); else if (e[1] === 'glass') for (let i = 0; i < 3; i++) E.one(i ? 'glass' : 'pane', { t: u(0, .05), g: u(.3, .55), p: u(.95, 1.25), pan: u(-1, 1), d }); else if (e[1] === 'part') E.one('plate', { t: u(.1, .5), g: u(.25, .45), p: u(.7, 1.1), pan: u(-1, 1), d });
+    if (this.met && !this.alarm && f.t - this.last > 1.6) this.alarm = f.t; E.bed('alarm', this.alarm && f.t - this.alarm < 9 ? .09 : 0, 1.03, -1);
+  }
+}
+
+/* the ship. f.flow: cubic metres a second coming in; f.in: the camera is inside the hull; f.deep: under water; f.jolt: how suddenly everything shook */
+export class Ship {
+  constructor(E) { this.E = E; this.q = null; this.met = false; this.last = -9; this.ice = 0; this.f = 0; this.blew = 0; this.w = 0; }
+  step(f, ev, dt) {
+    const E = this.E, q = this.q || f, d = max(6, far(f.cam, f.pos) - 24), near = pow(min(1, 26 / max(26, d)), .6), pop = f.pop - q.pop, tear = f.tear - q.tear, pl = max(0, f.plastic - q.plastic), out = 1 - .7 * f.in; this.q = f; const mean = (f.in ? .62 : .42);
+    E.bed('sea', (.30 + .10 * min(2, f.waves)) * out * (1 - .5 * f.deep), .82 + .05 * sin(f.t * .21), -.5); E.bed('sea~2', .20 * out, .62, .5); E.inside(max(f.deep, f.in * .55)); E.bed('shipeng', f.eng * near * mean, .62 + .3 * f.eng, .5); E.bed('wind1', .05 * out, .5);
+    if (!this.blew && f.t > 1.2 && f.t < 6) { this.blew = 1; E.one('shiphorn', { g: .8, p: .82, d: min(60, d), a: .08, pan: -.3 }); } if (this.blew === 1 && this.met && f.t > this.met + 9) { this.blew = 2; E.one('shiphorn', { g: .7, p: .8, d: min(70, d), a: .08, pan: .3 }); }
+    const rub = f.ice ? min(1, pow((pl + pop * 2e3) / max(.004, dt) / 3e6, .5) + (pl > 0 ? .1 : 0)) : 0; this.ice += (rub - this.ice) * min(1, dt * (rub > this.ice ? 9 : 1.6)); E.bed('grind0', .55 * this.ice * near, .34); E.bed('grind2', .5 * this.ice * near, .30, .5); E.bed('scree1', .26 * this.ice * near, .42, -.5);
+    if (f.ice && !this.met) { this.met = f.t; E.smash({ k: clamp(.6 + f.speed / 9, .6, 1.6), d, earth: 1, glass: .25, wide: 1 }); this.last = f.t; } if (this.ice > .1 && random() < this.ice * 9 * dt) E.one('ice', { g: u(.2, .5), p: u(.3, .7), pan: u(-1, 1), d });
+    if (f.jolt > .3 && f.t - this.last > .6) { this.last = f.t; E.smash({ k: clamp(.35 + f.jolt, .5, 1.7), d, earth: .6, glass: .5, wide: 1, fire: f.jolt > .8 ? 1 : 0 }); for (let i = 0; i < 6; i++) E.one('splash', { t: u(0, 1), g: u(.3, .7), p: u(.35, .7), pan: u(-1, 1), d }); }
+    if (f.parts > q.parts) { this.last = f.t; E.smash({ k: 1.85, d, earth: 1, glass: 1, wide: 1 }); for (let i = 0; i < 8; i++) E.one('tear', { t: i * .22 * u(.6, 1.4), g: u(.5, .8), p: u(.2, .4), pan: u(-1, 1), d, big: true }); }
+    bits(E, dt, d * 1.2, pop, tear); /* steel under strain */ const load = min(1, abs(f.list) / 30 + abs(f.trim) / 12) + (this.ice > .1 ? .5 : 0); if (this.met && random() < (.05 + .5 * load) * dt) E.one('creak', { g: u(.25, .6) * (f.in ? 1.2 : .8), p: u(.10, .24), pan: u(-.9, .9), d: f.in ? 12 : d, a: .25, big: load > .7 });
+    this.w += (min(1, pow(max(0, f.flow) / 14, .5)) - this.w) * min(1, dt * 2); E.bed('rapids', this.w * (f.in ? .75 : .3) * near, .62 + .2 * this.w, -.5); if (f.sunk && random() < 1.1 * dt) E.one('splash', { g: u(.2, .5), p: u(.3, .6), pan: u(-1, 1), d });
+    for (const e of ev) if (e[1] === 'glass') E.one('glass', { g: u(.2, .4), p: u(.8, 1.1), pan: u(-1, 1), d });
+  }
+}
+export const SCENES = { aircraft: Aircraft, train: Train, road: Road, cars: Cars, ship: Ship };
