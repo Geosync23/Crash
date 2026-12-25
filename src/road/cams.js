@@ -4,6 +4,7 @@
      C.set(name, view)   C.update()   C.cut = true  forces a new shot   C.focus  a point worth lighting   C.look  { yaw, pitch } on board
      C.slow   the time scale the director asks for, or 0      C.tag   caption or ''      C.driver   [vehicle, seat] whose eyes we use, or null
      C.places, C.setHere()                                    see src/cams/place.js                                                  */
+import { gfx } from '../gfx.js';
 import * as THREE from 'three';
 import { Studio } from '../cams/studio.js';
 import { Places } from '../cams/place.js';
@@ -50,5 +51,5 @@ export class Cams {
   rehearse() { const n = this.name, v = this.view; for (let k = 0; k < 3; k++) for (const id of ['auto', 'doc', 'phone', 'cctv', 'ground']) for (const w of id === 'auto' ? [0, 1, 2, 3] : [0]) { this.set(id, w); this.cut = true; this.update(); } this.set(n, v); this.cut = true; }
   /* fly it yourself */
   follow(c, cam) { const h = this.hero(), f = this.focus, rt = c.rt; { const w = this.hw ||= h.clone(), r = f.distanceTo(h) > 60 ? 20 : 7; if (w.distanceTo(h) > 12) w.copy(h); if (this.cut) f.copy(h); else f.set(trail(f.x, w.x, h.x, r, rt), trail(f.y, w.y, h.y, r, rt), trail(f.z, w.z, h.z, r, rt)); w.copy(h); } if (this.track) { const q = this.was ? this.t.copy(f).sub(this.was) : this.t.set(0, 0, 0); this.pan.follow(this.o, cam, f, q.length() < 40 ? q : null, rt, { cut: this.cut, ground: height }); } else this.o.update(); (this.was ||= new V3()).copy(f); const g = height(cam.position.x, cam.position.z) + .5; if (cam.position.y < g) cam.position.y = g; cam.fov = 50; cam.updateProjectionMatrix(); }
-  shake(c, k) { const s = c.shake * c.shake * .11 * k; if (s < 1e-4) return; const t = c.real * 19 * (c.slow < .4 ? .35 : 1); this.jolt.set(sin(t * 1.7) * s, sin(t * 2.3 + 1) * s, sin(t * 1.9 + 4) * s); this.c.position.add(this.jolt); this.c.rotateZ(sin(t * 1.3 + 2) * s * .07); }
+  shake(c, k) { const s = c.shake * c.shake * .11 * k * gfx.v.shake; if (s < 1e-4) return; const t = c.real * 19 * (c.slow < .4 ? .35 : 1); this.jolt.set(sin(t * 1.7) * s, sin(t * 2.3 + 1) * s, sin(t * 1.9 + 4) * s); this.c.position.add(this.jolt); this.c.rotateZ(sin(t * 1.3 + 2) * s * .07); }
 }

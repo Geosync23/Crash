@@ -234,9 +234,9 @@ export class FleetView {
     this.clock++; this.U.uT.value = time ?? performance.now() / 1000; this.U.uNight.value = this.night; const cp = this.U.uEye.value.setFromMatrixPosition(camera.matrixWorld), Q = this.Q, I = this.info;
     tmpM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(tmpM); const zoom = camera.projectionMatrix.elements[5] / 1.9, L = this.order; L.length = 0; let slots = 0;
     for (let i = 0; i < this.top; i++) { const s = this.S[i]; if (!s) continue; slots++; const c = s.center, dx = c[0] - cp.x, dy = c[1] - cp.y, dz = c[2] - cp.z; s.d = Math.max(0, Math.sqrt(dx * dx + dy * dy + dz * dz) - s.spec.L * .42) / zoom; sphere.center.set(c[0], c[1], c[2]); sphere.radius = Math.max(s.rad, s.reach); s.vis = frustum.intersectsSphere(sphere); L.push(s); }
-    L.sort((a, b) => a.d - b.d); const A = this.mesh.main, B = this.glass.main, H = this.sh; A.n = B.n = H.n = 0; let near = 0, mid = 0, far = 0, tris = 0, sh = 0, asked = 0;
+    L.sort((a, b) => a.d - b.d); const A = this.mesh.main, B = this.glass.main, H = this.sh; A.n = B.n = H.n = 0; const kq = this.near_ ?? 1; /* graphics settings: vehicles in full from nearer by */ let near = 0, mid = 0, far = 0, tris = 0, sh = 0, asked = 0;
     for (const s of L) {
-      let q = s.d < Q.nearAt && near < Q.near ? 2 : s.d < Q.midAt && near + mid < Q.mid ? 1 : 0; if (s.vis) { if (q === 2) near++; else if (q === 1) mid++; else far++; } else if (q === 2) q = 1; const ahead = s.vis || s.d < 25;
+      let q = s.d < Q.nearAt * kq && near < Q.near * kq ? 2 : s.d < Q.midAt * kq && near + mid < Q.mid * kq ? 1 : 0; if (s.vis) { if (q === 2) near++; else if (q === 1) mid++; else far++; } else if (q === 2) q = 1; const ahead = s.vis || s.d < 25;
       if (ahead) for (let k = q; k > 0; k--) if (!s.lod[k] && asked < 40) { this.ask(s, k); asked++; } while (q > 0 && !s.lod[q]) q--; for (let k = 1; k <= q; k++) if (s.lod[k]) s.lod[k].used = this.clock;
       const l = s.lod[q]; if (!l) continue; if (s.vis) { A.s[A.n] = l.i * 4; A.c[A.n++] = l.a; s.g = l; tris += (l.a + l.b) / 3; }
       if (s.d < (Q.shadow || 90)) { const m = s.d < (Q.shadowFine ?? 24) && s.lod[1] || s.lod[0]; if (m) { H.s[H.n] = m.i * 4; H.c[H.n++] = m.a; sh += m.a / 3; } }

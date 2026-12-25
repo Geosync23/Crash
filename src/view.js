@@ -196,7 +196,7 @@ export class Stage {
       float a=dot(d,d)*uCA;vec3 c=vec3(texture2D(tDiffuse,q-d*a).r,texture2D(tDiffuse,q).g,texture2D(tDiffuse,q+d*a).b);
       float l=dot(c,vec3(.3,.6,.1));c=mix(c,c*vec3(.94,1.,1.03),(1.-l)*.6);c=mix(vec3(l),c,1.08);c*=1.-uV*smoothstep(.18,.85,dot(d,d)*1.7);
       c+=(fract(sin(dot(gl_FragCoord.xy+uT*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.028;if(abs(d.y)>.5-uBars)c=vec3(0.);gl_FragColor=vec4(c,1.);}` }); K.addPass(this.fin);
-    this.quality = 1; this.mirrorOn = true; this.resize();
+    this.mirrorOn = true;
   }
   buildEnv() { // softbox studio baked to an environment map; the same panels hang over the floor
     const e = new THREE.Scene(); e.background = new THREE.Color('#1a282b'); const box = (x, y, z, w, h, d, c, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i) })); m.position.set(x, y, z); e.add(m); };
@@ -238,7 +238,8 @@ outgoingLight=mix(outgoingLight*mix(1.,.5,smoothstep(5.,24.,length(wP.xz))),fogC
   flushPaint() { if (!this.pN && !this.clearPaint) return; const R = this.renderer, a = R.autoClear; R.setRenderTarget(this.paintRT); if (this.clearPaint) { R.setClearColor(0, 0); R.clear(); this.clearPaint = false; } R.autoClear = false; if (this.pN) { this.pGeo.setDrawRange(0, this.pN * 6); this.pGeo.attributes.position.needsUpdate = this.pGeo.attributes.col.needsUpdate = true; R.render(this.paintScene, this.paintCam); } R.autoClear = a; R.setRenderTarget(null); this.pN = 0; }
   // skid marks and spilt oil go down round this spot
   paintAt(x, z) { this.paintCam.position.set(x, 5, z); this.paintCam.lookAt(x, 0, z); this.paintCam.updateMatrixWorld(); }
-  resize() { const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2) * this.quality; this.renderer.setPixelRatio(dpr); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(dpr); this.composer.setSize(w, h); this.mirRT.setSize(Math.max(2, w * dpr >> 1), Math.max(2, h * dpr >> 1)); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.fin.uniforms.uA.value = w / h; }
+  /* the size is set by the Screen (screen.js); this is what comes with it */
+  sized(dpr) { const w = innerWidth, h = innerHeight; this.mirRT.setSize(Math.max(2, w * dpr >> 1), Math.max(2, h * dpr >> 1)); this.fin.uniforms.uA.value = w / h; }
   mirror() {
     const c = this.camera, m = this.mirCam; if (c.position.y < .05) return; c.updateMatrixWorld(); const d = c.getWorldDirection(v1), up = v2.set(0, 1, 0).applyQuaternion(c.quaternion); m.position.set(c.position.x, -c.position.y, c.position.z); m.up.set(up.x, -up.y, up.z); m.lookAt(c.position.x + d.x, -c.position.y - d.y, c.position.z + d.z); m.updateMatrixWorld(); m.projectionMatrix.copy(c.projectionMatrix);
     this.mirMat.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
@@ -246,6 +247,6 @@ outgoingLight=mix(outgoingLight*mix(1.,.5,smoothstep(5.,24.,length(wP.xz))),fogC
     const R = this.renderer, sh = R.shadowMap.autoUpdate, tm = R.toneMapping; this.floor.visible = false; R.shadowMap.autoUpdate = false; R.toneMapping = THREE.NoToneMapping; R.setRenderTarget(this.mirRT); R.clear(); R.render(this.scene, m); R.setRenderTarget(null); R.toneMapping = tm; R.shadowMap.autoUpdate = sh; this.floor.visible = true;
   }
   render(t, focus) {
-    this.sun.position.set(focus.x + 9, 19, focus.z + 8); this.sun.target.position.copy(focus); this.flushPaint(); this.renderer.info.reset(); this.floorU.uMirOn.value = this.mirrorOn ? 1 : 0; if (this.town) this.town.draw(t, focus); else if (this.mirrorOn) this.mirror(); this.fin.uniforms.uT.value = t % 10; this.composer.render();
+    this.sun.position.set(focus.x + 9, 19, focus.z + 8); this.sun.target.position.copy(focus); this.flushPaint(); this.renderer.info.reset(); this.floorU.uMirOn.value = this.mirrorOn ? 1 : 0; if (this.town) this.town.draw(t, focus); else if (this.mirrorOn) this.mirror(); this.fin.uniforms.uT.value = t % 10; this.view?.before(); this.composer.render();
   }
 }

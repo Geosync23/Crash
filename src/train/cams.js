@@ -3,6 +3,7 @@
      new Cams({ camera, ctl, G, world: () => World, train: () => Train, line: () => Track, tape: () => TrainTape, solid(x, y, z), spots, spot(s, kinds), crew_: () => [{ c, load }], rescue: () => TrainRescue | null })
        .run(rt)   places the camera; reads G.cam, G.view[id], G.cut      .focus: Vector3, what the shot is about
    VIEWS[id]: names of the views of a camera, tapped through */
+import { gfx } from '../gfx.js';
 import * as THREE from 'three';
 import { BORE } from './solids.js';
 import { TrainHost } from './cam-host.js';
@@ -156,5 +157,5 @@ export class Cams {
   }
   tripod(t, P) { const A = new V3(P[t[0] * 3], P[t[0] * 3 + 1], P[t[0] * 3 + 2]), B = new V3(P[t[1] * 3], P[t[1] * 3 + 1], P[t[1] * 3 + 2]), C = new V3(P[t[2] * 3], P[t[2] * 3 + 1], P[t[2] * 3 + 2]), x = B.clone().sub(A).normalize(), z = x.clone().cross(C.clone().sub(A)).normalize(), y = z.clone().cross(x), o = A.add(B).add(C).multiplyScalar(1 / 3); return { o, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)) }; }
   orbit(rt) { const { camera, ctl, G, focus } = this; if (G.cut || !this.orb) { this.orb = true; ctl.target.copy(focus); if (camera.position.distanceTo(focus) > 150 || camera.position.distanceTo(focus) < 5) this.rel(20, 8, 24, camera.position); this.last.copy(focus); } const d = this.x.copy(focus).sub(this.last); this.last.copy(focus); camera.up.set(0, 1, 0); if (G.track) this.pan.follow(ctl, camera, focus, d, rt, { cut: G.cut, ground: (x, z) => this.world().height(x, z) }); else ctl.update(); const h = this.world().height(camera.position.x, camera.position.z) + .4; if (camera.position.y < h) camera.position.y = h; if (this.hid(camera.position.x, camera.position.y, camera.position.z, .3)) { const L = this.line(), v = L.land.sample(L.land.grids().V, camera.position.x, camera.position.z) + .8; if (camera.position.y < v) camera.position.y = v; else this.free(camera.position, ctl.target, 3); } camera.fov = 48; camera.near = .2; this.shot = 'orbit'; G.cut = false; }
-  shake(rt, k) { const G = this.G, s = G.shake * G.shake * .06 * k, t = this.sh = (this.sh || 0) + rt * 19 * clamp(G.ts / .1, .12); this.jolt.set(sin(t * 1.7) * s, sin(t * 2.3 + 1) * s, sin(t * 1.9 + 4) * s); this.camera.position.add(this.jolt); this.camera.rotateZ(sin(t * 1.3 + 2) * s * .07); this.camera.updateProjectionMatrix(); }
+  shake(rt, k) { const G = this.G, s = G.shake * G.shake * .06 * k * gfx.v.shake, t = this.sh = (this.sh || 0) + rt * 19 * clamp(G.ts / .1, .12); this.jolt.set(sin(t * 1.7) * s, sin(t * 2.3 + 1) * s, sin(t * 1.9 + 4) * s); this.camera.position.add(this.jolt); this.camera.rotateZ(sin(t * 1.3 + 2) * s * .07); this.camera.updateProjectionMatrix(); }
 }

@@ -25,6 +25,7 @@ export class Sparks {
 
 // kinds: 0 dust, 1 tyre smoke, 2 steam, 3 black smoke, 4 fire
 const KIND = [[[.42, .39, .35], .34, 1.5, 2.2, 1.0], [[.72, .72, .74], .26, 1.8, 2.8, .7], [[.85, .9, .92], .2, 1.5, 2.6, -1.2], [[.035, .033, .032], .62, 2.4, 3.6, -1.7], [[1, .5, .15], .9, .55, 1.1, -3.2]];
+export const thick = { k: 1 }; /* graphics settings: how dense smoke is drawn, cards and volume alike */
 export class Smoke {
   constructor(scene, n = 700) {
     this.n = n; this.P = []; const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -41,7 +42,7 @@ export class Smoke {
   step(dt, cam) {
     if (dt) this.advance(dt); const P = this.P;
     P.forEach(q => q.d = (q.x - cam.x) ** 2 + (q.y - cam.y) ** 2 + (q.z - cam.z) ** 2); P.sort((a, b) => b.d - a.d); const { a, b, c } = this;
-    P.forEach((q, i) => { const k = q.t / q.life, o = i * 4, near = Math.min(1, Math.max(0, (Math.sqrt(q.d) - .5) / 1.6)); a[o] = q.x; a[o + 1] = q.y; a[o + 2] = q.z; a[o + 3] = q.s; b[o] = q.r; b[o + 1] = q.t * .6; b[o + 2] = q.sd; b[o + 3] = q.kind === 4 ? 1.25 * (1 - k) : 0; c[o] = q.c[0]; c[o + 1] = q.c[1]; c[o + 2] = q.c[2]; c[o + 3] = q.a * Math.min(1, k * 9) * (1 - k) ** 1.3 * near; });
+    P.forEach((q, i) => { const k = q.t / q.life, o = i * 4, near = Math.min(1, Math.max(0, (Math.sqrt(q.d) - .5) / 1.6)); a[o] = q.x; a[o + 1] = q.y; a[o + 2] = q.z; a[o + 3] = q.s; b[o] = q.r; b[o + 1] = q.t * .6; b[o + 2] = q.sd; b[o + 3] = q.kind === 4 ? 1.25 * (1 - k) : 0; c[o] = q.c[0]; c[o + 1] = q.c[1]; c[o + 2] = q.c[2]; c[o + 3] = Math.min(Math.max(.9, q.a), q.a * thick.k) * Math.min(1, k * 9) * (1 - k) ** 1.3 * near; });
     this.g.instanceCount = P.length; for (const t of this.at) { t.clearUpdateRanges(); t.addUpdateRange(0, P.length * 4); t.needsUpdate = true; } this.m.visible = P.length > 0;
   }
   clear() { this.P.length = 0; }
