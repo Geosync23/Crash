@@ -1,6 +1,13 @@
 /* The lie of the land for the highway: plain numbers, no graphics, so the simulation, the tests and the drawing all agree.
+   There are two maps. This file is the flat one and hands out whichever is in use: setMap('flat' | 'hill') exchanges everything
+   exported below that differs, and is only called between two simulations. The other one is hill.js.
 
-   The road runs along x and bends gently. A place is given as (x, d): d is metres to the right of the centre line, looking
+     PLACES  all stretches to choose from, of both maps: { key, name, x, map }; x is the place along the road
+     along(x, z) -> place along the road, across(x, z) -> metres to the right of the centre line, looking that way
+     spot(s, d, out) -> x, z of such a place in out[0], out[2]; dirAt(s) -> which way the road points there
+     On the flat map along is x itself. Whoever works with the road and not with the land uses these four, never x.
+
+   The flat map: the road runs along x and bends gently. A place is given as (x, d): d is metres to the right of the centre line, looking
    along +x. Traffic towards +x keeps to d > 0, traffic towards -x to d < 0. Nothing but a grassy ditch lies between them.
 
      centre(x) -> z of the centre line          slope(x) -> its direction, dz/dx
@@ -12,8 +19,9 @@
      ZONES  stretches of road, each { key, name, x, a, b, wall, bowl }: with or without sound barriers, and with a shallow ditch or
             one shaped like a half pipe, whose banks throw a car across into the oncoming lanes
      STATICS  piers, lamp posts, signs and gantries, as boxes: { kind, x, z, y, h:[..], yaw, hold, mass }                */
-export const LANE = 3.66, LANES = 4, END = 640, XO = 250;
-export const DITCH = 8, INNER = 10.2, OUTER = INNER + LANE * LANES, EDGE = OUTER + 3.4, DEEP = 1.65, DECK = 6.5;
+import * as HILL from './hill.js';
+export const LANE = 3.66, XO = 250, DEEP = 1.65, DECK = 6.5;
+export let LANES = 4, END = 640, DITCH = 8, INNER = 10.2, OUTER = INNER + LANE * LANES, EDGE = OUTER + 3.4;
 export const CROSS = [-440, -240, 420];
 /* grip of the road and of the land beside it, what rolling costs, how much slower and further apart people drive */
 export const CONDS = {
@@ -21,8 +29,8 @@ export const CONDS = {
   wet: { name: 'Wet', road: .60, land: .40, drag: 1.2, pace: .95, room: 1.05, snow: 0, wet: 1 },
   plowed: { name: 'Snow, plowed', road: .46, land: .34, drag: 1.5, pace: .82, room: 1.12, snow: 1, wet: .5 },
   snow: { name: 'Snow, unplowed', road: .29, land: .26, drag: 5, pace: .64, room: 1.2, snow: 2, wet: 0 } };
-export const LAY = { cond: 'dry', c: CONDS.dry };
-export function setCond(k) { LAY.cond = CONDS[k] ? k : 'dry'; LAY.c = CONDS[LAY.cond]; }
+export const LAY = { cond: 'dry', c: CONDS.dry, map: 'flat', hill: false };
+export function setCond(k) { const was = LAY.cond; LAY.cond = CONDS[k] ? k : 'dry'; LAY.c = CONDS[LAY.cond]; if ((was === 'plowed') !== (LAY.cond === 'plowed')) HILL.forget(); }
 export const ZONES = [
   { key: 'pipe', name: 'Walls and half pipe', x: -520, a: -700, b: -442, wall: true, bowl: true },
   { key: 'bowl', name: 'Half pipe', x: -340, a: -442, b: -242, wall: false, bowl: true },
@@ -30,14 +38,17 @@ export const ZONES = [
   { key: 'open', name: 'Open', x: 10, a: -42, b: 72, wall: false, bowl: false },
   { key: 'exit', name: 'Interchange', x: 185, a: 72, b: 428, wall: false, bowl: false },
   { key: 'far', name: 'Far walls', x: 520, a: 436, b: 700, wall: true, bowl: false }];
-export const WALL = EDGE + 1.15;
+export const PLACES = [...ZONES.map(z => ({ key: z.key, name: z.name, x: z.x, map: 'flat' })),
+  { key: 'hill', name: 'Hill road', x: -60, map: 'hill' }, { key: 'hairpin', name: 'Hill road, hairpin', x: -250, map: 'hill' }, { key: 'ramp', name: 'Hill road, runaway ramp', x: 600, map: 'hill' }];
+export const mapOf = key => PLACES.find(p => p.key === key)?.map || 'flat';
+export let WALL = EDGE + 1.15;
 const { abs, max, min, sin, cos, atan2, hypot, floor, PI } = Math;
 const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 const BEND = 24, WAVE = 250;
-export const centre = x => BEND * sin(x / WAVE);
-export const slope = x => BEND / WAVE * cos(x / WAVE);
+export let centre = x => BEND * sin(x / WAVE);
+export let slope = x => BEND / WAVE * cos(x / WAVE);
 export const laneD = i => INNER + (i + .5) * LANE;
 export const laneAt = d => clamp(floor((abs(d) - INNER) / LANE), 0, LANES - 1);
 
@@ -47,7 +58,8 @@ const rampD = u => OUTER - LANE / 2 + 21 * smooth(.08, .82, u) + LANE * smooth(0
 const rampY = u => DECK * smooth(.22, .97, u);
 const street = a => DECK - 2.3 * smooth(62, 150, a);
 
-export function height(x, z) {
+export let height = flatHeight;
+function flatHeight(x, z) {
   const d = z - centre(x), a = abs(d);
   const plow = LAY.cond === 'plowed';
   if (a >= DITCH && a <= OUTER) return plow && a < 9.5 ? .42 * smooth(9.5, 8.7, a) : 0;
@@ -73,10 +85,11 @@ export function height(x, z) {
   }
   return h;
 }
-export function normal(x, z, o) {
+export let normal = flatNormal;
+function flatNormal(x, z, o) {
   const a = abs(z - centre(x));
   if (a > (LAY.cond === 'plowed' ? 9.6 : DITCH + .3) && a < OUTER - .3) { o[0] = o[2] = 0; o[1] = 1; return 0; }
-  const e = .25, h = height(x, z), nx = -(height(x + e, z) - h) / e, nz = -(height(x, z + e) - h) / e;
+  const e = .25, h = flatHeight(x, z), nx = -(flatHeight(x + e, z) - h) / e, nz = -(flatHeight(x, z + e) - h) / e;
   const l = 1 / Math.sqrt(nx * nx + 1 + nz * nz);
   o[0] = nx * l; o[1] = l; o[2] = nz * l;
   return h;
@@ -87,9 +100,9 @@ const onRamp = (x, a) => {
   return abs(a - rampD((R0 - q) / (R0 - R1))) < 3.7;
 };
 /* the half pipe is a drain lined with smooth concrete, always damp: whatever slides in keeps its speed and leaves by the other bank */
-export const pipe = (x, z) => x < -244 && abs(z - centre(x)) < DITCH - .1;
-export const soft = (x, z) => { const a = abs(z - centre(x)); return (a < DITCH && !(x < -244 && a < DITCH - .1)) || (a > EDGE && !onRamp(x, a)); };
-export const grip = (x, z) => pipe(x, z) ? .09 : soft(x, z) ? LAY.c.land : LAY.c.road;
+export let pipe = (x, z) => x < -244 && abs(z - centre(x)) < DITCH - .1;
+export let soft = (x, z) => { const a = abs(z - centre(x)); return (a < DITCH && !(x < -244 && a < DITCH - .1)) || (a > EDGE && !onRamp(x, a)); };
+export let grip = (x, z) => pipe(x, z) ? .09 : soft(x, z) ? LAY.c.land : LAY.c.road;
 
 /* ---- slip roads as paths ------------------------------------------------------------------------------------------- */
 function ramp(kind, dir) {
@@ -122,15 +135,15 @@ function ramp(kind, dir) {
   }
   return { kind, dir, pts, len: pts.length - 1, x: XO + sx * R0 };
 }
-export const RAMPS = [ramp('exit', 1), ramp('entry', 1), ramp('exit', -1), ramp('entry', -1)];
+export let RAMPS = [ramp('exit', 1), ramp('entry', 1), ramp('exit', -1), ramp('entry', -1)];
 
 /* ---- what stands beside the road --------------------------------------------------------------------------------------- */
-export const GANTRY = [
+export let GANTRY = [
   { x: -170, dir: 1, text: ['Lesser Hartley', 'Deductible Heights', 'Airport'], exit: '14' },
   { x: 40, dir: 1, text: ['Exit 15 Premium Street', 'Lesser Hartley', 'Airport'], exit: '15' },
   { x: 470, dir: -1, text: ['Exit 15 Premium Street', 'Port Indemnity', 'Mount Excess'], exit: '15' },
   { x: -80, dir: -1, text: ['Port Indemnity', 'Mount Excess', 'Clause Valley'], exit: '14' }];
-export const STATICS = [];
+export let STATICS = [];
 const put = (kind, x, d, y, h, o = {}) => STATICS.push({ kind, x, z: centre(x) + d, y, h, yaw: -Math.atan(slope(x)), hold: Infinity, mass: 0, ...o });
 for (const s of [-1, 1]) put('pier', XO + 3.6 * s, 0, 2, [.55, 4.2, .55]);
 for (const e of [-1, 1]) for (const s of [-1, 1]) put('pier', XO + 3.6 * s, e * 30.4, 2.5, [.5, 3.6, .5]);
@@ -153,3 +166,13 @@ for (const Z of ZONES) if (Z.wall) for (let x = Z.a + 2; x < Z.b - 1; x += 4) fo
   const z = centre(x) + s * WALL;
   put('wall', x, s * WALL, height(x, z) + 1.55, [1.97, 1.62, .1], { hold: 15000, mass: 1050 });
 }
+
+/* ---- one map or the other ------------------------------------------------------------------------------------------------ */
+export let along = x => x, across = (x, z) => z - centre(x), dirAt = s => Math.atan(slope(s)), spot = (s, d, o = [0, 0, 0]) => { o[0] = s; o[2] = centre(s) + d; o[1] = height(s, o[2]); return o; };
+const FLAT = { LANES, END, DITCH, INNER, OUTER, EDGE, WALL, centre, slope, height, normal, pipe, soft, grip, RAMPS, GANTRY, STATICS, along, across, dirAt, spot }, nowhere = () => NaN;
+export function setMap(k) {
+  if (k !== 'hill') k = 'flat'; if (LAY.map === k) return; LAY.map = k; LAY.hill = k === 'hill'; const M = LAY.hill ? { ...HILL, DITCH: 0, WALL: 1e9, RAMPS: [], STATICS: HILL.statics(), centre: nowhere, slope: nowhere } : FLAT;
+  ({ LANES, END, DITCH, INNER, OUTER, EDGE, WALL, centre, slope, height, normal, pipe, soft, grip, RAMPS, GANTRY, STATICS, along, across, dirAt, spot } = M);
+}
+/* how many things stand beside the road of a map, for whoever has to check a file made there */
+export const standing = k => k === 'hill' ? HILL.statics().length : FLAT.STATICS.length;
