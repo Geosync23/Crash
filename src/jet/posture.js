@@ -11,7 +11,7 @@
 import { TYPES } from './debris.js';
 const { min, max, abs, sqrt, hypot, sin, cos, exp, floor } = Math, clamp = (x, a, b) => x < a ? a : x > b ? b : x, hash = n => { const x = sin(n * 91.7 + 47.3) * 43758.5453; return x - floor(x); };
 const REACH = 1.05, AWAKE = 17, OUT = 1.6, MOST = 620, SEATS = /^(seat|sofa|vseat|cseat|row3|bench|seat2|pax)/, HANDLE = /^(yoke|stick)$/, FOLK = /^[hw]\d+-/;
-const LIM = { he: .62, ua: 2.2, fa: 1.35, th: .75, sh: 1.05 }, SIZE = { he: .11, ua: .05, fa: .035, th: .075, sh: .03 }; /* how far a joint turns away from sitting; how thick the end of the limb is */
+const LIM = { he: .85, ua: 2.2, fa: 1.35, th: .75, sh: 1.05 }, SIZE = { he: .11, ua: .05, fa: .035, th: .075, sh: .03 }; /* how far a joint turns away from sitting; how thick the end of the limb is */
 /* v turned by q into o */
 const turn = (q, x, y, z, o) => { const a = 2 * (q[1] * z - q[2] * y), b = 2 * (q[2] * x - q[0] * z), c = 2 * (q[0] * y - q[1] * x), w = q[3]; o[0] = x + w * a + q[1] * c - q[2] * b; o[1] = y + w * b + q[2] * a - q[0] * c; o[2] = z + w * c + q[0] * b - q[1] * a; return o; };
 const mul = (a, b, o) => { const x = a[0], y = a[1], z = a[2], w = a[3], i = b[0], j = b[1], k = b[2], l = b[3]; o[0] = w * i + x * l + y * k - z * j; o[1] = w * j - x * k + y * l + z * i; o[2] = w * k + x * j - y * i + z * l; o[3] = w * l - x * i - y * j - z * k; return o; };

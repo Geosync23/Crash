@@ -64,6 +64,7 @@ Two classes are called `World`. The one in `src/physics.js` is the cars' soft-bo
 | `src/jet/fast.js`, `arena.js`, `tumble.js` | Compiled physics with vector instructions, the memory it shares, loose cargo in it |
 | `src/jet/herd.js`, `lean.js` | Fewer triangles on a phone: things aboard and the rescue; skin and small pieces of the aircraft |
 | `src/jet/debris.js`, `people.js`, `walls.js` | Loose pieces, cargo, passengers, and what keeps them inside |
+| `src/jet/posture.js`, `triage.js`, `cabin-crew.js`, `seats.js` | Limbs of whoever is strapped in, everybody's health, bracing, who is flying |
 | `src/people/figure.js`, `crowd.js`, `idle.js` | What people look like, their levels of detail in trains, heads that turn |
 | `src/jet/rub.js` | Contact between pieces of one aircraft in the air |
 | `src/jet/charge.js` | Cargo charges |
