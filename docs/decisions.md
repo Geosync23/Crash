@@ -79,3 +79,4 @@ Everything was built and judged with software rendering: pictures, stepping by h
 - A test's own limits can look like failures of the game (time-outs reported as misses, heights measured from the valley floor).
 - Look at the picture. Numbers were fine while a camera stared at a wall, a panel covered a button, or an old frame was photographed.
 - Many crashes, not one: soak tests of 50 random crashes per vehicle found what single runs never showed.
+- **Main menu as a gallery** (0.29). Its own small files instead of the modes' code, because the menu has to be there in a second and a mode takes ten. Baked with the game's own shaders so that liveries never have to be painted twice.

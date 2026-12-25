@@ -72,6 +72,7 @@ Two classes are called `World`. The one in `src/physics.js` is the cars' soft-bo
 | `src/jet/evac.js`, `ways-out.js`, `hull-check.js`, `stewards.js`, `gather.js` | The people aboard after a crash: where the exits are, who opens them, how they leave, where they gather |
 | `src/jet/tape.js`, `tape-file.js` | Recorder, replay files, library |
 | `src/jet/cams.js`, `sight.js`, `follow.js` | Camera styles, line of sight, which piece to follow |
+| `src/ui/home.js`, `hall.js`, `hall/` | The main menu: a gallery with the vehicles in pieces; made by `docs/tools/hang.mjs` |
 | `src/ui/bar.js`, `panel.js` | The controls of all modes: bar, trays, menu, replay bar, keys; see [interface.md](interface.md) |
 | `src/car-mishaps.js` | Failures and touch tools of the cars |
 | `src/jet/stick.js`, `touch.js`, `tune.js` | Flying controls, touch damage, physics settings |
