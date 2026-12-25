@@ -6,12 +6,22 @@ const progress = (f, m) => { $('prog').style.width = f * 100 + '%'; if (m) $('ms
 let now = null, busy = false;
 // jet, a320 and dolphin share one flight simulator and differ by the aircraft it loads
 const AIR = { jet: 'light', a320: 'a320', dolphin: 'dolphin' };
+/* A part of the game did not arrive: a gap in the connection, or a new version was put up at this very moment. A module that has failed once stays failed
+   in this page, so it is started over, by itself up to three times; then the person is asked. */
+const tries = n => { try { if (n === undefined) return +sessionStorage.getItem('tl-tries') || 0; n ? sessionStorage.setItem('tl-tries', n) : sessionStorage.removeItem('tl-tries'); } catch { } return 3; };
+const restart = want => location.replace(location.pathname + '?app=' + want + (q.has('q') ? '&q=' + q.get('q') : ''));
+function stuck(want, e) {
+  const net = /import|fetch|module|network|load/i.test(String(e?.message || e)) || !navigator.onLine, n = tries(), L = $('load');
+  if (net && n < 3 && !q.has('manual')) { tries(n + 1); $('msg').textContent = 'A part went missing on the way. Trying again.'; setTimeout(() => restart(want), 900 + n * 1800); return; }
+  $('msg').textContent = net ? 'A part of the game did not arrive. Please check the connection.' : 'This could not start here. If other apps are open, closing some may help.'; tries(0);
+  const box = document.createElement('div'); box.className = 'again'; for (const [t, f] of [['Try again', () => restart(want)], ['Main menu', () => location.replace(location.pathname)]]) { const b = document.createElement('button'); b.textContent = t; b.addEventListener('click', f); box.append(b); } L.querySelector('.again')?.remove(); L.append(box);
+}
 async function open(want) {
   const name = AIR[want] ? 'jet' : want; if (busy || now === want) return;
   /* Downtown and the flying maps share one set of land: whoever comes second starts the page over */ const town = () => { try { return JSON.parse(localStorage.getItem('tl.place')) === 'town'; } catch { return false; } }; if (name !== 'cars' && loaded.cars?.inTown() || name === 'cars' && !loaded.cars?.inTown() && (loaded.jet || loaded.ship || loaded.train) && town()) { busy = true; $('load').hidden = false; await progress(.02, 'Changing the scenery'); try { localStorage.setItem('tl-app', want); } catch { } location.replace(location.pathname + '?app=' + want + (q.has('manual') ? '&manual' : '') + (q.has('q') ? '&q=' + q.get('q') : '')); return; }
   busy = true; if (name !== 'cars') window.tlLand = true; document.body.dataset.app = name; for (const b of document.querySelectorAll('[data-app-go]')) b.setAttribute('aria-pressed', b.dataset.appGo === want); try { localStorage.setItem('tl-app', want); } catch { }
   for (const k in loaded) loaded[k].active(k === name);
-  if (!loaded[name]) { $('load').hidden = false; await progress(.02, name === 'jet' ? 'Preparing the aircraft' : name === 'ship' ? 'Casting off' : name === 'road' ? 'Joining the highway' : name === 'train' ? 'Opening the depot' : 'Opening the test hall'); try { const m = await (name === 'jet' ? import('./jet/main.js') : name === 'ship' ? import('./ship/main.js') : name === 'road' ? import('./road/main.js') : name === 'train' ? import('./train/main.js') : import('./main.js')); await m.boot(progress, AIR[want]); loaded[name] = m; $('load').hidden = true; } catch (e) { console.error(e); $('msg').textContent = 'This could not start. It needs WebGL 2 and a connection to load its 3D library.'; busy = false; return; } }
+  if (!loaded[name]) { $('load').hidden = false; await progress(.02, name === 'jet' ? 'Preparing the aircraft' : name === 'ship' ? 'Casting off' : name === 'road' ? 'Joining the highway' : name === 'train' ? 'Opening the depot' : 'Opening the test hall'); try { const m = await (name === 'jet' ? import('./jet/main.js') : name === 'ship' ? import('./ship/main.js') : name === 'road' ? import('./road/main.js') : name === 'train' ? import('./train/main.js') : import('./main.js')); await m.boot(progress, AIR[want]); loaded[name] = m; tries(0); $('load').hidden = true; } catch (e) { console.error(e); stuck(want, e); return; } }
   else if (name === 'jet') { $('load').hidden = false; await progress(.3, 'Rolling out the ' + document.querySelector(`[data-app-go="${want}"]`).textContent); try { await loaded.jet.pick(AIR[want]); } catch (e) { console.error(e); } $('load').hidden = true; }
   now = want; busy = false;
 }

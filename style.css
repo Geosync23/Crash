@@ -7,6 +7,7 @@ button{font:inherit;font-weight:600;color:inherit;background:none;border:0;paddi
 button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}button:disabled{opacity:.35;cursor:default}
 #load{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:start;gap:10px;padding:24px;background:#090707;color:#fff;font-family:Ysabeau,Optima,Candara,sans-serif}
 #load h1{margin:0;font-size:clamp(44px,9vw,84px);line-height:1;font-weight:560;letter-spacing:-.012em}#load p{margin:0;font-size:19px;font-weight:560}
+#load .again{display:flex;gap:10px;margin-top:16px}#load .again button{min-height:52px;padding:0 22px;background:#fff;color:#1d1418;border-radius:0;font-size:20px;font-weight:700}#load .again button+button{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}
 /* on the heap under the wires of the main menu */
 .heap #load{background:none;place-content:end stretch;justify-items:stretch;padding:24px 22px max(34px,env(safe-area-inset-bottom))}.heap #load h1{display:none}.first #load>*{visibility:hidden}.heap #load .track{width:100%}
 .track{width:min(420px,80vw);height:2px;background:#fff4}#prog{height:100%;width:0;background:#fff}
@@ -68,3 +69,4 @@ body{-webkit-user-select:none;user-select:none}
 .rudder span{display:none}.rudder::before,.rudder::after{position:absolute;font-size:14px;opacity:.7}.rudder::before{content:"\25C2";left:12px}.rudder::after{content:"\25B8";right:12px}
 .replaying .fly,.side-open .fly{display:none!important}
 .flying .ui>.note{bottom:calc(var(--dk) + 260px)}@media(max-height:500px){.flying .ui>.note{bottom:calc(var(--dk) + 170px)}.flying .ui .tally{display:flex;gap:18px;align-items:baseline;width:auto;white-space:nowrap}.flying .ui :is(.tally>span,.tally dl div:nth-child(n+3)){display:none}.flying .ui .tally dl{display:flex;gap:16px}.flying .ui .crew{max-width:none}}
+#readout{position:fixed;right:max(8px,env(safe-area-inset-right));top:calc(112px + env(safe-area-inset-top));z-index:3;padding:3px 7px;border-radius:3px;background:#0f1a1ecc;color:#fff;font:600 12px/1.3 Archivo,system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:normal;word-spacing:2px;pointer-events:none}@media (orientation:portrait){#readout{top:calc(246px + env(safe-area-inset-top));white-space:pre-line}}
