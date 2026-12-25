@@ -35,7 +35,7 @@ After a crash with a rescue, *Claim form* is a button next to *Fly again* and *W
 
 The Rescue camera has three views: Crews (goes by itself to whatever is happening), Press line, Investigators.
 
-In Free, a double tap glides to a spot on the ground. In inside views, dragging turns the head. While a director or style is at work, a drag turns the picture and pinch or wheel zooms, until the next cut.
+In Free, one finger turns, two fingers move the view sideways and up and down (kept as an offset while tracking), pinching zooms, a double tap glides to a spot on the ground. In inside views, dragging turns the head. While a director or style is at work, a drag turns the picture and pinch or wheel zooms, until the next cut.
 
 ### Touch mode
 

@@ -10,6 +10,7 @@ import { CARS } from './garage.js';
 import { Car, template, PART_INFO } from './car.js';
 import { Stage, CarView } from './view.js';
 import { Sparks, Smoke, GlassSet, Chunks, TriGrid } from './fx.js';
+import { Pacer, LONG, ASKED, rateText } from './pace.js';
 
 const $ = id => document.getElementById(id), rr = (a, b) => a + (b - a) * Math.random(), clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t;
 const money = n => '$' + Math.round(n).toLocaleString('en-US'), D = Math.PI / 180, MPH = 2.23694, KPH = 3.6;
@@ -206,8 +207,8 @@ function shakes(C, rt, sway) {
 // ---- main loop -------------------------------------------------------------
 let last = 0, slow = 0; const app = { on: true };
 export function active(on) { app.on = on; if (on && stage) stage.resize(); }
-const clock = new Clock(); function frame(now) {
-  requestAnimationFrame(frame); if (!app.on || G.moving) { last = now; return; } const rt = Math.min(.05, (now - last) / 1000 || .016); last = now; tick(clock.even(rt)); auto(rt);
+const clock = new Clock(), pacer = new Pacer(); function frame(now) {
+  requestAnimationFrame(frame); if (!app.on || G.moving) { last = now; return; } const most = G.tsUser === 'auto' ? LONG : ASKED, rt = Math.min(most, (now - last) / 1000 || .016); last = now; tick(clock.even(rt, most)); auto(rt);
 }
 function auto(rt) { // drop render resolution if the machine cannot keep up
   if (G.locked) return; slow = lerp(slow, rt > .024 ? 1 : 0, .02); if (slow > .75 && stage.quality > .5) { stage.quality -= .2; slow = 0; stage.resize(); if (stage.quality < .65) stage.mirrorOn = false; }
@@ -216,9 +217,9 @@ export function tick(rt) {
   G.real += rt; let steps = 0, st = 0;
   if (rep.on) { G.snap = rep.want !== undefined; st = rep.play(rt); }
   else if (G.mode === 'run') {
-    G.ts = lerp(G.ts, timeScale(), G.first < 0 && G.near ? 1 : 1 - Math.exp(-rt * 14)); const want = timeScale(); if (G.tsUser === '0') G.ts = 0; else if (Math.abs(G.ts - want) < want * .03) G.ts = want; /* a device that cannot keep up runs evenly slower, not in jerks */ const pace = G.locked || !G.stepMs ? 1 : Math.min(1, 20 / Math.max(.01, rt * G.ts / H * G.stepMs)); G.pace = G.locked ? 1 : lerp(G.pace ?? 1, pace, pace < (G.pace ?? 1) ? .35 : .08); const acc0 = G.acc; G.acc += rt * G.ts * G.pace; if (W.tick % 4 === 0) W.fine = G.ts < .3; const t0 = performance.now(), lim = G.locked ? 1e9 : 26;
-    while (G.acc >= H) { G.acc -= H; if (G.still > 1.2) W.idle(); else W.step(); steps++; if (W.tick % 12 === 0) monitor(12 * H); if (W.broken.length) { for (const i of W.broken) onBreak(i); W.broken.length = 0; } rep.tick(); if (!G.near && G.first < 0) { if (W.pn > 0 || G.town && (W.tick & 7) === 0 && street.near(W) || W.statics.some(s => !s.ramp ? W.parts.some(q => !q.dummy && q.box[3] > s.box[0] && q.box[0] < s.box[3] && q.box[5] > s.box[2] && q.box[2] < s.box[5] && q.box[1] < s.box[4]) : false)) { G.near = true; if (G.tsUser === 'auto') { G.acc = 0; break; } } } if ((steps & 3) === 0 && performance.now() - t0 > lim) { G.acc = 0; break; } }
-    if (steps > 3) G.stepMs = lerp(G.stepMs || 0, (performance.now() - t0) / steps, .25); if (G.town) street.step(steps * H); st = Math.max(0, steps * H + G.acc - acc0); if (G.first >= 0 && W.time > G.first + 1 && G.cars.every(q => Math.hypot(...q.vel()) < .35) && !(G.town && !street.resting && W.time < G.first + 25)) { G.still += st; W.calm = G.still > .35; } else if (G.still < 1.2) { G.still = 0; W.calm = false; }
+    G.ts = lerp(G.ts, timeScale(), G.first < 0 && G.near ? 1 : 1 - Math.exp(-rt * 14)); const want = timeScale(); if (G.tsUser === '0') G.ts = 0; else if (Math.abs(G.ts - want) < want * .03) G.ts = want; pacer.free = !!G.locked; const acc0 = G.acc; G.acc += pacer.next(rt, G.ts, H, G.tsUser !== 'auto'); if (W.tick % 4 === 0) W.fine = G.ts < .3; const t0 = performance.now();
+    while (G.acc >= H) { G.acc -= H; if (G.still > 1.2) W.idle(); else W.step(); steps++; if (W.tick % 12 === 0) monitor(12 * H); if (W.broken.length) { for (const i of W.broken) onBreak(i); W.broken.length = 0; } rep.tick(); if (!G.near && G.first < 0) { if (W.pn > 0 || G.town && (W.tick & 7) === 0 && street.near(W) || W.statics.some(s => !s.ramp ? W.parts.some(q => !q.dummy && q.box[3] > s.box[0] && q.box[0] < s.box[3] && q.box[5] > s.box[2] && q.box[2] < s.box[5] && q.box[1] < s.box[4]) : false)) { G.near = true; if (G.tsUser === 'auto') { G.acc = 0; break; } } } if ((steps & 3) === 0 && pacer.over(t0)) { G.acc %= H; break; } }
+    pacer.done(steps, performance.now() - t0); if (G.town) street.step(steps * H); st = Math.max(0, steps * H + G.acc - acc0); if (G.first >= 0 && W.time > G.first + 1 && G.cars.every(q => Math.hypot(...q.vel()) < .35) && !(G.town && !street.resting && W.time < G.first + 25)) { G.still += st; W.calm = G.still > .35; } else if (G.still < 1.2) { G.still = 0; W.calm = false; }
     if (G.first >= 0) for (const q of G.cars) if (q.hitAt >= 0) { inspect(q); if (q.bags) q.bags += st; }
   }
   if (G.shards) { if (rep.frags(W.time, true)) G.shards = false; }
@@ -271,7 +272,7 @@ function inspector() {
 let noteT; function note(s) { const n = $('note'); n.textContent = s; n.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => n.hidden = true, 3200); }
 function feed(name, price) { const f = $('feed'), e = document.createElement('li'); e.innerHTML = `<span>${esc(name)}</span><b>${price ? money(price) : 'n/a'}</b>`; f.prepend(e); while (f.children.length > 6) f.lastChild.remove(); }
 function cost(q) { let s = 0, n = 0; const T = q.T; for (let i = q.n0; i < q.n0 + T.bodyN; i++) { s += Math.min(1, W.dmg[i]); n++; } q.crumple = s / n; return Math.min(q.d.price * 1.6, q.d.price * Math.min(1, q.crumple * 2.1) + q.claims.reduce((a, b) => a + b[1], 0)); }
-const rate = () => G.tsUser === '0' ? 'Paused' : G.ts > .97 ? 'Real time' : `1/${Math.round(1 / Math.max(G.ts, .0025))} speed`;
+const rate = () => G.tsUser === '0' ? 'Paused' : rateText(G.ts, rep.on ? 1 : pacer.k) || `1/${Math.round(1 / Math.max(G.ts, .0025))} speed`;
 // ---- replay deck -----------------------------------------------------------
 function reel() {
   const s = rep.stat, t = rep.t - Math.max(0, rep.firstT); $('sum').textContent = money(s.total); $('pg').textContent = s.peak.toFixed(0) + ' g'; $('kj').textContent = Math.round(s.bent).toLocaleString('en-US') + ' kJ'; $('gl').textContent = Math.round(s.glass).toLocaleString('en-US'); $('rate').textContent = rate();
