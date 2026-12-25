@@ -45,7 +45,7 @@ export function think(S, i, dt) {
   if (D.halt) { S.acc[i] = -9.5; return; }
   if (S.slicks.length && S.mode[i] === 1) { /* something on the road: ice, fuel, a ball pit */
     const x = S.P[i * 3], z = S.P[i * 3 + 2]; for (const q of S.slicks) if (D.slid !== q && (LAY.hill ? HS.inSlick(q, x, z) : abs(x - q.x) < q.rx && abs(z - q.z) < q.rz + .6)) { D.slid = q; if (r() < (q.kind === 'ice' ? .85 : .6)) act(S, i, r() < .4 ? 'lockup' : r() < .6 ? 'swerve' : 'brake'); break; } }
-  if (D.touches && t > D.till && S.mode[i] === 2) { S.acc[i] = -3.6; return; }
+  if (D.touches && t > D.till && S.mode[i] === 2 && !(LAY.hill && D.noBrakes)) { S.acc[i] = -3.6; return; }
   const C = S.cond, v0 = S.limit * D.fast * S.kindFast[i] * C.pace * S.slow(i), hot = S.hotFor(i);
   /* eyes: the road ahead is only sampled now and then; in between the driver carries on with the last picture */
   if (D.asleep) { D.gap = 1e3; D.vl = v; }
@@ -73,7 +73,7 @@ const flee = (S, i, s, m) => { if (LAY.hill) return HS.flee(S, i, s, m); const d
 /* what the feet do during an act */
 const ACT = {
   brake: (S, i, D, a, need) => -clamp(need * 1.25, 4.5, 8.6), lockup: () => -9.5, dodge: (S, i, D, a, need) => -clamp(need * .6, 1, 5), swerve: () => -4.5,
-  freeze: () => 0, gas: () => 3.4, hold: (S, i, D) => D.foot, over: () => -2.5, stop: () => -4, leap: () => 1.6 };
+  freeze: () => 0, gas: () => 3.4, hold: (S, i, D) => D.foot, over: () => -2.5, stop: () => -4, leap: () => 2.8 };
 export function act(S, i, name, secs) {
   const D = S.dr[i], r = S.r, t = S.time; D.act = name; D.lag = .14; D.gain = 1; D.kick = 0;
   if (name === 'dodge') { const q = S.escape(i, true); if (q) { S.aim[i] = q; D.till = t + 1.8; } else { D.act = 'brake'; D.till = t + 1.2; } }

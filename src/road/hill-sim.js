@@ -17,7 +17,7 @@ const load = (S, i) => S.mass[i] + (S.tow[i] >= 0 ? S.mass[S.tow[i]] : 0);
 
 export function pace(S, i) {
   const D = S.dr[i], up = S.dir[i] > 0, s = S.mx[i], base = S.limit * (D?.fast ?? 1) * S.kindFast[i] * S.cond.pace, k = clamp(Math.round(s + MID), 0, N); let v = VMAX[up ? 0 : 1][k] * (.86 + .14 * (D?.fast ?? 1)) * sqrt(S.cond.road / .88);
-  if (S.mass[i] > 6000 || S.tow[i] >= 0) { const m = load(S, i), g = gradeAt(s); v = up ? min(v * .95, clamp(2.9e5 / (m * G * (g + .012)), 9, 40)) : min(v * .93, m > 9000 ? 15.5 : 40); }
+  if (S.mass[i] > 6000 || S.tow[i] >= 0) { const m = load(S, i), g = gradeAt(s); v = up ? min(v * .95, clamp(3.6e5 / (m * G * (g + .012)), 10, 40)) : min(v * .93, m > 9000 ? 18.5 : 40); }
   return base > v ? v / base : 1;
 }
 export const gain = (S, i, m) => m / max(.3, 1 - bendAt(S.mx[i]) * S.side[i] * S.lat[i]);
@@ -39,11 +39,15 @@ export function foot(S, i, T, acc) {
   if (T >= 0) return min(0, acc + min(0, up)); if (acc < -6) return acc; const t = S.tow[i]; return acc + up * (up > 0 && t >= 0 ? 1 + S.mass[t] / S.mass[i] : 1);
 }
 export function runaway(S, i, D) {
-  if (S.dir[i] > 0) return false; const s = S.mx[i], v = S.spd[i], t = S.time, u = rampU(s), g = S.lead.gap[i], heavy = load(S, i) > 3000; S.acc[i] = S.mode[i] === LANE ? G * gradeAt(s) * .92 - v * v * 3e-4 : 0;
-  if (D.ramp === undefined && u > -.6 && u < 0) { D.ramp = S.side[i] === RAMP.side && S.r() < (heavy ? .55 : .3); if (D.ramp && S.lat[i] < laneD(LANES - 1) - 1 && S.room(i, laneD(LANES - 1), 2, 2)) S.aim[i] = laneD(LANES - 1); }
+  if (S.dir[i] > 0) return false; const s = S.mx[i], v = S.spd[i], t = S.time, u = rampU(s), g = S.lead.gap[i], close = v - S.lead.v[i], heavy = load(S, i) > 3000, body = S.mode[i] !== LANE;
+  /* the hill pulls, and the foot has found the other pedal; once off the road only the hill is left */
+  const push = v < 27 && abs(S.sd(i)) < EDGE + 2 ? 1.15 : 0; S.acc[i] = body ? push : G * gradeAt(s) * .92 - v * v * 3e-4 + push;
+  if (D.ramp === undefined && u > -.6 && u < 0) { D.ramp = S.side[i] === RAMP.side && S.r() < (heavy ? .4 : .3); if (D.ramp && S.lat[i] < laneD(LANES - 1) - 1 && S.room(i, laneD(LANES - 1), 2, 2)) S.aim[i] = laneD(LANES - 1); }
   if (D.ramp && u > -.02 && u < 1) { S.promote(i, 'ramp'); S.aim[i] = rampD(min(1, u + .05)) + min(3.5, u * 30); D.act = ''; D.till = 0; return true; }
-  if (S.mode[i] === LANE && v * v * abs(bendAt(s)) > .6 * G * S.cond.road) S.promote(i, 'bend');
-  if (t > D.till && g < max(7, v * .9)) { const l = S.lat[i] > laneD(0) + 1.8 ? 0 : LANES - 1, d = laneD(l); D.till = t + 1.1; D.act = ''; if (S.room(i, d, 5, 2)) S.aim[i] = d; else if (S.r() < .6) { S.aim[i] = -laneD(0) + (S.r() - .5); D.till = t + 2; S.promote(i, 'swerve'); } else S.aim[i] = OUTER + 1.2; }
+  if (!body && v * v * abs(bendAt(s)) > .5 * G * S.cond.road) S.promote(i, 'bend');
+  /* past whoever is in the way while there is room, now and then against the traffic; otherwise straight on */
+  if (t > D.till && close > 1 && g < 60 && g / close < 3) { const l = S.lat[i] > laneD(0) + 1.8 ? 0 : LANES - 1, d = laneD(l); D.till = t + 1.4; D.act = ''; if (S.room(i, d, 4, 1)) S.aim[i] = d; else if (l === LANES - 1 && S.r() < .3) { S.aim[i] = -laneD(0) + (S.r() - .5); D.till = t + 2.4; S.promote(i, 'swerve'); } else if (S.aim[i] < 0) S.aim[i] = laneD(0); }
+  else if (t > D.till && S.aim[i] < 0) S.aim[i] = laneD(0);
   return true;
 }
 /* what the front wheels have to do for the bend itself; the rest of steer() only corrects */
