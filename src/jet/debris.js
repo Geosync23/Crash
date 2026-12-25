@@ -4,6 +4,7 @@ import { populate, joints, hang } from './people.js';
 import { Walls } from './walls.js';
 import { room } from './arena.js';
 import { crumbler } from './fast.js';
+import { tumbler } from './tumble.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TOWN } from './town-shade.js';
@@ -134,6 +135,7 @@ export class Cargo {
   step(dt, at = 0, of = 1) {
     if (this.sleepers?.length && at === 0) this.stirUp(3);
     this.belts(dt, at, of); const walls = this.walls ||= new Walls(this.S, this.J); if (at === 0) walls.begin(dt * of, this.items, (c, P, moved) => { if (P) { this.ride(c, P); walls.home(c); } if (moved && c.person) for (const q of c.person.parts) if (q.up) hang(q); });
+    if (this.swift === undefined) this.swift = tumbler(this); if (this.swift?.step(dt, at, of)) { if (at === of - 1) walls.end(dt * of, this.items); return; }
     const { S, g } = this, { p: P, v: V } = S, C = 1 / S.cell; let awake = 0;
     for (const c of this.items) {
       if (!c.on || c.asleep) continue; awake++; const { p, v, w, q, h } = c; v[1] -= 9.81 * this.grav * dt; const sp = Math.hypot(...v), dr = 1 / (1 + dt * .006 * sp); for (let k = 0; k < 3; k++) { v[k] *= dr; p[k] += v[k] * dt; }
