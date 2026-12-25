@@ -37,7 +37,7 @@ const I = {
 };
 export const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 export const SPEEDS = [['auto', 'Auto'], ['1', '1x'], ['0.25', '1/4'], ['0.05', '1/20'], ['0.01', '1/100'], ['0.0025', '1/400']], MOST = 12;
-const ORDER = ['start', 'fail', 'air', 'touch', 'replays', 'physics', 'gfx', 'look', 'help'], esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), small = () => innerWidth < 700 || innerHeight < 500;
+const ORDER = ['start', 'fail', 'air', 'touch', 'replays', 'physics', 'gfx', 'sound', 'look', 'help'], esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), small = () => innerWidth < 700 || innerHeight < 500;
 /* what is open is the same in all modes and is remembered */
 const kept = (() => { try { return JSON.parse(localStorage.getItem('tl-trays')) || { fail: true }; } catch { return { fail: true }; } })(), BARS = [];
 const keep = () => { try { localStorage.setItem('tl-trays', JSON.stringify(kept)); } catch { } };
