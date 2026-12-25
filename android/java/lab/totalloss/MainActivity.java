@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
   }
 
   void open() {
-    web = new WebView(this); web.setBackgroundColor(Color.rgb(11, 26, 29)); web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+    web = new WebView(this); web.setBackgroundColor(Color.rgb(9, 7, 7)); web.setOverScrollMode(View.OVER_SCROLL_NEVER);
     WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100); s.setSupportZoom(false); s.setUseWideViewPort(true);
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { if (HOST.equals(r.getUrl().getHost())) return asset(r.getUrl().getPath()); String k = r.getUrl().getScheme(); /* the game is all aboard: nothing is ever fetched from outside */ return "http".equals(k) || "https".equals(k) ? new WebResourceResponse("text/plain", "utf-8", 403, "Offline", new java.util.HashMap<String, String>(), new java.io.ByteArrayInputStream(new byte[0])) : null; }

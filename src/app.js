@@ -34,4 +34,5 @@ const home = new Home({
   } });
 if (location.hostname === 'localhost') window.__home = home; /* for the tests */
 document.addEventListener('tl-home', () => home.o.ask());
+document.body.classList.remove('first');
 if (q.has('app') || q.has('manual')) { open(q.get('app') || 'jet').then(() => { if (!q.has('manual')) try { history.replaceState(null, '', location.pathname + (q.has('q') ? '?q=' + q.get('q') : '')); } catch { } }); /* opened again, the menu comes first */ } else { document.body.dataset.app = ''; $('load').hidden = true; home.open(); }
