@@ -184,7 +184,7 @@ export class Ocean {
   snapshot() { return this.patch.snapshot(); } restore(a, b, f) { this.patch.restore(a, b, f); }
   // for a device that is struggling: shorter reflections, no glitter, shadows on every second picture
   /* graphics settings: how far the water looks for something to mirror. 0 only the sky, 1 as light(), 2 as built, 3 the finest */
-  shine(n) { const D = this.mesh.material.defines, Q = this.Q, [s, g] = n < 1 ? [0, '1.7'] : n < 2 ? [6, '1.7'] : n < 3 ? [Q.ssr, Q.ssr > 20 ? '1.16' : '1.42'] : [28, '1.16']; if (this.lit && n >= 2 || D.SSR === s && D.SSRG === g) return; D.SSR = s; D.SSRG = g; this.mesh.material.needsUpdate = true; }
+  shine(n, chosen) { const D = this.mesh.material.defines; if (chosen && this.lit) { this.lit = this.half2 = false; D.SPARK = this.q > .5 ? 1 : 0; D.SSR = -1; } const Q = this.Q, [s, g] = n < 1 ? [0, '1.7'] : n < 2 ? [6, '1.7'] : n < 3 ? [Q.ssr, Q.ssr > 20 ? '1.16' : '1.42'] : [28, '1.16']; if (this.lit && n >= 2 || D.SSR === s && D.SSRG === g) return; D.SSR = s; D.SSRG = g; this.mesh.material.needsUpdate = true; }
   light() { if (this.lit) return; this.lit = true; const m = this.mesh.material; m.defines.SSR = 6; m.defines.SSRG = '1.7'; m.defines.SPARK = 0; m.needsUpdate = true; this.half2 = true; }
   dispose() { this.sky.dispose(); for (const t of [this.A, ...this.B, ...this.F, this.voidRT, this.tC, this.tW, this.rip]) t.dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }

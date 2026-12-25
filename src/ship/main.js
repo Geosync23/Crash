@@ -66,7 +66,7 @@ async function stage(cv, progress) {
   controls = yaxis(new OrbitControls(camera, cv)); controls.enableDamping = true; controls.minDistance = 4; controls.maxDistance = 320; controls.enabled = false; controls.addEventListener('start', () => { if (G.phase === 'setup') { G.grab = true; return; } if (!freeCam() && !cams.seat()) setCam('orbit'); });
   let look0 = null; cv.addEventListener('pointerdown', e => { if (cams.seat()) look0 = [e.clientX, e.clientY]; }, true); addEventListener('pointermove', e => { if (!look0 || !cams.seat()) return; seat.yaw = clamp(seat.yaw + (e.clientX - look0[0]) * .004, -3, 3); seat.pitch = clamp(seat.pitch + turn(e.clientY - look0[1]) * .004, -1.2, 1.2); look0 = [e.clientX, e.clientY]; }); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { look0 = null; });
 }
-function graphics(C, v) { O.shine(v.water); tend.things = v.objects; thick.k = v.thick; }
+function graphics(C, v) { const own = C?.has('water') || C?.has('res'); O.shine(v.water, own); if (own) view.shadows(); tend.things = v.objects; thick.k = v.thick; }
 function resize() { view.size(); }
 const SIZE = { pinnacle: 62, tabular: 66, dome: 52 }, ICE0 = { size: 0, far: 8, up: 50, jag: 10, hard: 0 }; /* dials as shipped: size 4^(n/10) times, seconds to the ice, share above water, roughness in tenths, strength 16^(n/10) times */
 G.ice = { ...ICE0, ...store.get('ice', {}) }; const fresh = () => { G.ib = { r: rr(.9, 1.12), seed: 1 + R() * 40 | 0, ice: 1 + R() * 99 | 0, scene: 1 + R() * 50 | 0, yaw: rr(0, 6.28) }; }, away = v => Math.max(10, v * G.ice.far);

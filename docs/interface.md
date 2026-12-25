@@ -37,8 +37,10 @@ A place never moves. What a mode does not have just now is grey or empty.
 - **Touch**: the tools in a grid and one line about the chosen one. Switched on it stays on while other trays open; Fail or one of the mode's own trays ends it.
 - **After a crash**: *Start over*, *Watch replay*, *Claim form*, in this order.
 - **Replay**: Pause, timeline, time, Mark; marks; steps; then the bar.
-- **Menu**: Flight, Voyage or Test, All failures, Mid-air collision, Touch tools, Replays, Physics, Display, Help. A mode shows the ones it has, always in this order.
+- **Menu**: Flight, Voyage or Test, All failures, Mid-air collision, Touch tools, Replays, Physics, Graphics, Display, Help. A mode shows the ones it has, always in this order.
 - What is open is remembered for all modes together (`tl-trays`).
+
+**Graphics** (`src/gfx.js`) is the same section in every mode, and one set of settings for all of them (`tl-gfx`). On top six presets from *Minimum* to *Maximum*, and *Custom* once a single thing has been changed; below them the groups Picture, Shadows, Effects, World and Post-processing, folded in. A mode shows only what it has. Everything applies at once except *Landscape*, which is built at the start; a button starts the game over with it. *Read-out* shows pictures a second, resolution and the share of the speed that is kept, above the bar on the right. What the settings do: [rendering.md](rendering.md#graphics-settings).
 
 **Planning sheets** (cars, ship) are pink paper with the red start button at the lower right. Only the menu icon is at the top right then.
 

@@ -52,14 +52,14 @@ export class Screen {
   shown(k) { const v = gfx.v; if (k === 'res') return v.res < 90 && v.res * this.k >= (devicePixelRatio || 1) * .97 ? 99 : v.res; if (k === 'aa') return min(v.aa, this.R3.capabilities.maxSamples || 4); return v[k]; }
   /* ---- pace ---- */
   due(now) {
-    const G = this.gaps, gap = now - (this.tick || now); this.tick = now; if (gap > 2 && gap < 60) { G.push(gap); if (G.length >= 90) { const s = G.slice().sort((a, b) => a - b), z = 1000 / s[18], known = [60, 72, 75, 90, 120, 144, 165, 240].find(q => abs(q - z) < q * .06); if (known && known > this.hz) this.hz = known; G.length = 0; } }
+    const G = this.gaps, gap = now - (this.tick || now); this.tick = now; if (gap > 2 && gap < 60) { G.push(gap); if (G.length >= 90) { const s = G.slice().sort((a, b) => a - b), z = 1000 / s[40], known = [60, 72, 75, 90, 120, 144, 165, 240].find(q => abs(q - z) < q * .06); if (known && known > this.hz) this.hz = known; G.length = 0; } }
     const f = gfx.v.fps; if (!f) return true; const step = 1000 / f; if (now < this.next - 4) return false; this.next = max(this.next + step, now - step * .5 + step); if (this.next > now + step * 1.5) this.next = now + step; return true;
   }
   asked(a) { return gfx.v.keep === 'speed' || gfx.v.keep !== 'smooth' && a; }
   most(a) { return this.asked(a) ? ASKED : LONG; }
   keepUp(rt, js = 0) {
     const v = gfx.v; this.count++; this.since += rt; if (this.quiet) return this.read(); let lim = this.share > .76 ? this.fine : this.coarse; if (v.fps) lim = max(lim, 1.25 / v.fps); const busy = js < rt * .6; /* only when the graphics chip is what holds things up: for the sums a coarser picture would be thrown away */
-    this.slow += ((rt > lim && busy ? 1 : 0) - this.slow) * .028; if (v.auto && this.slow > .75) { this.slow = 0; this.easy = 0; if (this.share > v.floor + .01) { if (this.up) { this.wait = min(240, this.wait * 3); this.up = false; } this.share = max(v.floor, this.share - .14); this.size(); this.lower?.(this.share); } else if (this.vol && v.smoke && !this.eased) { this.eased = true; this.smoke(); this.note?.('3D smoke switched off to keep up.'); } }
+    this.slow += ((rt > lim && busy ? 1 : 0) - this.slow) * .028; if (v.auto && this.slow > .75) { this.slow = 0; this.easy = 0; if (this.share > v.floor + .01) { if (this.up) { this.wait = min(240, this.wait * 4); this.up = false; } this.share = max(v.floor, this.share - .14); this.size(); this.lower?.(this.share); } else if (this.vol && v.smoke && !this.eased) { this.eased = true; this.smoke(); this.note?.('3D smoke switched off to keep up.'); } }
     /* room again for a good while: a step sharper; if that was too much, the next attempt comes much later */
     if (v.auto && this.share < 1) { this.easy = rt < lim * .8 ? this.easy + rt : max(0, this.easy - rt * 4); if (this.easy > this.wait) { this.easy = 0; this.up = true; this.share = min(1, this.share + .14); this.size(); } } this.read();
   }
