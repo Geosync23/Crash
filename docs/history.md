@@ -29,6 +29,7 @@ What each version brought. The first commit in this repository's present history
 | 0.31 | Trains go right over: a leaning car's speed becomes roll, couplings let go in a real roll. Highway failure Flip a semi; a trailer that goes over takes its tractor along. |
 | 0.32 | Sound, first in the aircraft: real recordings set off by the physics, also in replays; Sound on or off and loudness in the menu. |
 | 0.33 | Highway: hill road (guardrails, hairpins, a long drop). Sound for trains and highway. Trains really go over now (0.31 had a mistake that kept it from working in the game). |
+| 0.34 | Highway: wilder pileups (drivers careful, normal or reckless), traffic in six notches as a graphics setting, less work for phones; brakes fail on the hill. |
 
 What is being worked on elsewhere is in [roadmap.md](roadmap.md).
 

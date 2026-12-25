@@ -1,6 +1,6 @@
 /* The people at the wheel. Plain data and decisions, no graphics.
 
-     makeDriver(r) -> a driver; r() is the simulation's own random source
+     makeDriver(r, mood) -> a driver; r() is the simulation's own random source, mood one of MOODS in traffic.js
      think(S, i, dt)   one look at the road for vehicle i of the simulation: sets S.acc[i] (m/s2 wanted), S.aim[i] (|d| wanted),
                        and asks S.promote(i, why) for real physics as soon as the manoeuvre gets rough
      touched(S, i, dv) called when vehicle i has been hit: the driver now does something, seldom the right thing
@@ -22,22 +22,25 @@ export const STYLES = [
   ['nervous', .12, 1.15, 1.35, .90, 1.5, [0, 6, 0, 3, 3, 1.2], .25],
   ['weaver', .08, .7, .5, 1.2, 1, [2, 2, 3, 5, 0, .2], .55],
   ['drowsy', .06, 2.6, 1.05, .96, 9, [1, 3, 0, 3, 4, .6], .35]];
-const SUM = STYLES.reduce((a, s) => a + s[1], 0);
 export function pick(weights, r) {
   let s = 0; for (const w of weights) s += w;
   s *= r(); for (let i = 0; i < weights.length; i++) if ((s -= weights[i]) <= 0) return i;
   return weights.length - 1;
 }
-export function makeDriver(r) {
-  let q = r() * SUM, k = 0; while (k < STYLES.length - 1 && (q -= STYLES[k][1]) > 0) k++;
+export function makeDriver(r, M) {
+  let sum = 0; for (let i = 0; i < STYLES.length; i++) sum += STYLES[i][1] * M.share[i];
+  let q = r() * sum, k = 0; while (k < STYLES.length - 1 && (q -= STYLES[k][1] * M.share[k]) > 0) k++;
   const [name, , react, T, fast, lapse, acts, skill] = STYLES[k];
-  return { name, react: react * (.8 + r() * .5), T: T * (.85 + r() * .4), fast: fast * (.94 + r() * .12), lapse, acts, skill,
+  return { name, react: react * (.8 + r() * .5) * M.react, T: T * (.85 + r() * .4) * M.T, fast: fast * (.94 + r() * .12) * M.fast, lapse: lapse * M.lapse, acts: M.well === 1 ? acts : acts.map((w, i) => i === 0 || i === 2 ? w * M.well : w), skill, stop: Infinity,
     abs: r() < .5, belt: r() < .86, asleep: false, noBrakes: false, out: false, look: 0, gap: 1e3, vl: 0, away: 0, act: '', till: 0, side: 0, want: 0,
     kick: 0, touches: 0, calmAt: 0, wheel: 0, lag: .12, gain: 1, wave: r() * 6.28, ice: 0 };
 }
 const ACTS = ['brake', 'lockup', 'dodge', 'swerve', 'freeze', 'gas'];
 
 export function think(S, i, dt) {
+  look(S, i, dt); const D = S.dr[i]; if (S.acc[i] < -D.stop) S.acc[i] = -D.stop; /* eighteen wheels and thirty tons */
+}
+function look(S, i, dt) {
   const D = S.dr[i], t = S.time, r = S.r, v = S.spd[i], L = S.lead, gap = L.gap[i], vl = L.v[i];
   if (D.parked) { S.acc[i] = 0; S.spd[i] = 0; return; }
   if (D.out) { S.acc[i] = D.foot ?? -.6; return; }
@@ -45,13 +48,13 @@ export function think(S, i, dt) {
   if (D.halt) { S.acc[i] = -9.5; return; }
   if (S.slicks.length && S.mode[i] === 1) { /* something on the road: ice, fuel, a ball pit */
     const x = S.P[i * 3], z = S.P[i * 3 + 2]; for (const q of S.slicks) if (D.slid !== q && (LAY.hill ? HS.inSlick(q, x, z) : abs(x - q.x) < q.rx && abs(z - q.z) < q.rz + .6)) { D.slid = q; if (r() < (q.kind === 'ice' ? .85 : .6)) act(S, i, r() < .4 ? 'lockup' : r() < .6 ? 'swerve' : 'brake'); break; } }
-  if (D.touches && t > D.till && S.mode[i] === 2) { S.acc[i] = -3.6; return; }
+  if (D.touches && t > D.till && S.mode[i] === 2 && !(LAY.hill && D.noBrakes)) { S.acc[i] = -3.6; return; }
   const C = S.cond, v0 = S.limit * D.fast * S.kindFast[i] * C.pace * S.slow(i), hot = S.hotFor(i);
   /* eyes: the road ahead is only sampled now and then; in between the driver carries on with the last picture */
   if (D.asleep) { D.gap = 1e3; D.vl = v; }
   else if (t >= D.look) {
-    D.gap = gap; D.vl = vl; let next = D.react * (hot ? .65 + r() * .75 : .5);
-    if (hot && r() < D.lapse / 60 * next * 3) next += 1.2 + r() * 2.4;
+    D.gap = gap; D.vl = vl; const y = hot ? S.wary : 0; let next = D.react * (hot ? .65 + r() * .75 : .5) * (1 - .6 * y);
+    if (hot && r() < D.lapse / 60 * next * 3 * (1 - y)) next += 1.2 + r() * 2.4;
     if (S.gawk(i) > .3 && r() < .3) next += .6 + r() * 1.1;
     D.look = t + next;
   } else D.gap += (D.vl - v) * dt;
@@ -73,7 +76,7 @@ const flee = (S, i, s, m) => { if (LAY.hill) return HS.flee(S, i, s, m); const d
 /* what the feet do during an act */
 const ACT = {
   brake: (S, i, D, a, need) => -clamp(need * 1.25, 4.5, 8.6), lockup: () => -9.5, dodge: (S, i, D, a, need) => -clamp(need * .6, 1, 5), swerve: () => -4.5,
-  freeze: () => 0, gas: () => 3.4, hold: (S, i, D) => D.foot, over: () => -2.5, stop: () => -4, leap: () => 1.6 };
+  freeze: () => 0, gas: () => 3.4, hold: (S, i, D) => D.foot, over: () => -2.5, stop: () => -4, leap: () => 2.8 };
 export function act(S, i, name, secs) {
   const D = S.dr[i], r = S.r, t = S.time; D.act = name; D.lag = .14; D.gain = 1; D.kick = 0;
   if (name === 'dodge') { const q = S.escape(i, true); if (q) { S.aim[i] = q; D.till = t + 1.8; } else { D.act = 'brake'; D.till = t + 1.2; } }
@@ -89,8 +92,8 @@ export function act(S, i, name, secs) {
 /* after a knock */
 /* those who see it happen: some brake, some swerve, a few find the wrong pedal */
 export function alarm(S, x, side, sev) {
-  const r = S.r; for (let i = 0; i < S.NV; i++) { const D = S.dr[i]; if (!D || D.out || D.touches || D.parked || D.asleep || S.ramp[i] >= 0 || S.spd[i] < 7 || S.time < D.till || S.mode[i] === 3) continue; if (S.side[i] !== side) continue; const c = (x - S.sx(i)) * S.dir[i]; if (c < -6 || c > 75) continue;
-    if (r() < sev * .42 * (1 - max(0, c - 20) / 90)) { act(S, i, ACTS[pick(D.acts, r)]); if (r() < .35) D.look = S.time + D.react; } } }
+  const r = S.r; for (let i = 0; i < S.NV; i++) { const D = S.dr[i]; if (!D || D.out || D.touches || D.parked || D.asleep || S.ramp[i] >= 0 || S.spd[i] < 7 || S.time < D.till || S.mode[i] === 3) continue; if (S.side[i] !== side) continue; const c = (x - S.sx(i)) * S.dir[i]; if (c < -6 || c > S.mood.see) continue;
+    if (r() < sev * S.mood.nerve * (1 - .8 * S.wary) * (1 - max(0, c - 20) / (S.mood.see + 15))) { act(S, i, ACTS[pick(D.acts, r)]); if (r() < .35) D.look = S.time + D.react; } } }
 export function touched(S, i, dv) {
   const D = S.dr[i], r = S.r, t = S.time; if (!D || D.out) return; D.touches++; D.asleep = false;
   if (dv > 15 || (dv > 9 && r() < .3) || (!D.belt && dv > 9)) { D.out = true; D.foot = r() < .16 ? 2.5 : r() < .4 ? -5 : -.5; D.wheel = (r() - .5) * .5; return; }

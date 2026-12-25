@@ -49,7 +49,7 @@ export class Screen {
   edges() { const m = this.R3.capabilities.maxSamples || 4; return [[0, 'Off'], [2, '2x'], [4, '4x'], [8, '8x']].filter(q => q[0] <= m); }
   rates() { const z = this.hz || 60, L = RATES.filter(r => r < z * .97 && abs(z / r - round(z / r)) < .06).map(r => [r, String(r)]); if (gfx.v.fps && !L.some(q => q[0] === gfx.v.fps)) L.push([gfx.v.fps, String(gfx.v.fps)]); return [...L.sort((a, b) => a[0] - b[0]), [0, 'All ' + round(z) + ' of the screen']]; }
   /* what the menu shows as chosen, where the device allows less than the setting */
-  shown(k) { const v = gfx.v; if (k === 'res') return v.res < 90 && v.res * this.k >= (devicePixelRatio || 1) * .97 ? 99 : v.res; if (k === 'aa') return min(v.aa, this.R3.capabilities.maxSamples || 4); return v[k]; }
+  shown(k) { const v = gfx.v; if (k === 'res') return v.res < 90 && v.res * this.k >= (devicePixelRatio || 1) * .97 ? 99 : v.res; if (k === 'aa') return min(v.aa, this.R3.capabilities.maxSamples || 4); if (k === 'cars' && this.most_ !== undefined) return min(v.cars, this.most_); return v[k]; }
   /* ---- pace ---- */
   due(now) {
     const G = this.gaps, gap = now - (this.tick || now); this.tick = now; if (gap > 2 && gap < 60) { G.push(gap); if (G.length >= 90) { const s = G.slice().sort((a, b) => a - b), z = 1000 / s[40], known = [60, 72, 75, 90, 120, 144, 165, 240].find(q => abs(q - z) < q * .06); if (known && known > this.hz) this.hz = known; G.length = 0; } }

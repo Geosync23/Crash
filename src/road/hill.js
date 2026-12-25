@@ -111,7 +111,7 @@ export const grip = (x, z) => soft(x, z) ? LAY.c.land : LAY.c.road;
 
 /* ---- how fast the bends can be taken, and braking for them in good time: [going up, coming down], one number for each metre */
 export const VMAX = [new Float64Array(N + 1), new Float64Array(N + 1)];
-for (let q = 0; q < 2; q++) { const V = VMAX[q]; for (let i = 0; i <= N; i++) V[i] = min(40, sqrt(3.1 / (abs(LC[i]) + 1e-4))); const st = q ? 1 : -1; for (let i = q ? 1 : N - 1; i >= 0 && i <= N; i += st) V[i] = min(V[i], sqrt(V[i - st] ** 2 + 2 * 1.5)); }
+for (let q = 0; q < 2; q++) { const V = VMAX[q]; for (let i = 0; i <= N; i++) V[i] = min(40, sqrt(4.8 / (abs(LC[i]) + 1e-4))); const st = q ? 1 : -1; for (let i = q ? 1 : N - 1; i >= 0 && i <= N; i += st) V[i] = min(V[i], sqrt(V[i - st] ** 2 + 2 * 1.8)); }
 
 /* ---- what stands there ---------------------------------------------------------------------------------------------------------- */
 export const SIGNS = [[-650, 1, 'STEEP HILL 1 MILE'], [-470, 1, 'SLOW TRUCKS USE RIGHT LANE'], [-585, -1, 'THANK YOU FOR ARRIVING'], [-150, 1, 'SPEED LIMIT 45'], [-200, -1, 'SHARP CURVE 25'], [60, -1, 'VIEW 200 FT'], [150, 1, 'SHARP CURVE 25'], [110, -1, 'FALLING ROCKS'], [330, -1, 'STOP PRAYING USE BRAKES'], [480, 1, 'NO COVERAGE NEXT 2 MILES'], [RAMP.s0 + 60, -1, 'RUNAWAY TRUCKS 300 FT'], [610, -1, 'TRUCKS USE LOW GEAR'], [-330, 1, 'GUARDRAIL COURTESY OF PANEL & SONS']];

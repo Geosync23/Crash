@@ -1,4 +1,5 @@
 /* Graphics settings, one set for all modes. Nothing in here may change the physics or how a crash goes: fewer triangles yes, gone no.
+   One exception, and it says so: 'cars', how many vehicles are on the highway (road/traffic.js).
 
      import { gfx } from './gfx.js'
      gfx.v.shadows                     the value in force (GROUPS below lists them all)
@@ -17,12 +18,12 @@ export const LEVELS = [['min', 'Minimum'], ['low', 'Low'], ['med', 'Medium'], ['
 /* 'high' is what a phone always got, 'ultra' what a computer always got */
 const TASTE = { fps: 0, keep: 'auto', auto: true, floor: .5, reach: 1, thick: 1, fringe: 1, vignette: 1, bars: true, ripple: true, shake: 1, bright: 1, color: 1, blur: 0 };
 const PRESETS = {
-  min:   { ...TASTE, res: .8, aa: 0, shadows: 0, smoke: 0, sparks: .4, debris: .5, objects: .5, traffic: .5, trees: .5, grass: 0, water: 0, world: 'low', bloom: 0, grain: 0, sharpen: 0 },
-  low:   { ...TASTE, res: 1, aa: 0, shadows: 1, smoke: 0, sparks: .7, debris: .7, objects: .7, traffic: .7, trees: .7, grass: .5, water: 1, world: 'low', bloom: 1, grain: 1, sharpen: 0 },
-  med:   { ...TASTE, res: 1.3, aa: 2, shadows: 2, smoke: 1, sparks: 1, debris: .85, objects: .85, traffic: .85, trees: .85, grass: .75, water: 1, world: 'phone', bloom: 1, grain: 1, sharpen: 0 },
-  high:  { ...TASTE, res: 1.6, aa: 2, shadows: 2, smoke: 2, sparks: 1, debris: 1, objects: 1, traffic: 1, trees: 1, grass: 1, water: 2, world: 'phone', bloom: 1, grain: 1, sharpen: 0 },
-  ultra: { ...TASTE, res: 2, aa: 4, shadows: 3, smoke: 3, sparks: 1, debris: 9, objects: 9, traffic: 1, trees: 1, grass: 1, water: 2, world: 'high', bloom: 1, grain: 1, sharpen: 0 },
-  max:   { ...TASTE, res: 99, aa: 8, shadows: 4, smoke: 3, sparks: 1, debris: 9, objects: 9, traffic: 1, trees: 1.4, grass: 1, water: 3, world: 'high', bloom: 1, grain: 1, sharpen: 0 },
+  min:   { ...TASTE, res: .8, aa: 0, shadows: 0, smoke: 0, sparks: .4, debris: .5, objects: .5, traffic: .5, cars: 0, trees: .5, grass: 0, water: 0, world: 'low', bloom: 0, grain: 0, sharpen: 0 },
+  low:   { ...TASTE, res: 1, aa: 0, shadows: 1, smoke: 0, sparks: .7, debris: .7, objects: .7, traffic: .7, cars: 1, trees: .7, grass: .5, water: 1, world: 'low', bloom: 1, grain: 1, sharpen: 0 },
+  med:   { ...TASTE, res: 1.3, aa: 2, shadows: 2, smoke: 1, sparks: 1, debris: .85, objects: .85, traffic: .85, cars: 2, trees: .85, grass: .75, water: 1, world: 'phone', bloom: 1, grain: 1, sharpen: 0 },
+  high:  { ...TASTE, res: 1.6, aa: 2, shadows: 2, smoke: 2, sparks: 1, debris: 1, objects: 1, traffic: 1, cars: 3, trees: 1, grass: 1, water: 2, world: 'phone', bloom: 1, grain: 1, sharpen: 0 },
+  ultra: { ...TASTE, res: 2, aa: 4, shadows: 3, smoke: 3, sparks: 1, debris: 9, objects: 9, traffic: 1, cars: 4, trees: 1, grass: 1, water: 2, world: 'high', bloom: 1, grain: 1, sharpen: 0 },
+  max:   { ...TASTE, res: 99, aa: 8, shadows: 4, smoke: 3, sparks: 1, debris: 9, objects: 9, traffic: 1, cars: 5, trees: 1.4, grass: 1, water: 3, world: 'high', bloom: 1, grain: 1, sharpen: 0 },
 };
 const NAMES = Object.keys(PRESETS.high), HOME = touch ? 'high' : 'ultra';
 
@@ -70,6 +71,7 @@ export const GROUPS = [
     { k: 'world', label: 'Landscape', hint: 'Fineness of land, sky, clouds, water and buildings. Costs memory more than speed.', list: () => [['low', 'Low'], ['phone', 'Medium'], ['high', 'High']], later: true },
     { k: 'objects', need: 'objects', label: 'People and cargo', hint: 'From how far away seats, cases, people and rescue vehicles are drawn in full.', list: () => DETAIL },
     { k: 'traffic', need: 'traffic', label: 'Vehicles', hint: 'From how far away cars and trucks are drawn in full.', list: () => LESS },
+    { k: 'cars', need: 'cars', label: 'Traffic', hint: 'How many vehicles are on the highway. The one setting here that changes the crash: fewer of them make a smaller pileup, and a much quicker picture. The same as Traffic in the bar.', list: v => v.crowds() },
     { k: 'trees', need: 'trees', label: 'Trees', hint: 'How far the woods reach.', list: () => [[.5, 'Near'], [.7, 'Reduced'], [.85, 'Medium'], [1, 'Far'], [1.4, 'Very far']] },
     { k: 'grass', need: 'grass', label: 'Grass', hint: 'How far around the camera there are blades.', list: () => [[0, 'Off'], [.5, 'Little'], [.75, 'Some'], [1, 'Full']] },
     { k: 'water', need: 'water', label: 'Reflections', hint: 'What the water shows of ship, shore and wreckage.', list: () => [[0, 'Sky only'], [1, 'Low'], [2, 'Normal'], [3, 'High']] },
@@ -95,7 +97,7 @@ function section(of) {
   const L = { get v() { return of(); } }, view = new Proxy({}, { get: (_, k) => { const q = L.v, x = q?.[k]; return typeof x === 'function' ? x.bind(q) : x; } }); /* the menu is built before the picture */ const late = () => view.built && view.built !== gfx.quality(), has = q => !q.need || L.v?.has.has(q.need);
   return { id: 'gfx', title: 'Graphics', note: () => LEVELS.find(q => q[0] === gfx.level)?.[1] || 'Custom', key: () => [late(), view.hz].join(), items: () => [
     { kind: 'choice', label: 'Everything at once', list: () => [...LEVELS, ...(gfx.level === 'custom' ? [['custom', 'Custom']] : [])], get: () => gfx.level, set: id => gfx.preset(id) },
-    { kind: 'text', text: () => ({ min: 'For a phone that has seen better days.', low: 'Plain, and quick.', med: 'A little less of everything.', high: 'Made for a good phone.', ultra: 'Made for a computer with a graphics card.', max: 'Everything there is. Too much for a phone, and for most computers.', custom: 'Your own mixture.' })[gfx.level] + ' The crash itself is the same at every level.' },
+    { kind: 'text', text: () => ({ min: 'For a phone that has seen better days.', low: 'Plain, and quick.', med: 'A little less of everything.', high: 'Made for a good phone.', ultra: 'Made for a computer with a graphics card.', max: 'Everything there is. Too much for a phone, and for most computers.', custom: 'Your own mixture.' })[gfx.level] + (L.v?.has.has('cars') ? ' It also sets how much traffic there is; the crash is otherwise the same at every level.' : ' The crash itself is the same at every level.') },
     ...(late() ? [{ kind: 'buttons', hint: 'The landscape is built when the game starts. The present crash is not kept.', list: () => [{ id: 'go', text: 'Start again with the new landscape', hot: true }], pick: () => view.restart() }] : []),
     { kind: 'fold', list: () => GROUPS.map(([id, label, L]) => ({ id: 'gfx-' + id, label, items: L.filter(has).map(q => item(q, view)) })).filter(q => q.items.length) },
     { kind: 'buttons', list: () => [{ id: gfx.home, text: 'Reset to ' + LEVELS.find(q => q[0] === gfx.home)[1], off: gfx.level === gfx.home }], pick: id => gfx.preset(id) }] };

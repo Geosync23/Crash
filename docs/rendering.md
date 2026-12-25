@@ -100,7 +100,7 @@ One run each, and no two crashes are alike: read them as sizes, not as differenc
 
 `src/gfx.js` holds the settings, their six presets, storage and the section of the menu; `src/screen.js` applies them to the picture of a mode. Nobody else decides about quality: a mode asks `gfx.v`, or is told by `change(changed, v)`.
 
-**Two rules.** The settings never change the physics or how a crash goes, and nothing goes missing from the debris field. Therefore there are two qualities:
+**Two rules.** The settings never change the physics or how a crash goes, and nothing goes missing from the debris field. One exception, which says so in its hint: *Traffic* on the highway, see [highway.md](highway.md). Therefore there are two qualities:
 
 | | Goes by | For |
 |---|---|---|
@@ -120,6 +120,7 @@ One run each, and no two crashes are alike: read them as sizes, not as differenc
 | Smoke, sparks | density as drawn; share of the sparks drawn | `fx.js` |
 | Small debris, people and cargo | the size in the picture from which the full shape is sent; every piece is always drawn | `lean.js`, `herd.js` (`tend.crumbs`, `tend.things`) |
 | Vehicles | distance and number of cars in full | `fleet-view.js` |
+| Traffic (highway only) | how many vehicles there are; Minimum to Maximum are the six notches of `road/traffic.js` | `crowd()` in `road/main.js` |
 | Trees, grass | reach | `world.treeK`, `world.grassK` |
 | Reflections | steps of the search in the water; the mirror floor of the test hall | `Ocean.shine`, `Stage.mirrorOn` |
 | Glow, motion blur, sharpening, grain, dark corners, fringes, ripple, bars, brightness, color | the glow pass is left out when off; everything else sits in the film pass, into which `dress()` puts the switches. Motion blur follows the turning of the camera only and fades out towards the middle, where the subject is | `screen.js` |
