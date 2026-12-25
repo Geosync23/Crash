@@ -37,6 +37,14 @@ export const POSE = {
   report(s, k, i, o) { still(o); const on = clamp(sin(s * .16 + i * 2.4) * 5 + 3.4) * k, g = sin(s * 1.9 + i) * .5 + sin(s * 3.3) * .3; o.A = [lerp(.15, .82, on), lerp(.05, .55 + g * .22, on)]; o.E = [lerp(.5, 1.95, on), lerp(.2, 1.05 + g * .35, on)]; o.sw = [-.12 * on, .18]; o.head = -.02 + sin(s * 2.3 + i) * .05 * on; o.hy = sin(s * .8 + i) * .12; return o; },
   /* down by something on the ground, one hand out to it */
   crouch(s, k, i, o) { o.hip = lerp(.93, .47, k); o.L = [1.55 * k, .95 * k]; o.N = [2.0 * k, 1.95 * k]; o.lean = .42 * k + o.br; o.A = [(1.05 + sin(s * 1.3 + i) * .12) * k, .75 * k]; o.E = [.35, 1.1]; o.sw = [-.05, -.1]; o.head = .25 * k; o.hy = sin(s * .7 + i) * .2 * k; return o; },
+  /* sitting on a step; hands between the knees, sometimes a look round */
+  sit(s, k, i, o) { o.hip = lerp(.93, .52, k); o.L = [1.42 * k, 1.36 * k]; o.N = [1.38 * k, 1.22 * k]; o.lean = .22 * k + o.br; const w = clamp(sin(s * .21 + i * 1.3) * 5 - 3); o.A = [(.62 + .5 * w) * k, .60 * k]; o.E = [(.75 + .9 * w) * k + .1, .80 * k + .1]; o.sw = [-.10 * k, -.10 * k]; o.head = .16 * k - .1 * w; o.hy = sin(s * .33 + i * 1.9) * .55; return o; },
+  /* hands on the hips, weight on one leg */
+  hips(s, k, i, o) { still(o); o.A = [lerp(.05, -.42, k), lerp(.05, -.42, k)]; o.E = [lerp(.15, 1.55, k), lerp(.15, 1.55, k)]; o.sw = [.62 * k, .62 * k]; o.L = [.02, .12 * k]; o.N = [.02, .20 * k]; o.hy = sin(s * .29 + i * 1.7) * .6; o.head = .10 + sin(s * .4 + i) * .10; o.lean = -.03 * k + o.br; return o; },
+  /* a word into the radio on the shoulder */
+  radio(s, k, i, o) { still(o); o.A = [.95 * k, .06]; o.E = [2.25 * k, .2]; o.sw = [-.10, .1]; o.head = .10 * k; o.hy = -.35 * k + sin(s * .5 + i) * .12; return o; },
+  /* the back of a glove across the forehead */
+  wipe(s, k, i, o) { still(o); const w = clamp(sin(s * .5 + i) * 4 - 1.5) * k; o.A = [lerp(.05, 1.75 + sin(s * 5) * .08, w), .06]; o.E = [lerp(.2, 1.95, w), .2]; o.sw = [lerp(.1, .25, w), .1]; o.head = .12 * k; o.hy = sin(s * .37 + i) * .3; return o; },
   /* a word with somebody */
   talk(s, k, i, o) { still(o); const g = sin(s * 1.6 + i * 2) * .5 + sin(s * 2.9 + i) * .4, w = clamp(sin(s * .31 + i * 1.9) * 4 + .8); o.A = [.15 + (.42 + g * .2) * w, .1 + .3 * w]; o.E = [.4 + (.9 + g * .4) * w, .3 + .9 * w]; o.sw = [.1, .1]; o.head = .03 + sin(s * 1.9 + i) * .06; o.hy = sin(s * .45 + i) * .3; return o; },
 };
