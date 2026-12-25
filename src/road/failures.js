@@ -10,7 +10,7 @@ import { centre, slope, height, laneD, LANES, INNER, OUTER, EDGE, END, RAMPS } f
 const { abs, sin, cos, sign, atan, hypot, max, min, PI } = Math;
 const drives = (S, i) => S.mode[i] === LANE && S.dr[i] && S.ramp[i] < 0 && S.spd[i] > 6;
 export function victim(S, X, test = () => true, far = 160) {
-  let b = -1, bs = 1e9; for (let i = 0; i < S.NV; i++) { if (!drives(S, i) || !test(i)) continue; const d = S.P[i * 3] - X.x, s = abs(d + S.dir[i] * 14) + (S.side[i] !== (X.side || 1) ? 25 : 0) + abs(S.lat[i] - laneD(1)) * 1.5; if (s < bs && abs(d) < far + 300) { bs = s; b = i; } } return b; }
+  let b = -1, bs = 1e9; for (let i = 0; i < S.NV; i++) { if (!drives(S, i) || !test(i)) continue; const d = S.P[i * 3] - X.x, s = abs(d + S.dir[i] * 14) + (S.side[i] !== (X.side || 1) ? 25 : 0) + abs(S.lat[i] - laneD(1)) * 1.5 - S.company(i); if (s < bs && abs(d) < far + 300) { bs = s; b = i; } } return b; }
 const kinds = (S, ...k) => i => k.includes(S.kind[i]);
 const up = (S, i, side, n = 1) => { const m = S.mass[i], a = i * 9, R = S.R, w = S.half[i * 3 + 2]; S.push(i, [0, m * 3.4 * n, S.side[i] * side * m * 1.4], [0, 0, 0]); const roll = side * 4.4 * n; S.W[i * 3] += R[a] * -roll; S.W[i * 3 + 1] += R[a + 3] * -roll; S.W[i * 3 + 2] += R[a + 6] * -roll; };
 const need = (S, X, i, test) => i >= 0 && (S.mode[i] === LANE || S.mode[i] === BODY || S.mode[i] === 3) ? i : victim(S, X, test);
@@ -46,7 +46,9 @@ export const FAILS = {
 export const constable = b => { b.color = '#f2f4f3'; if (b.look) { b.look.paint = '#f2f4f3'; b.look.two = '#1b2f55'; } b.police = true; };
 const spill = (S, X, i, what) => { i = i >= 0 ? i : victim(S, X, what === 'sofa' || what === 'boat' ? kinds(S, 'pickup', 'van', 'suv') : kinds(S, 'pickup', 'box', 'semi', 'van', 'minibus'), 500); if (i < 0) return; S.begin(S.P[i * 3]); return X.spill(what, i); };
 /* start a failure, warn those who can see it, and make sure that it comes to something */
-export function start(S, X, k, i = -1) { const q = FAILS[k][2](S, X, i); if (!q || q.none) return q; const j = q.i ?? -1; if (['phones', 'fog'].includes(k)) { S.heat(1); S.heat(-1); } const x = j >= 0 ? S.P[j * 3] : q.x ?? X.x, side = j >= 0 ? (S.P[j * 3 + 2] > centre(x) ? 1 : -1) : X.side || 1; if (!['fog', 'phones', 'deer', 'police', 'bus', 'asleep', 'brakes', 'wrong'].includes(k)) S.alarm(x, side, .8); S.heat(side); S.fate = { x, side, t: S.time + ({ wrong: 9, police: 9, bus: 7, asleep: 6, brakes: 6, fog: 7, meteor: 5, crane: 5, wheel: 6 }[k] || 3.5) }; return q; }
+const AHEAD = { deer: 5, ice: 50, fog: 60, crane: 60, meteor: 38, police: 20, phones: 0, glare: 0 }; /* metres in front of whoever is going to meet it */
+export function start(S, X, k, i = -1) { let see = -1; if (S.duty < 1 && AHEAD[k] !== undefined) { see = victim(S, X); if (see >= 0) { const x = max(-END + 60, min(END - 60, S.P[see * 3] + S.dir[see] * AHEAD[k])), side = S.side[see]; X = Object.create(X, { x: { value: x }, side: { value: side } }); } } /* thin traffic: where the next bunch is, not on an empty road */
+  const q = FAILS[k][2](S, X, i); if (!q || q.none) return q; if (see >= 0) q.see = see; const j = q.i ?? -1; if (['phones', 'fog'].includes(k)) { S.heat(1); S.heat(-1); } const x = j >= 0 ? S.P[j * 3] : q.x ?? X.x, side = j >= 0 ? (S.P[j * 3 + 2] > centre(x) ? 1 : -1) : X.side || 1; if (!['fog', 'phones', 'deer', 'police', 'bus', 'asleep', 'brakes', 'wrong'].includes(k)) S.alarm(x, side, .8); S.heat(side); S.fate = { x, side, t: S.time + ({ wrong: 9, police: 9, bus: 7, asleep: 6, brakes: 6, fog: 7, meteor: 5, crane: 5, wheel: 6 }[k] || 3.5) * S.mood.soon }; return q; }
 export const GROUPS = ['Cars', 'Drivers', 'Trucks', 'Loads', 'Road', 'Extreme'];
 export const QUICK = ['flip', 'tip', 'blow', 'jack', 'load', 'ice', 'wrong', 'bomb'];
 export const TOOLS = {

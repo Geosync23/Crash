@@ -6,7 +6,8 @@ Code: `src/road/`. `sim.js`, `lay.js`, `drivers.js`, `failures.js`, `loose.js`, 
 
 ## What the player gets
 
-- **Traffic**: density from Sunday to bank holiday, speed limit from 36 to 94 mph, both adjustable while it runs.
+- **Traffic**: six notches from *Sunday* to *Holiday weekend* (a phone has the first five), speed limit from 36 to 94 mph. The amount is a graphics setting (`gfx.v.cars`), shown here and under More > Graphics > World. It applies at once as long as nothing has happened, otherwise to those who arrive from then on.
+- **Drivers**: careful, normal, reckless. The game starts with reckless.
 - **Conditions**: dry, wet after rain, snow plowed (banks along the shoulders) and unplowed. Each has its own grip on road and land, rolling drag, pace and distance (`CONDS` in `lay.js`); drivers adapt a little, not enough. Changing it starts a new rush hour.
 - **Stretches**: six places along the road (`ZONES`), with and without sound barriers, and with a shallow ditch or a concrete half pipe that throws cars into the oncoming lanes. Choosing one moves the camera, and the next failure happens there.
 - **Failures**: 28 of them, from a flipped car to a meteor. Every one warns the drivers who can see it, and if nothing has come of it after some seconds a nearby driver makes sure that it does (`start()` in `failures.js`, `S.fate`).
@@ -21,6 +22,7 @@ Code: `src/road/`. `sim.js`, `lay.js`, `drivers.js`, `failures.js`, `loose.js`, 
 | `lay.js` | Shape of the land as plain functions of position; slip roads; what stands beside the road |
 | `sim.js` | `Sim`: the traffic, the rigid bodies, the crumpling, the contacts |
 | `drivers.js` | Seven styles of driver: what they see, how late, and which wrong thing they do |
+| `traffic.js` | The notches of traffic, the bunches it comes in, the three kinds of drivers: plain numbers |
 | `failures.js` | Failures and touch tools |
 | `loose.js`, `folk.js` | Torn-off parts and small cargo; people without seat belts |
 | `fleet.js` and the files it names | The car pack: generator, bodies, trailers, loads, drawing. See the comment at its top |
@@ -38,6 +40,19 @@ A vehicle is in one of these states: `LANE` (follows the road and the car in fro
 **Crumpling.** Every vehicle hangs on a cage of up to 48 points. Contact boxes and outline points are bound to the cage, so a crumpled car is crumpled for the others too. A contact can only push as hard as the weaker structure bears (`Y`, in newtons); what is left over becomes a dent, shared out by strength, and a dented spot gets harder (`hard()`). Crush depth, crash time and energy loss follow from that one rule.
 
 **Before the accident** (`S.hot` is false) nobody is caught out by ordinary traffic. Afterwards drivers only sample the road now and then, and follow the last picture they have.
+
+**How bad it gets** (`traffic.js`, measured with `docs/tools/pileup.mjs`). Pileups used to become large, but late: in the first twelve seconds, which is what people watch, a third of the runs came to nothing. The causes, and what *reckless* does about them:
+
+- Drivers came at long, even distances, so few of them arrived. They now keep four fifths of the distance and drive 6 % faster; there are more tailgaters and weavers, fewer who do everything right, and all react a fifth later.
+- A failure picked a victim without looking whether anybody was behind it, although the comment said so. `company()` counts them.
+- Trucks stopped like cars. Now 5.4 m/s2 is the best they can do.
+- Hardly anybody was unsettled by an accident more than 75 m ahead, and the nearby driver who makes sure that something comes of it (`S.fate`) was late and satisfied with two victims.
+
+Nothing about a single crash was touched: metal, bounce, roll and blasts are what they were. *Normal* gives bit-identical traffic and crashes to those before there was a choice.
+
+**Little traffic.** Below *Rush hour* traffic comes in bunches (`duty`, `bunch()`, `herd()`): closer together inside, empty road between. Failures look for a bunch, also those that belong to a place, like the deer (`AHEAD` in `failures.js`). So a pileup stays one with half the vehicles.
+
+**Slip roads.** Whoever finds no gap must be able to stop at the line, and nobody moves over into a lane somebody is about to come into (`mood.merge`). Before, one quiet road in twenty had an accident of its own within 90 seconds.
 
 **Which side.** An accident makes only its own carriageway nervous (`S.heat(side)`). The other one drives on until a vehicle or a load reaches it, or, rarely and late, until somebody stares too long (`gape()`).
 
@@ -58,6 +73,8 @@ node test/road.mjs pile 1 4         # random pileups: no invalid numbers, nothin
 ```
 
 The cameras add their own, broader search to `S.forecast` (`cam-host.js`): together three of four predictions come true and three of four hard hits are known in time.
+
+`node docs/tools/pileup.mjs` plays failures over many seeds and prints how bad they get, how soon, and how many come to nothing; `notch=2`, `mood=normal`, `fails=all` and more are explained at its top.
 
 `node docs/tools/forecast.mjs` compares what the Impact cameras expect with what then happens.
 
