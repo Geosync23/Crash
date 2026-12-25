@@ -17,7 +17,7 @@ export class Busy {
   recruit(s, burning) {
     const { R: M } = this; if (M.sea) return; const all = (P, own) => { for (const m of P.men || []) {
       if (m.busy || !m.on || m.live || m.x === undefined || m.loop) continue; const S = m.seg, g = S[S.length - 1]; if (m.g !== g || g.ride || g.path || s < g.t0 + 6) continue;
-      if (m.nozzle) { const j = P.jets.find(q => q.man === m), e = j && P.jetAt(j, s); if (!e?.off || s < e.t + (m.rest_ ??= rr(2, 11)) || burning.length) continue; m.jet = j; this.take(m, P, 'hose'); } else if (m.role === 'fire') { if (this.out < (m.rest_ ??= rr(4, 16)) || s < g.t0 + 20) continue; this.take(m, P, 'fire'); } else if (m.role === 'cone') { if (s > g.t0 + (m.rest_ ??= rr(12, 40))) this.take(m, P, 'cone'); }
+      if (m.nozzle) { const j = P.jets.find(q => q.man === m), e = j && P.jetAt(j, s); if (!e?.off || s < e.t + (m.rest_ ??= rr(2, 11)) || burning.length) continue; m.jet = j; this.take(m, P, 'hose'); } else if (m.role === 'fire') { if (this.out < (m.rest_ ??= rr(25, 55)) || s < g.t0 + 20) continue; this.take(m, P, 'fire'); } else if (m.role === 'cone') { if (s > g.t0 + (m.rest_ ??= rr(12, 40))) this.take(m, P, 'cone'); }
       else if (m.role === 'police') { if (s > g.t0 + (m.rest_ ??= rr(14, 40))) this.take(m, P, g.mode === 'hold' ? 'line' : 'police'); } else if (m.role === 'press' || m.role === 'camera') { if (s > g.t0 + (m.rest_ ??= rr(16, 45))) this.take(m, P, 'press'); } else if (m.role === 'medic' || m.role === 'assessor' || m.role === 'inv') { if (s > g.t0 + (m.rest_ ??= rr(15, 40))) this.take(m, P, m.role); } void own;
     } }; all(M, true); for (const P of M.late || []) if (P.up) all(P);
   }
