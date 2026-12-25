@@ -155,7 +155,7 @@ export class FleetView {
     glass.customProgramCacheKey = () => 'road-glass' + !!fog;
     const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); depth.onBeforeCompile = s => vert(s); depth.customProgramCacheKey = () => 'road-depth';
     const A = this.mesh = new Multi(g, solid, max), B = this.glass = new Multi(g, glass, max); A.castShadow = A.receiveShadow = true; A.customDepthMaterial = depth; B.renderOrder = 3; this.sh = Multi.list(max); A.onBeforeShadow = () => A.use(this.sh); A.onBeforeRender = () => A.use(A.main); A.name = 'road-metal'; B.name = 'road-glass'; scene.add(A, B);
-    this.M = new Shape(4000); this.G = new Shape(400); this.jobs = new Map(); this.jid = 0; this.done = []; this.wait = []; this.order = []; this.coldDirty = new Uint8Array(max); this.hotDirty = new Uint8Array(max); this.anyCold = this.anyHot = false; this.clock = 0; this.startWorkers(o.workers ?? 2);
+    this.M = new Shape(4000); this.G = new Shape(400); this.jobs = new Map(); this.jid = 0; this.done = []; this.wait = []; this.order = []; this.coldDirty = new Uint8Array(max); this.coldSpan = new Uint16Array(max * 2); this.hotDirty = new Uint8Array(max); this.anyCold = this.anyHot = false; this.clock = 0; this.startWorkers(o.workers ?? 2);
   }
   startWorkers(n) {
     this.W = []; this.queue = []; if (typeof Worker === 'undefined' || !n) return;
@@ -173,7 +173,8 @@ export class FleetView {
     const o = slot * CW * 4, D = this.cold; for (let i = 0; i < CW; i++) { D[o + i * 4] = D[o + i * 4 + 1] = D[o + i * 4 + 2] = 0; D[o + i * 4 + 3] = 1; } for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) D[o + (PANES + i) * 4 + j] = 1; D[o + 2] = spec.look.dirt || 0; D[o + 3] = (spec.id * .37) % 1; this.touch(slot);
     if (soon) this.ask(s, 0); else { build(s.plain, 0, this.M, this.G); this.store(s, 0, this.M.take(C, slot), this.G.take(C, slot)); } this.pose(slot, C.p); this.top = Math.max(this.top, slot + 1);
   }
-  touch(slot) { this.coldDirty[slot] = 1; this.anyCold = true; }
+  /* columns a to b of its row have changed */
+  touch(slot, a = 0, b = CW) { const L = this.coldSpan, o = slot * 2; if (!this.coldDirty[slot]) { L[o] = a; L[o + 1] = b; this.coldDirty[slot] = 1; } else { if (a < L[o]) L[o] = a; if (b > L[o + 1]) L[o + 1] = b; } this.anyCold = true; }
   release(l) { this.vp.give(l.v, l.nv); this.ip.give(l.i, l.ni); }
   store(s, q, a, b) {
     const nv = a.n + b.n, ni = a.ni + b.ni; let v = this.vp.take(nv), i = v < 0 ? -1 : this.ip.take(ni); if (v >= 0 && i < 0) { this.vp.give(v, nv); v = -1; }
@@ -205,25 +206,25 @@ export class FleetView {
     if (!s.wheelsSet) { const W = s.spec.wheels; for (let i = 0; i < W.length; i++) { const w = W[i], d = o + (WH + i * 2) * 4; D[d] = O[0] + xx * w.x + ux * w.r + zx * w.z; D[d + 1] = O[1] + xy * w.x + uy * w.r + zy * w.z; D[d + 2] = O[2] + xz * w.x + uz * w.r + zz * w.z; D[d + 3] = 1; D[d + 4] = Q[0]; D[d + 5] = Q[1]; D[d + 6] = Q[2]; D[d + 7] = Q[3]; } }
     this.anyHot = true; this.hotDirty[slot] = 1;
     if (on) { const U = s.on, m = U.length; for (let i = 0; i < m; i++) { const v = +on[i]; if (v !== U[i]) { U[i] = v; if (v > 0) { if (s.free.delete(i)) this.measure(s); } this.hang(s, i, v); } } }
-    if (panes) { const U = s.pn, d = slot * CW * 4 + PANES * 4; for (let i = 0; i < U.length && i < 32; i++) if (panes[i] !== U[i]) { U[i] = panes[i]; this.cold[d + i] = +panes[i]; this.touch(slot); } }
-    if (lights != null && lights !== s.lights) { s.lights = lights; this.cold[slot * CW * 4] = lights; this.touch(slot); } if (soot != null && soot !== s.soot) { s.soot = soot; this.cold[slot * CW * 4 + 1] = soot; this.touch(slot); }
+    if (panes) { const U = s.pn, d = slot * CW * 4 + PANES * 4; for (let i = 0; i < U.length && i < 32; i++) if (panes[i] !== U[i]) { U[i] = panes[i]; this.cold[d + i] = +panes[i]; this.touch(slot, PANES, PANES + 8); } }
+    if (lights != null && lights !== s.lights) { s.lights = lights; this.cold[slot * CW * 4] = lights; this.touch(slot, 0, 1); } if (soot != null && soot !== s.soot) { s.soot = soot; this.cold[slot * CW * 4 + 1] = soot; this.touch(slot, 0, 1); }
   }
   /* a part that hangs: turned about its hinge while it still rides on the cage */
   hang(s, i, v) {
-    const d = (s.slot * CW + BONES + i * 2) * 4, D = this.cold, p = s.spec.parts[i]; this.touch(s.slot); if (p.wheel != null) { this.hot[(s.slot * HW + WH + p.wheel * 2) * 4 + 3] = v > 0 || s.wheelsSet ? 1 : 0; return; }
+    const d = (s.slot * CW + BONES + i * 2) * 4, D = this.cold, p = s.spec.parts[i]; this.touch(s.slot, BONES + i * 2, BONES + i * 2 + 2); if (p.wheel != null) { this.hot[(s.slot * HW + WH + p.wheel * 2) * 4 + 3] = v > 0 || s.wheelsSet ? 1 : 0; return; }
     if (v >= .995) { D[d] = D[d + 1] = D[d + 2] = 0; D[d + 3] = 1; D[d + 4] = D[d + 5] = D[d + 6] = 0; D[d + 7] = 1; return; } if (v <= 0) { if (!s.free.has(i)) D[d + 3] = 0; return; }
     const w = 1 - v, n = p.name, sd = p.c[2] < 0 ? -1 : 1; let h, ax, a; if (/door|Door/.test(n) && !/Rear door$|Shutter/.test(n)) { const back = p.h[0] < .08 || /rear door$/i.test(n) && Math.abs(p.c[0]) > s.spec.L * .4; h = back ? [p.c[0], 0, p.c[2] + sd * p.h[2]] : [p.c[0] + p.h[0], 0, p.c[2]]; ax = 1; a = (back ? 1.9 : 1.15) * w * (back ? sd : -sd) * (back ? 1 : -1) * -1; if (!back) a = -sd * 1.15 * w * -1; } else if (/Bonnet/.test(n)) { h = [p.c[0] - p.h[0], p.c[1] + p.h[1], 0]; ax = 2; a = 1.05 * w; } else if (/lid|Tailgate|Rear door|Shutter|board|Tail/.test(n)) { const down = /board|Shutter/.test(n) || s.spec.look.rear === 'bed'; h = down ? [p.c[0], p.c[1] - p.h[1], 0] : [p.c[0] + p.h[0], p.c[1] + p.h[1], 0]; ax = 2; a = down ? 1.6 * w : -1.1 * w; } else { h = [p.c[0], p.c[1] + p.h[1], p.c[2] + p.h[2]]; ax = 0; a = .5 * w; }
     const q = [0, 0, 0, Math.cos(a / 2)]; q[ax] = Math.sin(a / 2); const r = turn(q, h); D[d] = h[0] - r[0]; D[d + 1] = h[1] - r[1]; D[d + 2] = h[2] - r[2]; D[d + 3] = .5; D.set(q, d + 4);
   }
   wheels(slot, i, m) { const s = this.S[slot]; if (!s || i >= 24) return; const e = m && (m.elements || m), d = (slot * HW + WH + i * 2) * 4, D = this.hot; if (!e) { if (D[d + 3]) { D[d + 3] = 0; this.anyHot = true; this.hotDirty[slot] = 1; } return; } if (!s.wheelsSet) s.wheelsSet = true; D[d] = e[12]; D[d + 1] = e[13]; D[d + 2] = e[14]; D[d + 3] = 1; quat(e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10], Q4); D[d + 4] = Q4[0]; D[d + 5] = Q4[1]; D[d + 6] = Q4[2]; D[d + 7] = Q4[3]; this.anyHot = true; this.hotDirty[slot] = 1; const x = e[12] - s.center[0], z = e[14] - s.center[2], r = Math.sqrt(x * x + z * z) + 1; if (r > s.reach && r > s.rad) s.reach = r; }
   free(slot, i, m) {
-    const s = this.S[slot]; if (!s) return; const p = s.spec.parts[i]; if (!p) return; if (p.wheel != null) return this.wheels(slot, p.wheel, m); const d = (slot * CW + BONES + i * 2) * 4, D = this.cold; this.touch(slot); if (!m) { s.free.delete(i); D[d + 3] = 0; return; }
+    const s = this.S[slot]; if (!s) return; const p = s.spec.parts[i]; if (!p) return; if (p.wheel != null) return this.wheels(slot, p.wheel, m); const d = (slot * CW + BONES + i * 2) * 4, D = this.cold; this.touch(slot, BONES + i * 2, BONES + i * 2 + 2); if (!m) { s.free.delete(i); D[d + 3] = 0; return; }
     this.rigid(D, d, m, p.c); const e = m.elements || m, r = Math.hypot(e[12] - s.center[0], e[13] - s.center[1], e[14] - s.center[2]) + Math.hypot(...p.h); s.free.set(i, r); if (r > s.reach) s.reach = r;
   }
   rigid(D, d, m, c) { const e = m.elements || m; quat(e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10], Q4); const r = turn(Q4, c); D[d] = e[12] - r[0]; D[d + 1] = e[13] - r[1]; D[d + 2] = e[14] - r[2]; D[d + 3] = 2; D[d + 4] = Q4[0]; D[d + 5] = Q4[1]; D[d + 6] = Q4[2]; D[d + 7] = Q4[3]; }
   measure(s) { s.reach = 0; for (const r of s.free.values()) s.reach = Math.max(s.reach, r); }
   person(slot, seat, L) {
-    const s = this.S[slot]; if (!s) return; const k = s.people[seat]; if (k == null || k < 0) return; const D = this.cold, d = (slot * CW + BONES + (PEOPLE - 1 + k * 10) * 2) * 4; this.touch(slot); if (!L) { for (let i = 0; i < 10; i++) { const o = d + i * 8; D[o] = D[o + 1] = D[o + 2] = 0; D[o + 3] = 1; } return; }
+    const s = this.S[slot]; if (!s) return; const k = s.people[seat]; if (k == null || k < 0) return; const D = this.cold, d = (slot * CW + BONES + (PEOPLE - 1 + k * 10) * 2) * 4; this.touch(slot, BONES + (PEOPLE - 1 + k * 10) * 2, BONES + (PEOPLE + 9 + k * 10) * 2); if (!L) { for (let i = 0; i < 10; i++) { const o = d + i * 8; D[o] = D[o + 1] = D[o + 2] = 0; D[o + 3] = 1; } return; }
     s.fig ||= {}; const F = s.fig[seat] ||= FIG(s.spec.seats[seat]).parts; for (let i = 0; i < 10; i++) this.rigid(D, d + i * 8, L[i], F[i].c); const e = L[0].elements || L[0]; s.reach = Math.max(s.reach, Math.hypot(e[12] - s.center[0], e[13] - s.center[1], e[14] - s.center[2]) + 1.2);
   }
   shards(slot, pane, n = 24) { // places on a pane for the glass effects, in world coordinates
@@ -243,14 +244,14 @@ export class FleetView {
     }
     for (let i = L.length - 1; i >= 0; i--) { const s = L[i]; if (s.vis && s.g && s.g.b) { B.s[B.n] = (s.g.i + s.g.a) * 4; B.c[B.n++] = s.g.b; } } this.mesh.use(A); this.glass.use(B); this.mesh.visible = A.n + H.n > 0; this.glass.visible = B.n > 0;
     if (this.W.length) this.pump(); this.collect(this.budget ?? 1.5);
-    if (this.anyHot) { this.rows(this.tHot, this.hotDirty, HW, this.hotOnce); this.hotOnce = true; this.anyHot = false; }
-    if (this.anyCold) { this.rows(this.tCold, this.coldDirty, CW, this.coldOnce); this.coldOnce = true; this.anyCold = false; }
+    if (this.anyHot) { this.rows(this.tHot, this.hotDirty, HW, this.hotOnce, () => 0, i => { const s = this.S[i]; return s ? WH + Math.min(25, s.spec.wheels.length) * 2 : HW; }); this.hotOnce = true; this.anyHot = false; }
+    if (this.anyCold) { this.rows(this.tCold, this.coldDirty, CW, this.coldOnce, i => this.coldSpan[i * 2], i => this.coldSpan[i * 2 + 1]); this.coldOnce = true; this.anyCold = false; }
     I.slots = slots; I.near = near; I.mid = mid; I.far = far; I.tris = tris | 0; I.shadowTris = sh | 0;
   }
-  /* only the rows of vehicles that changed go to the graphics chip, one range for each because three.js wants it so; all of them when most did */
-  rows(t, dirty, w, some) { t.clearUpdateRanges(); let n = 0; for (let i = 0; i < this.top; i++) n += dirty[i]; const all = !some || n > this.max * .6; if (!all) for (let i = 0; i < this.top; i++) if (dirty[i]) t.addUpdateRange(i * w * 4, w * 4); dirty.fill(0); if (all || n) t.needsUpdate = true; }
+  /* only the rows of vehicles that changed, and of those only the part in use, go to the graphics chip, one range for each because three.js wants it so; all of them when most did */
+  rows(t, dirty, w, some, from, to) { t.clearUpdateRanges(); let n = 0; for (let i = 0; i < this.top; i++) n += dirty[i]; const all = !some || n > this.max * (w === CW ? .9 : .6); if (!all) for (let i = 0; i < this.top; i++) if (dirty[i]) { const a = from(i); t.addUpdateRange((i * w + a) * 4, (to(i) - a) * 4); } dirty.fill(0); if (all || n) t.needsUpdate = true; }
   /* lamps alone, for a vehicle that otherwise lies still */
-  lamps(slot, l) { const s = this.S[slot]; if (!s || s.lights === l) return; s.lights = l; this.cold[slot * CW * 4] = l; this.touch(slot); }
+  lamps(slot, l) { const s = this.S[slot]; if (!s || s.lights === l) return; s.lights = l; this.cold[slot * CW * 4] = l; this.touch(slot, 0, 1); }
   dispose() { for (const w of this.W) w.terminate(); this.mesh.removeFromParent(); this.glass.removeFromParent(); this.geo.dispose(); this.solid.dispose(); this.glassM.dispose(); this.mesh.customDepthMaterial.dispose(); this.tHot.dispose(); this.tCold.dispose(); }
 }
 import { figure as FIG } from './figures.js';
