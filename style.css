@@ -5,9 +5,11 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--hall);color:var(
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 button{font:inherit;font-weight:600;color:inherit;background:none;border:0;padding:0 14px;min-height:44px;cursor:pointer;border-radius:4px;white-space:nowrap}
 button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}button:disabled{opacity:.35;cursor:default}
-#load{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:start;gap:10px;padding:24px;background:var(--pink);color:var(--ink)}
-#load h1{margin:0;font-size:clamp(48px,11vw,132px);line-height:.88;font-weight:900;font-stretch:125%;letter-spacing:-.03em}#load p{margin:0;font-size:18px}
-.track{width:min(420px,80vw);height:10px;background:#0002}#prog{height:100%;width:0;background:var(--red)}
+#load{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:start;gap:10px;padding:24px;background:#090707;color:#fff;font-family:Ysabeau,Optima,Candara,sans-serif}
+#load h1{margin:0;font-size:clamp(44px,9vw,84px);line-height:1;font-weight:560;letter-spacing:-.012em}#load p{margin:0;font-size:19px;font-weight:560}
+/* on the heap under the wires of the main menu */
+.heap #load{background:none;place-content:end stretch;justify-items:stretch;padding:24px 22px max(34px,env(safe-area-inset-bottom))}.heap #load h1{display:none}.first #load>*{visibility:hidden}.heap #load .track{width:100%}
+.track{width:min(420px,80vw);height:2px;background:#fff4}#prog{height:100%;width:0;background:#fff}
 header{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:10px 18px;pointer-events:none;text-shadow:0 1px 6px #0008}
 header strong{font-size:24px;font-weight:900;font-stretch:125%;letter-spacing:-.02em}header button{pointer-events:auto;padding:0 10px}header button:hover{text-decoration:underline}
 .sheet{position:fixed;background:var(--pink);color:var(--ink);border-radius:3px;box-shadow:0 18px 50px #0007}

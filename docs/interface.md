@@ -9,7 +9,7 @@ The look: pink carbon-copy paper, red for things that break something, dark see-
 | Place | Content |
 |---|---|
 | Top left | Mode switch, claim so far (tap it to fold the figures away), the mode's figures, the crew's or rescue's line, the last few claims |
-| Top right | Pause, start over, hide the controls. On an upright phone below each other, so that a claim of eight figures has room |
+| Top right | Pause, start over. The tab at the right edge hides everything. On an upright phone below each other, so that a claim of eight figures has room |
 | Bottom | The bar, nine places |
 | Above the bar | One tray at a time on a phone (the speeds may stand beside the tools); on wide screens the cameras stay up beside the others. Messages and, on an upright phone, the camera's caption |
 | Right side, or bottom on an upright phone | The menu |
@@ -26,13 +26,14 @@ The look: pink carbon-copy paper, red for things that break something, dark see-
 | 8 | Map | grey | Map | Map | Map | |
 | 9 | More | More | More | More | More | More |
 
-- **Main menu** (`src/ui/home.js`): what comes up first, before any 3D is loaded: mode, vehicle, location, Start. Back to it with the house in the header or *Main menu* under More; the game waits behind it. An address with `?app=` (tests, a change of scenery that starts the page over) goes straight into the mode. The pictures in `src/ui/home/` are taken from the game, 1280 x 720.
+- **Main menu** (`src/ui/home.js`, 3D in `src/ui/hall.js`): what comes up first, before any mode is loaded. See [The gallery](#the-gallery). Back to it with the house in the header or *Main menu* under More; the game waits behind it. An address with `?app=` (tests, a change of scenery that starts the page over) goes straight into the mode.
 - **Map**: the locations of the mode in a tray, with a line about the one in use. They used to be in the menu, where nobody found them.
-- **Up and down** when the picture is dragged are one switch for every camera (`src/cams/invert.js`, Display): inverted at first, drag up to look down.
+- **Up and down** when the picture is dragged: one switch for each kind of camera (`src/cams/invert.js`, Display): while piloting (inverted at first), free camera, director and outside, on board (not inverted at first). The owner's reason: piloting is a controller's right stick, looking is a picture one moves.
 
 A place never moves. What a mode does not have just now is grey or empty.
 
-- **Fail**: eight failures, *All failures*, *Edit list*. Up to twelve of one's own choice, kept per mode (per aircraft in the air). The tray steps aside at the first damage and comes back with the next start; opened again by hand it stays.
+- **Fail**: eight failures, *All failures*, *Edit list*. A swipe across them, or the small red arrows at the sides, turn pages: first the player's own choice, then all others, eight at a time (`pages()` in `bar.js`); the number keys work on the page in sight. Up to twelve of one's own choice, kept per mode (per aircraft in the air). The tray steps aside at the first damage and comes back with the next start; opened again by hand it stays.
+- **The tab at the right edge** (`bare()`, key H) takes the whole interface away and brings it back, at any time; it stays in the same place, so that one can tap twice. It replaced an eye at the top right that nobody found.
 - **Speed**: Auto, 1x, 1/4, 1/20, 1/100, 1/400; the ship has 4x, 16x and 60x after them. The word under the icon is the speed there is, not the one asked for: `rateText()` in `pace.js`, "1x" only when it is.
 - **Touch**: the tools in a grid and one line about the chosen one. Switched on it stays on while other trays open; Fail or one of the mode's own trays ends it.
 - **After a crash**: *Start over*, *Watch replay*, *Claim form*, in this order.
@@ -110,3 +111,15 @@ English, short, dry. The voice is a claims department that has seen worse.
 
 - Ship voyages and car tests cannot be saved to a file; Physics exists for the aircraft only.
 - There is one language, and texts are spread through the code.
+
+## The gallery
+
+The owner found the first menu (a photograph under a gradient, bold type, rounded buttons) ordinary and asked for a presentation that leaves the usual paths but stays clean and works. The idea comes from sculpture, not from games: things taken apart and hung in the air, after Cornelia Parker's *Cold Dark Matter* and Damian Ortega's *Cosmic Thing*.
+
+- **Rules.** One exhibit, one lamp, one wall colour, its shadow on the wall. White lettering straight on the wall (Ysabeau, only used here and on the loading screen; the game keeps Archivo). The row of names is title and navigation in one. Photographs have white frames; the chosen one is in colour, the others are dimmed. Labels are dry and say something true. No gradients, panels, chips or icons.
+- **Exhibits** are files in `src/ui/hall/`: `<id>.bin` (pieces) and `<id>.webp` (what is painted on them). `node docs/tools/hang.mjs . all` takes them from the running game: the sheets are painted into a flat picture by the game's own shader, seats, people and engines keep their colours. `node docs/tools/hang-road.mjs .` makes the van and the coupe. Run them again when a vehicle has changed. Format at the top of `hang.mjs`.
+- **`hall.js`** moves each piece through a small table on the graphics chip (`Exhibit.pose`): assembled, hung, falling. `LOOK` says per vehicle how far apart it hangs and how it is turned. 10,000 to 70,000 triangles, one shadow map; thrown away once a mode is up.
+- **Photographs** of the locations: `src/ui/hall/places/<mode>-<id>.webp`, 480 x 300. A new location needs one.
+- **Entrance** (only when the app starts, `intro` in `home.js`): the room is dark, the title is on the floor, the lamp flickers on over a vehicle in one piece; a tap or any key takes it apart and the lettering appears. The dark first second also covers the loading of the 3D. Nothing red or bright may flash before it: `#load` and the app's own window are nearly black.
+- **Start**: `leave()` lets everything fall; `#load` then writes on the heap (`body.heap`); `close()` fades into the game.
+- A new mode or vehicle needs: an entry in `EXHIBITS` (`home.js`), its files, a wall colour that white text can be read on (4.5 to 1).

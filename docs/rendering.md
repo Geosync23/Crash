@@ -139,7 +139,7 @@ Drawing one picture, ms, and thousands of triangles / draw calls:
 | Cars | 63 (156k / 137) | 85 (222k / 210) | 168 (288k / 269) | 232 (449k / 403) | 331 (449k / 403) | 571 (449k / 403) |
 | Pixels of the picture, jet | 24 % | 38 % | 67 % | 100 % | 157 % | 352 % |
 
-The mirror floor of the cars is drawn before the picture and not in these times; it is there from *High* on. The calls of the cars contain what the picture itself needs.
+The mirror floor of the cars is drawn before the picture and not in these times; it is there from *High* on. Triangles and draw calls of the cars include it.
 
 ## Warm-up
 
