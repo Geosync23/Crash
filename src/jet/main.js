@@ -50,6 +50,8 @@ import { JetHost } from './cam-host.js';
 import { trail, glide, Turn, Clock } from '../cams/steady.js';
 import { Pan } from '../cams/pan.js';
 import { Sight } from './sight.js';
+import { retire, lightUp } from './spare.js';
+import { sample as gearSample } from './gear-mesh.js';
 import { Pacer, LONG, ASKED, rateText } from '../pace.js';
 
 const $ = id => document.getElementById('j-' + id), clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, R = Math.random, rr = (a, b) => a + (b - a) * R(), V3 = THREE.Vector3;
@@ -104,7 +106,7 @@ function setVol(on) { // scene depth is only resolved while the volume needs it
 function resize() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, touch ? 1.6 : 2) * quality; R3.setPixelRatio(d); R3.setSize(w, h, false); comp.setPixelRatio(d); comp.setSize(w, h); bloom.setSize(w * d / 2, h * d / 2); camera.aspect = w / h; camera.updateProjectionMatrix(); fin.uniforms.uA.value = w / h; }
 
 function reset() { // a brand new jet
-  if (tape && tape.on) { tape.on = false; tape.live = null; } if (skin) { skin.mesh.removeFromParent(); skin.geo.dispose(); skin.tN.dispose(); skin.tT.dispose(); skin.mat.dispose(); skin.mesh.customDepthMaterial.dispose(); } if (cargo) { cargo.swift?.release(); cargo.m.removeFromParent(); cargo.m.geometry.dispose(); cargo.tex.dispose(); cargo.m.material.dispose(); }
+  if (tape && tape.on) { tape.on = false; tape.live = null; } if (skin) { skin.mesh.removeFromParent(); skin.geo.dispose(); skin.tN.dispose(); skin.tT.dispose(); retire(skin.mat, skin.mesh.customDepthMaterial); } if (cargo) { cargo.swift?.release(); cargo.m.removeFromParent(); cargo.m.geometry.dispose(); cargo.tex.dispose(); retire(cargo.m.material, cargo.m.customDepthMaterial); }
   world.ceil = world.maxHeight + 2; srand(1 + R() * 1e9 | 0); S?.release?.(); J = craft.build(); S = J.S; FAILS = { ...craft.fails, hit: MIDAIR, bomb: CHARGE, eject: EJECT, sam: SAM, flock: FLOCK }; if (other) { other.dispose(); other = null; } S.log = null; S.ground = ground; const P = G.plan = plan(world.runways.length ? G.scene : 'usual', { world, craft, pilots: G.pilots, height: craft.id === 'dolphin' ? Math.min(G.height, 1500) : G.height, rr, manual: G.manual }); const y0 = rr(...craft.alt), x0 = rr(60 - TILE / 2, TILE / 2 - 2100), lane = rr(-130, 130), h0 = world.height(x0, lane); if (!P) for (let i = 0; i < S.nn; i++) { S.v[i * 3] = craft.cruise; S.p[i * 3] += x0; S.p[i * 3 + 1] += y0 + h0; S.p[i * 3 + 2] += lane; }
   if (P) { F = new craft.Flight(J, world, P.main); F.place(); F.state(); } else { F = new craft.Flight(J, world); F.lane = lane; F.alt = y0; } F.onGone = () => { if (G.pc) return; /* one patch of ground per crash: the replay depends on its record */ const a = Math.atan2(F.vel[2], F.vel[0]), c = Math.cos(a), q = Math.sin(a); G.pc = [F.pos[0] + c * 285, F.pos[2] + q * 285, c, q]; world.paintCentre(...G.pc); }; skin = new Skin(J, scene, world, 0, craft, atlases[craft.id] ||= craft.atlas(touch ? 1536 : 2048));
   extra?.dispose(); extra = craft.extras?.(J, scene, world) || null; cargo = new Cargo(J, scene, world, world, craft); if (world.q < .7) (lean ||= new Lean({ bits, camera, scene, sun: () => world.sun })).craft(cargo, skin, () => !tape?.on && G.first < 0 && !S.tears); bits.clear(); sparks.clear(); smoke.clear(); world.trees.unfell(); world.clearPaint(); world.soil.off(); tape && tape.reset(); windows();
@@ -581,9 +583,9 @@ function wire() {
    time it meets one, and that should not be at the moment of impact */
 let drill; // a rescue party nobody meets: it keeps the paint and glass of the real one ready
 function warm() {
-  if (!drill && F) { drill = new Rescue({ scene, world }); drill.call({ x: F.pos[0], z: F.pos[2], r: 15, fires: [{ x: F.pos[0], z: F.pos[2], kg: 1 }] }); drill.pose(6); for (const m of [drill.K?.mesh, drill.cloth, drill.spray, drill.glow, drill.fm]) if (m) m.visible = false; }
+  if (!drill && F) { drill = new Rescue({ scene, world }); drill.call({ x: F.pos[0], z: F.pos[2], r: 15, fires: [{ x: F.pos[0], z: F.pos[2], kg: 1 }] }); drill.pose(6); for (const m of [drill.K?.mesh, drill.cloth, drill.spray, drill.glow, drill.fm]) if (m) m.visible = false; scene.add(gearSample(world)); }
   if (!sam) samMake(); if (!sam.K) sam.make(); const kept = [], tap = smoke.tap; smoke.tap = null; smoke.add(3, focus.x, focus.y, focus.z, 0, 0, 0, 1, { life: 1, a: .2 }); smoke.add(4, focus.x, focus.y + 1, focus.z, 0, 0, 0, 1, { life: 1, a: .2 }); if (G.vol) vol.gather(smoke.P, focus, S.time);
-  scene.traverse(o => { const g = o.geometry; kept.push([o, o.visible, o.count, g?.instanceCount, o.frustumCulled]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; if (g?.isInstancedBufferGeometry && !(g.instanceCount > 0)) g.instanceCount = 1; });
+  lightUp(comp, scene); scene.traverse(o => { const g = o.geometry; kept.push([o, o.visible, o.count, g?.instanceCount, o.frustumCulled]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; if (g?.isInstancedBufferGeometry && !(g.instanceCount > 0)) g.instanceCount = 1; });
   try { R3.info.reset(); comp.render(); comp.render(); /* shadows are only prepared for the real light the second time */ } catch (e) { console.warn('warm-up', e); } for (const [o, v, c, n, f] of kept) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = c; if (o.geometry?.isInstancedBufferGeometry) o.geometry.instanceCount = n; } smoke.P.length = 0; smoke.tap = tap; for (const P of drill?.late || []) P.clear(); /* its later parties have done their part */
 }
 /* A short crash nobody sees: code runs slowly the first few times, and so does everything drawn for the first time */

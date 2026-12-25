@@ -1,6 +1,7 @@
 // The other aircraft in a mid-air collision: a second complete airframe with its own skin, cabin and people. It flies in on
 // rails, homing on the target, and becomes fully physical just before the hulls touch; from then on nodes of the two
 // shells push and drag on each other, and both tear.
+import { retire } from './spare.js';
 import * as THREE from 'three';
 import { Skin } from './skin.js';
 import { Cargo } from './debris.js';
@@ -47,7 +48,7 @@ export class Intruder {
   get still() { return this.live && this.S.asleep > this.S.nn * .985; }
   draw(ox, oy, oz, lag) { const { S, skin, cargo } = this, n = S.nn * 3; if (lag > 0) { this.save.set(S.p.subarray(0, n)); for (let i = 0; i < n; i++) S.p[i] -= S.v[i] * lag; } skin.mesh.position.set(ox, oy, oz); skin.U.uLamp.value = this.hit ? 0 : 1; skin.update(ox, oy, oz); this.extra?.update(this.F2, this.ts ?? 1, ox, oy, oz); cargo.sync(lag); if (lag > 0) S.p.set(this.save.subarray(0, n)); }
   show(on) { this.skin.mesh.visible = this.cargo.m.visible = on;  if (this.extra) for (const q of this.extra.m || this.extra.mesh ? [this.extra] : this.extra.list || []) { const o = q.m || q.mesh; if (o) o.visible = on; } }
-  dispose() { this.S.release?.(); this.cargo.swift?.release(); this.extra?.dispose(); const { skin: k, cargo: c } = this; for (const m of [k.mesh, c.m]) { m.removeFromParent(); m.geometry.dispose(); m.customDepthMaterial.dispose(); m.material.dispose(); } k.tN.dispose(); k.tT.dispose(); c.tex.dispose(); }
+  dispose() { this.S.release?.(); this.cargo.swift?.release(); this.extra?.dispose(); const { skin: k, cargo: c } = this; for (const m of [k.mesh, c.m]) { m.removeFromParent(); m.geometry.dispose(); retire(m.customDepthMaterial, m.material); } k.tN.dispose(); k.tT.dispose(); c.tex.dispose(); }
 }
 
 /* An aircraft with a crew of its own, sharing the airport. It is held at its start until the two will arrive together,

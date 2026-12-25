@@ -19,7 +19,9 @@ import { exportFile, importFile } from '../jet/tape-file.js';
 import * as Files from './train-file.js';
 import { Hand, HANDS } from './hand.js';
 import { TrainRescue } from './rescue-train.js';
+import { Rescue } from '../jet/rescue.js';
 import { tend } from '../jet/herd.js';
+import { lightUp } from '../jet/spare.js';
 import { CarSkin } from './car-skin.js';
 import { Load } from './load.js';
 import { Bogies } from './bogies.js';
@@ -257,7 +259,10 @@ function wire() {
 }
 /* Everything that may turn up later is drawn once, behind the loading screen, and a short crash nobody sees is run: code and the graphics chip are
    both slow the first time they meet something */
-function warm() { const kept = [], tap = smoke.tap; smoke.tap = null; const f = cams.focus; smoke.add(3, f.x, f.y, f.z, 0, 0, 0, 1, { life: 1, a: .2 }); smoke.add(4, f.x, f.y + 1, f.z, 0, 0, 0, 1, { life: 1, a: .2 }); if (G.vol) vol.gather(smoke.P, f, T.time); scene.traverse(o => { const g = o.geometry; kept.push([o, o.visible, o.count, g?.instanceCount, o.frustumCulled]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; if (g?.isInstancedBufferGeometry && !(g.instanceCount > 0)) g.instanceCount = 1; }); try { R3.info.reset(); comp.render(); comp.render(); } catch (e) { console.warn('warm-up', e); } for (const [o, v, c, n, q] of kept) { o.visible = v; o.frustumCulled = q; if (o.isInstancedMesh) o.count = c; if (o.geometry?.isInstancedBufferGeometry) o.geometry.instanceCount = n; } smoke.P.length = 0; smoke.tap = tap; }
+let drill; /* a rescue party nobody meets: it keeps the paint and glass of the real one ready */
+function warm() {
+  if (!drill) try { const f = cams.focus; drill = new Rescue({ scene, world }); drill.call({ x: f.x, z: f.z, r: 15, fires: [{ x: f.x, z: f.z, kg: 1 }] }); drill.pose(6); for (const m of [drill.K?.mesh, drill.cloth, drill.spray, drill.glow, drill.fm]) if (m) m.visible = false; } catch (e) { console.warn('drill', e); }
+  const kept = [], tap = smoke.tap; smoke.tap = null; const f = cams.focus; smoke.add(3, f.x, f.y, f.z, 0, 0, 0, 1, { life: 1, a: .2 }); smoke.add(4, f.x, f.y + 1, f.z, 0, 0, 0, 1, { life: 1, a: .2 }); if (G.vol) vol.gather(smoke.P, f, T.time); lightUp(comp, scene); scene.traverse(o => { const g = o.geometry; kept.push([o, o.visible, o.count, g?.instanceCount, o.frustumCulled]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; if (g?.isInstancedBufferGeometry && !(g.instanceCount > 0)) g.instanceCount = 1; }); try { R3.info.reset(); comp.render(); comp.render(); } catch (e) { console.warn('warm-up', e); } for (const [o, v, c, n, q] of kept) { o.visible = v; o.frustumCulled = q; if (o.isInstancedMesh) o.count = c; if (o.geometry?.isInstancedBufferGeometry) o.geometry.instanceCount = n; } smoke.P.length = 0; smoke.tap = tap; for (const P of drill?.late || []) P.clear(); }
 function rehearse() { const on = G.active; try { G.noDraw = true; G.active = false; setTs('1'); T.derail(T.cars[0], 0, 'axle'); for (let i = 0; i < 40; i++) tick(1 / 60); G.noDraw = false; tick(1 / 60); } catch (e) { console.warn('rehearsal', e); } G.noDraw = false; G.active = on; $('note').hidden = true; setTs('auto'); }
 export async function boot(progress) {
   const q = new URLSearchParams(location.search); manual = q.has('manual'); if (q.get('place')) G.place = q.get('place'); if (!PLACE_LIST.some(p => p[0] === G.place)) G.place = PLACE_LIST[0][0]; if (q.get('train')) G.kind = q.get('train'); if (!FLEET[G.kind]) G.kind = 'commuter'; mount({ fails: LIST, objects: OBJECTS, trains: Object.entries(FLEET).map(([k, v]) => [k, v[0]]), places: PLACE_LIST }); await document.fonts?.load('900 100px Archivo').catch(() => { }); const cv = $('view'); stage(cv); cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G.active = false; document.getElementById('load').hidden = false; document.getElementById('msg').textContent = 'The graphics chip dropped the scene. Reloading.'; const go = () => { if (!document.hidden) location.reload(); }; document.addEventListener('visibilitychange', go); setTimeout(go, 1200); });
