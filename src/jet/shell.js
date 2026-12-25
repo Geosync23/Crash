@@ -2,6 +2,7 @@
 // beam. When an edge fails, the node at the crack tip is split in two along the line of the tear, the sheets on either
 // side go their own way, and the load moves on to the next node. Joints fail one rivet at a time.
 import { attach } from './solver.js';
+import { hasten } from './fast.js';
 import { MU, PUSH, HEAVE, DEEP, DIGS } from './surface.js';
 export const H = 1 / 1200, G9 = 9.81;
 let seed = 7; export const srand = s => { seed = Math.imul(s >>> 0 || 1, 2654435761) >>> 0 || 1; for (let i = 0; i < 12; i++) rnd(); }; export const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
@@ -21,7 +22,7 @@ export class Shell {
     this.ba = new Int32Array(maxB); this.bb = new Int32Array(maxB); for (const k of ['L', 'k', 'c', 'fy', 'fb']) this[k] = new F(maxB); this.L0 = new F(maxB); this.on = new Uint8Array(maxB); this.bt = new Uint8Array(maxB); this.riv = new Uint8Array(maxB); this.rivN = new Uint8Array(maxB); this.cool = new Int32Array(maxB); this.ctl = new Uint8Array(maxB);
     this.t = new Int32Array(maxT * 3); this.kind = new Uint8Array(maxT); this.cl = new Float32Array(maxT); this.torn = new Uint8Array(maxT); this.area = new Float32Array(maxT); this.carry = new Int32Array(maxT * 2).fill(-1);
     this.gh = new F(maxN).fill(-1e9); this.gn = new F(maxN * 3); this.adjB = []; this.adjT = []; this.nn = this.nb = this.nt = 0;
-    this.tick = 0; this.time = 0; this.rivets = 0; this.popped = 0; this.tears = 0; this.plastic = 0; this.ev = []; this.fail = []; this.pairs = new Int32Array(60000); this.pn = 0; this.ground = null; this.crashed = false; this.hitN = 0; this.hitE = 0; this.bendOf = new Map(); this.strength = 1; this.log = null; this.law = LAW; this.fast = o.js ? false : attach(this);
+    this.tick = 0; this.time = 0; this.rivets = 0; this.popped = 0; this.tears = 0; this.plastic = 0; this.ev = []; this.fail = []; this.pairs = new Int32Array(60000); this.pn = 0; this.ground = null; this.crashed = false; this.hitN = 0; this.hitE = 0; this.bendOf = new Map(); this.strength = 1; this.log = null; this.law = LAW; this.fast = o.js ? false : !o.plain && hasten(this) ? 2 : attach(this);
   }
   node(x, y, z, m) { const i = this.nn++; this.p.set([x, y, z], i * 3); this.x0.set([x, y, z], i * 3); this.w[i] = 1 / m; this.src[i] = i; this.adjB[i] = []; this.adjT[i] = []; return i; }
   mass(i, m) { this.w[i] = 1 / (1 / this.w[i] + m); }
@@ -36,14 +37,17 @@ export class Shell {
 
   // ---- solver ----------------------------------------------------------------
   step() {
-    const { p, v, w, h: H } = this, g = G9 * H * this.law.grav; this.tick++; this.time += H;
-    const Z = this.slp, rest = this.crashed; if (rest && this.tick % 40 === 0) this.doze(); for (let i = 0, n = this.nn; i < n; i++) { const o = i * 3; if (rest && Z[i] > 15) { if (v[o] * v[o] + v[o + 1] * v[o + 1] + v[o + 2] * v[o + 2] > .02 * (this.lax || 1)) Z[i] = 0; else { v[o] = v[o + 1] = v[o + 2] = 0; continue; } } v[o + 1] -= g; }
+    const H = this.h, g = G9 * H * this.law.grav; this.tick++; this.time += H;
+    const rest = this.crashed; if (rest && this.tick % 40 === 0) this.doze(); this.fall(g, rest);
     if (this.hand) this.hand(H); if (this.guard && (this.tick & 3) === 0) this.guard();
     if ((this.tick & 3) === 0) { this.aero(H * 4); this.probe(); if (this.crashed && this.tick % (this.asleep > this.nn * .8 ? 60 : 20) === 0) this.near(); }
     this.solve(); this.contact(); if (this.ground && this.ground.solids) this.ground.solids.contact(this); if (this.ground && this.ground.wood) this.ground.wood.contact(this); if (this.ground && this.ground.barns) this.ground.barns.contact(this); if (this.ground && this.ground.water) this.ground.water.contact(this); if (this.ground && this.ground.city) this.ground.city.contact(this); if (this.pn && this.tick & 1) this.repel(); if (this.rub) this.rub.step();
-    for (let i = 0, n = this.nn * 3; i < n; i++) p[i] += v[i] * H;
+    this.move(H);
     if (this.fail.length) this.tear(); if (this.tears !== this.cutAt && this.tick % 24 === 0) { this.sever(); if (this.rub) this.rub.sort(); }
   }
+  /* fast.js replaces these, solve, aero, near, repel and contact by compiled versions; what is changed here has to be changed there */
+  fall(g, rest) { const { v, slp: Z } = this; for (let i = 0, n = this.nn; i < n; i++) { const o = i * 3; if (rest && Z[i] > 15) { if (v[o] * v[o] + v[o + 1] * v[o + 1] + v[o + 2] * v[o + 2] > .02 * (this.lax || 1)) Z[i] = 0; else { v[o] = v[o + 1] = v[o + 2] = 0; continue; } } v[o + 1] -= g; } }
+  move(h) { const { p, v } = this; for (let i = 0, n = this.nn * 3; i < n; i++) p[i] += v[i] * h; }
   solve() {
     const { p, v, w, ba, bb, L, L0, k, c, fy, fb, on, bt, riv, rivN, cool, dmg, nb, tick, slp } = this; let work = 0; const h = this.h;
     for (let i = 0; i < nb; i++) {
@@ -110,8 +114,9 @@ export class Shell {
       for (let e = 0; e < 3; e++) { const o = e === 0 ? A : e === 1 ? B : D; let k = w[o / 3]; const lim = 25 / ((Math.abs(j) + 1e-9)); if (k > lim) k = lim; v[o] += fx * k; v[o + 1] += fy * k; v[o + 2] += fz * k; } }
   }
   probe() { const { p, v, gh, gn, ground, nn, slp } = this, rest = this.crashed && this.asleep > 0; if (!ground) return; for (let i = 0; i < nn; i++) { const o = i * 3; if (rest && slp[i] > 15 && this.tick & 60) continue; /* asleep: look now and then */ if (this.tick & 12 && gh[i] > -1e8) { const up = p[o + 1] - gh[i]; if (up > 2.5 && up > 2 + (Math.abs(v[o]) + Math.abs(v[o + 1]) + Math.abs(v[o + 2])) * .03) continue; } /* well clear of the ground: every fourth time will do */ if (ground.over ? ground.over(p[o], p[o + 1], p[o + 2]) : p[o + 1] > ground.max) { gh[i] = -1e9; continue; } const soil = ground.soil; if (ground.kind && (p[o + 1] < gh[i] + 1 || gh[i] < -1e8)) this.sf[i] = ground.kind(p[o], p[o + 2]); const deep = this.law.deep * DEEP[this.sf[i]]; if (DIGS[this.sf[i]] && p[o + 1] < gh[i] + .5 && soil && soil.live && soil.inside(p[o], p[o + 2])) { if (this.give[i] === 2) soil.dig(p[o], p[o + 1], p[o + 2], this.foot, v[o], v[o + 2]); else if (this.give[i] === 3) { const s = Math.hypot(v[o], v[o + 2]), D = this.dep[i]; if (D < deep) soil.dig(p[o], gh[i] - Math.min(this.law.bite, s * .002) * (1 - D / deep), p[o + 2], this.foot * .95, v[o], v[o + 2], 1); } this.give[i] = 1; } else this.give[i] = 0; gh[i] = ground.height(p[o], p[o + 2], gn, o); this.dep[i] = this.give[i] ? Math.max(0, -(soil.again ? soil.again(p[o], p[o + 2]) : soil.at(p[o], p[o + 2]))) : 0; if (p[o + 1] < gh[i] + .4) { const a = Math.floor(p[o] * 1.1), b = Math.floor(p[o + 2] * 1.1), q = Math.imul(a * 374761393 + b * 668265263 | 0, 1274126177); gh[i] += ((q ^ q >>> 13) & 255) * 1.2e-4 + .01; } } }
-  contact() {
-    const H = this.h, { p, v, w, gh, gn, nn, tick } = this; let e = 0; for (let i = 0; i < nn; i++) { if (gh[i] < -1e8) continue; const o = i * 3, d = (p[o + 1] - gh[i]) * gn[o + 1] - .02; if (d > 0) continue; const nx = gn[o], ny = gn[o + 1], nz = gn[o + 2], vn = v[o] * nx + v[o + 1] * ny + v[o + 2] * nz, tgt = Math.min(-d * 30, 1.5) + (vn < -1 ? -vn * this.law.bounce : 0); if (vn >= tgt) continue; let j = tgt - vn; if (this.give[i]) { const D = this.dep[i] * this.law.sink, cap = (1 + this.law.bounce * 8) * w[i] * H * this.sole * (this.law.q * PUSH[this.sf[i]] * (1 + D * 2 + D * D * D * 6) + this.law.rho * HEAVE[this.sf[i]] * (vn < 0 ? vn * vn : 0)); if (j > cap) { j = cap; this.give[i] = 2; } } let tx = v[o] - vn * nx, ty = v[o + 1] - vn * ny, tz = v[o + 2] - vn * nz; const s = Math.sqrt(tx * tx + ty * ty + tz * tz), f = Math.min(1, (this.law.mu * MU[this.sf[i]] * j + (s > 1 ? Math.min(.1, -d * .7) * (this.give[i] ? this.law.plough : 1) : .006)) / (s + 1e-6)); if (s > 5 && this.give[i] === 1) this.give[i] = 3; if (s > 12 && tick % 12 === i % 12) this.wear(i, s); // friction, plus soil ploughed aside
+  contact() { this.touch(null, this.nn); }
+  touch(list, n) { // the ground under corners 0 to n, or under those in the list
+    const H = this.h, { p, v, w, gh, gn, tick } = this; let e = 0; for (let a = 0; a < n; a++) { const i = list ? list[a] : a; if (gh[i] < -1e8) continue; const o = i * 3, d = (p[o + 1] - gh[i]) * gn[o + 1] - .02; if (d > 0) continue; const nx = gn[o], ny = gn[o + 1], nz = gn[o + 2], vn = v[o] * nx + v[o + 1] * ny + v[o + 2] * nz, tgt = Math.min(-d * 30, 1.5) + (vn < -1 ? -vn * this.law.bounce : 0); if (vn >= tgt) continue; let j = tgt - vn; if (this.give[i]) { const D = this.dep[i] * this.law.sink, cap = (1 + this.law.bounce * 8) * w[i] * H * this.sole * (this.law.q * PUSH[this.sf[i]] * (1 + D * 2 + D * D * D * 6) + this.law.rho * HEAVE[this.sf[i]] * (vn < 0 ? vn * vn : 0)); if (j > cap) { j = cap; this.give[i] = 2; } } let tx = v[o] - vn * nx, ty = v[o + 1] - vn * ny, tz = v[o + 2] - vn * nz; const s = Math.sqrt(tx * tx + ty * ty + tz * tz), f = Math.min(1, (this.law.mu * MU[this.sf[i]] * j + (s > 1 ? Math.min(.1, -d * .7) * (this.give[i] ? this.law.plough : 1) : .006)) / (s + 1e-6)); if (s > 5 && this.give[i] === 1) this.give[i] = 3; if (s > 12 && tick % 12 === i % 12) this.wear(i, s); // friction, plus soil ploughed aside
       v[o] += nx * j - tx * f; v[o + 1] += ny * j - ty * f; v[o + 2] += nz * j - tz * f; if (vn < -1) { e += j * j / w[i]; if (this.ev.length < 400 && rnd() < .06 + j * .02) this.ev.push([2, p[o], gh[i], p[o + 2], v[o], v[o + 1], v[o + 2], j, this.sf[i]]); } else if (s > 6 && rnd() < .012 && this.ev.length < 400) this.ev.push([3, p[o], gh[i], p[o + 2], v[o], v[o + 1], v[o + 2], s, this.sf[i]]); this.hitN++; }
     this.hitE += e; if (e > 0) this.crashed = true;
   }

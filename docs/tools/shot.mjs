@@ -51,7 +51,7 @@ let n = 0, sq = 0; for (const s of steps) {
     const cdp = await page.context().newCDPSession(page), sec = +arg || 1, own = {}; await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start');
     const ms = await page.evaluate(t => { const t0 = performance.now(); advance(t); return performance.now() - t0; }, sec), { profile } = await cdp.send('Profiler.stop'), node = new Map(profile.nodes.map(q => [q.id, q.callFrame])), frames = sec * 30;
     profile.samples.forEach((id, i) => { const f = node.get(id), k = `${f.functionName || 'anonymous'} ${f.url.split('/').pop()}:${f.lineNumber + 1}`; own[k] = (own[k] || 0) + profile.timeDeltas[i] / 1000; });
-    console.log(`${(ms / frames).toFixed(1)} ms a picture of 1/30 s, drawing not included`); for (const [k, t] of Object.entries(own).sort((a, b) => b[1] - a[1]).slice(0, 14)) console.log('  ', (t / frames).toFixed(2), k);
+    console.log(`${(ms / frames).toFixed(1)} ms a picture of 1/30 s, drawing not included`); for (const [k, t] of Object.entries(own).sort((a, b) => b[1] - a[1]).slice(0, +env.TOP || 14)) console.log('  ', (t / frames).toFixed(2), k);
   }
   else { const r = await page.evaluate(s); if (r !== undefined) console.log(s.slice(0, 60), '=>', JSON.stringify(r)); }
 }
