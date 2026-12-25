@@ -38,6 +38,8 @@ export class Toll {
     return max(0, m.g - 16) / 75 + max(0, d - .55) * .36 + (m.out ? .1 + min(.3, (m.v0 || 0) / 260) : 0) + (m.hurt || c.man?.hurt ? .52 : 0) + max(hot ? .35 : 0, min(1.2, m.burn || 0)) + max(0, (m.smoke || 0) - 60) / 160 + max(0, (m.wet || 0) - 50) / 60 + (hash(m.i + this.seed) - .5) * .3; }
   state(m, fires, x = this.harm(m, fires)) { const t = this.now; return x >= .95 ? 'dead' : max(m.until || 0, m.faint || 0) > t ? 'unconscious' : x >= .36 ? 'hurt' : (m.dazed || 0) > t ? 'dazed' : 'ok'; }
   /* for the claim form: how many left on their own feet */
+  /* how it ended, or how it stands if the rescue is skipped: everybody is in one of the three */
+  outcome(fires, evac) { const n = this.L.length, L = evac?.up ? evac.people : this.verdict(fires), c = h => L.filter(p => p.how === h).length, ok = c('ok'), hurt = c('hurt'); return { n, ok, hurt, lost: Math.max(0, n - ok - hurt) }; }
   walked(fires, evac) { const n = this.L.length, k = evac?.up ? evac.people.filter(p => p.how === 'ok').length : this.verdict(fires).filter(v => v.how === 'ok').length; return `${k} of ${n}`; }
   verdict(fires) { return this.L.map(m => { const x = this.harm(m, fires), state = this.state(m, fires, x); return { c: m.c, P: m.c.person || null, how: state === 'dead' ? 'lost' : state === 'hurt' || state === 'unconscious' ? 'hurt' : 'ok', state, x, g: m.g, m }; }); }
 }
