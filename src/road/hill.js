@@ -69,7 +69,7 @@ function country(x, z) {
   return h;
 }
 /* and pulled into place along the road, so that it runs along the slope and not through it */
-const PIN = []; for (let i = 0; i <= N; i += 14) { const s = i - MID, t = smooth(END - 34, END + 6, abs(s)); PIN.push(LX[i], LZ[i], LY[i] - 2.3 + 20 * t - country(LX[i], LZ[i])); }
+const PIN = []; for (let i = 0; i <= N; i += 14) { const s = i - MID, t = smooth(END - 52, END - 16, abs(s)); PIN.push(LX[i], LZ[i], LY[i] - 2.3 + 14 * t - country(LX[i], LZ[i])); }
 const REACH = 1 / 95 ** 4;
 export function natural(x, z) {
   let w = REACH, v = 0, near = 1e18; for (let i = 0; i < PIN.length; i += 3) { const a = PIN[i] - x, b = PIN[i + 1] - z, r = a * a + b * b, e = 1 / ((r + 160) * (r + 160)); w += e; v += e * PIN[i + 2]; if (r < near) near = r; }
