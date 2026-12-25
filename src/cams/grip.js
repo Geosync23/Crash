@@ -19,7 +19,7 @@ export class Grip {
     const end = e => { if (!this.f.delete(e.pointerId)) return; this.gap = 0; if (!this.f.size) { if (this.moved) this.off = this.t; this.moved = false; } };
     cv.addEventListener('pointerdown', e => { if (e.button || !x.on()) return; if (!this.f.size) this.moved = false; this.f.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY]); this.gap = 0; });
     addEventListener('pointermove', e => {
-      const p = this.f.get(e.pointerId); if (!p) return; if (!x.on()) { this.f.clear(); return; } const dx = e.clientX - p[0], dy = e.clientY - p[1]; if (!this.moved && this.f.size === 1 && hypot(e.clientX - p[2], e.clientY - p[3]) < 7) return; /* a tap is not a drag */ this.moved = true; p[0] = e.clientX; p[1] = e.clientY;
+      const p = this.f.get(e.pointerId); if (!p) return; if (!x.on()) { this.f.clear(); return; } const dx = e.clientX - p[0], dy = (e.clientY - p[1]) * (x.flip?.() ? -1 : 1); /* flip: up and down the other way round, as many like it while flying */ if (!this.moved && this.f.size === 1 && hypot(e.clientX - p[2], e.clientY - p[3]) < 7) return; /* a tap is not a drag */ this.moved = true; p[0] = e.clientX; p[1] = e.clientY;
       if (this.f.size === 1) { const k = 1 / min(innerWidth, innerHeight), W = this.want; if (this.in) { W.yaw = clamp(W.yaw + dx * k * 1.7, -2.7, 2.7); W.pit = clamp(W.pit + dy * k * 1.5, -1.1, 1.1); } else { W.yaw -= dx * k * 4; W.pit += dy * k * 2.6; } }
       else { const [a, b] = [...this.f.values()], g = hypot(a[0] - b[0], a[1] - b[1]); if (this.gap > 8 && g > 8) this.zoom(this.gap / g); this.gap = g; }
     });

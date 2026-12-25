@@ -48,7 +48,7 @@ bar.panel.add({ id: 'extra', title: 'Extra', note: () => G.extra ? 'On' : '', it
 
 The tray is the same in every mode that uses `src/cams/tray.js`: views in the first row, styles in the second, and below them what the chosen camera can be told. The names of its views stand there; tapping the camera again goes to the next one. The choice is stored. Which camera exists where, and why one is missing: [cameras.md](cameras.md).
 
-After a crash with a rescue, *Claim form* is a button next to *Start over* and *Watch replay* until the scene has calmed down; then the form opens by itself.
+After a crash with a rescue, *Claim form* is a button next to *Start over* and *Watch replay*. The form opens by itself when the rescue is over, because who was saved is part of the outcome. While a rescue runs, a very small *Skip rescue* under the icons at the top right (`bar.skip`) hands it out at once, with the outcome as it stands; put away, the scene goes on behind it. While flying by hand, dragging the picture turns the camera with up and down inverted (menu, Flight); a double tap looks ahead again.
 
 The Rescue camera has three views: Crews (goes by itself to whatever is happening), Press line, Investigators.
 

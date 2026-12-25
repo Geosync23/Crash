@@ -81,7 +81,7 @@ Classic crews do none of this. They hold their line and lose in the end.
 - At sea, lifeboats and a helicopter; the helicopter also comes on land when nothing on wheels gets through.
 - `pose(t)` places everybody as a pure function of the time since the call.
 - `step()` runs live only: foam really takes fuel out of the fires.
-- While the scene is going on, the claim form is only a button. It opens by itself when things have calmed down after the press has come (`rescue.settled`): everybody out, nobody left to carry, or four minutes at the latest. With minibuses it waits until the last one has left, but never longer than five minutes. It used to cover the press, which is why nobody ever saw them.
+- The claim form opens by itself when the scene has calmed down (`rescue.settled`): everybody out, nobody left to carry, five minutes at the latest. Before that the owner can press *Skip rescue*. It was tried early once (22 s after the call) and taken back: the outcome is part of the total.
 
 `rescue-late.js` adds two later parties, each with its own mesh and its own slow planning: more ambulances and two police cars, then news vans, reporters held back by officers, and investigators with markers. The first party's vehicles, times and random numbers are never touched by it.
 

@@ -66,7 +66,7 @@ export class Coastguard {
   }
   arrive(i, da, d) { const c = this.heart, a = this.a0 + da, b = this.B[i], x = c[0] + cos(a) * d, z = c[2] + sin(a) * d, h = atan2(c[2] - z, c[0] - x); b.on = true; b.place(x, z, h, b.K.top * .8); b.job = 'come'; b.t0 = this.t; for (const k of this.crew) if (k.v === i) { k.at = i; k.p = k.home.slice(); } }
   waits(real) { // real: seconds of real time since the form would otherwise have come
-    if (!this.on) { this.call(true); this.realT = real; return true; } if (real - (this.realT ??= real) > 100) return false; return !this.done;
+    if (!this.on) { this.call(true); this.realT = real; return true; } if (real - (this.realT ??= real) > 300) return false; return !this.done;
   }
 
   // ---- what the sea near her does: she draws things in as she goes under
