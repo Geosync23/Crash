@@ -1,10 +1,11 @@
 // Diggable ground: a 640 x 160 m strip of 25 cm cells laid along the crash. Each cell holds how far the surface has moved
 // and how churned it is. Wreckage that overloads the soil pushes it down; the spoil is shoved ahead and aside, then slumps.
+import { room } from './arena.js';
 export const NX = 2560, NZ = 640, CELL = .25, TC = 40, TX = NX / TC, TZ = NZ / TC, PERIOD = 4096;
 export const GRIP = { wall: .5 }; // steepest wall wreckage feels: loose soil gives way instead of stopping it dead
 const wrap = d => d - PERIOD * Math.round(d / PERIOD), HX = NX * CELL / 2, HZ = NZ * CELL / 2;
 export class Soil {
-  constructor(base) { this.base = base; this.D = new Float32Array(NX * NZ * 2); this.touched = new Uint8Array(TX * TZ); this.active = new Uint8Array(TX * TZ); this.dirtyT = new Uint8Array(TX * TZ); this.flag = new Uint8Array(NX * NZ); this.list = []; this.log = []; this.live = false; this.x = this.z = this.s = 0; this.c = 1; this.gx = this.gz = 0; this.last = 0; this.n = 0; this.maskDirty = true; this.moved = 0; this.floor = -2.2; }
+  constructor(base) { this.base = base; this.D = room(Float32Array, NX * NZ * 2); this.touched = room(Uint8Array, TX * TZ); this.active = new Uint8Array(TX * TZ); this.dirtyT = new Uint8Array(TX * TZ); this.flag = new Uint8Array(NX * NZ); this.list = []; this.log = []; this.live = false; this.x = this.z = this.s = 0; this.c = 1; this.gx = this.gz = 0; this.last = 0; this.n = 0; this.maskDirty = true; this.moved = 0; this.floor = -2.2; }
   place(x, z, c, s) { this.reset(); this.log.length = 0; const l = Math.hypot(c, s) || 1; this.x = x; this.z = z; this.c = c / l; this.s = s / l; this.live = true; this.last = 0; this.moved = 0; this.survey(); }
   off() { this.reset(); this.log.length = 0; this.live = false; }
   reset() { const { D, touched } = this; for (let t = 0; t < touched.length; t++) if (touched[t]) { const i0 = t % TX * TC, j0 = (t / TX | 0) * TC; for (let j = 0; j < TC; j++) D.fill(0, ((j0 + j) * NX + i0) * 2, ((j0 + j) * NX + i0 + TC) * 2); touched[t] = 0; this.dirtyT[t] = 1; } this.active.fill(0); for (const k of this.list) this.flag[k] = 0; this.list.length = 0; this.n = 0; this.maskDirty = true; }
