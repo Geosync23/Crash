@@ -7,6 +7,8 @@
      steer(S, i, h)    hands and feet of a vehicle that runs on real physics: S.steer[i], S.gas[i], S.lock[i]
 
    What they do is one of ACTS; which one is weighted by the style. On a quiet road everyone looks competent.              */
+import { LAY } from './lay.js';
+import * as HS from './hill-sim.js';
 const { abs, max, min, sqrt, sign, atan2, hypot } = Math;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
@@ -45,7 +47,7 @@ function look(S, i, dt) {
   if (D.after === 'halt' && t > D.till) { D.halt = true; act(S, i, 'lockup', 6); }
   if (D.halt) { S.acc[i] = -9.5; return; }
   if (S.slicks.length && S.mode[i] === 1) { /* something on the road: ice, fuel, a ball pit */
-    const x = S.P[i * 3], z = S.P[i * 3 + 2]; for (const q of S.slicks) if (D.slid !== q && abs(x - q.x) < q.rx && abs(z - q.z) < q.rz + .6) { D.slid = q; if (r() < (q.kind === 'ice' ? .85 : .6)) act(S, i, r() < .4 ? 'lockup' : r() < .6 ? 'swerve' : 'brake'); break; } }
+    const x = S.P[i * 3], z = S.P[i * 3 + 2]; for (const q of S.slicks) if (D.slid !== q && (LAY.hill ? HS.inSlick(q, x, z) : abs(x - q.x) < q.rx && abs(z - q.z) < q.rz + .6)) { D.slid = q; if (r() < (q.kind === 'ice' ? .85 : .6)) act(S, i, r() < .4 ? 'lockup' : r() < .6 ? 'swerve' : 'brake'); break; } }
   if (D.touches && t > D.till && S.mode[i] === 2) { S.acc[i] = -3.6; return; }
   const C = S.cond, v0 = S.limit * D.fast * S.kindFast[i] * C.pace * S.slow(i), hot = S.hotFor(i);
   /* eyes: the road ahead is only sampled now and then; in between the driver carries on with the last picture */
@@ -62,7 +64,7 @@ function look(S, i, dt) {
   const T = D.T * S.head * C.room, s0 = 2.2, dv = v - l, star = s0 + max(0, v * T + v * dv / 5.2), free = 1 - (v / max(1, v0)) ** 4;
   let a = 1.7 * (free - (g < 900 ? (star / max(g, .4)) ** 2 : 0));
   if (D.asleep) { a = .1; D.want += ((D.sway || 1) * .55 + (r() - .5) * .8) * dt; S.aim[i] = S.lane0[i] + D.want; if (S.mode[i] === 1 && abs(D.want) > 2.6) S.promote(i, 'drift'); S.acc[i] = a; return; }
-  if (D.noBrakes) { S.acc[i] = max(a, -.35); if (a < -3 && t > D.till) act(S, i, r() < .7 ? 'swerve' : 'freeze'); return; }
+  if (D.noBrakes) { if (LAY.hill && HS.runaway(S, i, D)) return; S.acc[i] = max(a, -.35); if (a < -3 && t > D.till) act(S, i, r() < .7 ? 'swerve' : 'freeze'); return; }
   const need = dv > 0 ? dv * dv / (2 * max(g - .8, .25)) : 0, ttc = dv > .5 ? g / dv : 99;
   if (t < D.till) { S.acc[i] = ACT[D.act]?.(S, i, D, a, need) ?? a; return; }
   if (hot && v > 5 && (need > 4.2 || (ttc < 1.15 && need > 2.2))) { act(S, i, ACTS[pick(D.acts, r)]); S.acc[i] = ACT[D.act](S, i, D, a, need); return; }
@@ -70,11 +72,11 @@ function look(S, i, dt) {
   if (hot && a < -5.2 && v > 4) S.promote(i, 'brake');
 }
 /* where a panicking hand sends the car: beside the half pipe it is, more often than not, the half pipe */
-const flee = (S, i, s, m) => { const d = S.dist(i), r = S.r; if (S.P[i * 3] < -244 && d < 18 && r() < .5) return -3; return clamp(d + s * m, 2, 31); };
+const flee = (S, i, s, m) => { if (LAY.hill) return HS.flee(S, i, s, m); const d = S.dist(i), r = S.r; if (S.P[i * 3] < -244 && d < 18 && r() < .5) return -3; return clamp(d + s * m, 2, 31); };
 /* what the feet do during an act */
 const ACT = {
   brake: (S, i, D, a, need) => -clamp(need * 1.25, 4.5, 8.6), lockup: () => -9.5, dodge: (S, i, D, a, need) => -clamp(need * .6, 1, 5), swerve: () => -4.5,
-  freeze: () => 0, gas: () => 3.4, hold: (S, i, D) => D.foot, over: () => -2.5, stop: () => -4 };
+  freeze: () => 0, gas: () => 3.4, hold: (S, i, D) => D.foot, over: () => -2.5, stop: () => -4, leap: () => 1.6 };
 export function act(S, i, name, secs) {
   const D = S.dr[i], r = S.r, t = S.time; D.act = name; D.lag = .14; D.gain = 1; D.kick = 0;
   if (name === 'dodge') { const q = S.escape(i, true); if (q) { S.aim[i] = q; D.till = t + 1.8; } else { D.act = 'brake'; D.till = t + 1.2; } }
@@ -90,7 +92,7 @@ export function act(S, i, name, secs) {
 /* after a knock */
 /* those who see it happen: some brake, some swerve, a few find the wrong pedal */
 export function alarm(S, x, side, sev) {
-  const r = S.r; for (let i = 0; i < S.NV; i++) { const D = S.dr[i]; if (!D || D.out || D.touches || D.parked || D.asleep || S.ramp[i] >= 0 || S.spd[i] < 7 || S.time < D.till || S.mode[i] === 3) continue; if (S.side[i] !== side) continue; const c = (x - S.P[i * 3]) * S.dir[i]; if (c < -6 || c > S.mood.see) continue;
+  const r = S.r; for (let i = 0; i < S.NV; i++) { const D = S.dr[i]; if (!D || D.out || D.touches || D.parked || D.asleep || S.ramp[i] >= 0 || S.spd[i] < 7 || S.time < D.till || S.mode[i] === 3) continue; if (S.side[i] !== side) continue; const c = (x - S.sx(i)) * S.dir[i]; if (c < -6 || c > S.mood.see) continue;
     if (r() < sev * S.mood.nerve * (1 - .8 * S.wary) * (1 - max(0, c - 20) / (S.mood.see + 15))) { act(S, i, ACTS[pick(D.acts, r)]); if (r() < .35) D.look = S.time + D.react; } } }
 export function touched(S, i, dv) {
   const D = S.dr[i], r = S.r, t = S.time; if (!D || D.out) return; D.touches++; D.asleep = false;
@@ -111,7 +113,7 @@ export function steer(S, i, h) {
   if (on && (D.act === 'hold' || D.act === 'lockup' || D.act === 'gas')) q = D.kick;
   else {
     const e = S.off(i), look = max(7, v * (D.touches ? .75 : 1.0)), psi = clamp(e / look, -.38, .38);
-    q = clamp((on ? D.gain : 1.1) * (psi - S.yawErr[i]) - .10 * S.yawRate[i], -.55, .55) * clamp(13 / v, .32, 1);
+    q = clamp((on ? D.gain : 1.1) * (psi - S.yawErr[i]) - .10 * S.yawRate[i], -.55, .55) * clamp(13 / v, .32, 1); if (LAY.hill) q += HS.lean(S, i);
   }
   const lag = on ? D.lag : .12, c = S.steerA[i] + clamp((q - S.steerA[i]) * min(1, h / lag), -h * 2.2, h * 2.2);
   S.steerA[i] = c; S.lock[i] = on && D.lockUp ? 1 : 0;

@@ -1,6 +1,6 @@
 # Highway
 
-Eight lanes of rush hour, four each way, with nothing but a grassy ditch between them. Several hundred vehicles flow in from both ends and drive sensibly until something goes wrong. Then they do not.
+Two maps: the flat one, described first, and [the hill road](#the-hill-road). Eight lanes of rush hour, four each way, with nothing but a grassy ditch between them. Several hundred vehicles flow in from both ends and drive sensibly until something goes wrong. Then they do not.
 
 Code: `src/road/`. `sim.js`, `lay.js`, `drivers.js`, `failures.js`, `loose.js`, `folk.js` and the vehicle generator run without a browser.
 
@@ -19,7 +19,8 @@ Code: `src/road/`. `sim.js`, `lay.js`, `drivers.js`, `failures.js`, `loose.js`, 
 
 | File | Role |
 |---|---|
-| `lay.js` | Shape of the land as plain functions of position; slip roads; what stands beside the road |
+| `lay.js` | Shape of the land as plain functions of position; slip roads; what stands beside the road; hands out whichever of the two maps is in use |
+| `hill.js`, `hill-*.js` | The hill road, see below |
 | `sim.js` | `Sim`: the traffic, the rigid bodies, the crumpling, the contacts |
 | `drivers.js` | Seven styles of driver: what they see, how late, and which wrong thing they do |
 | `traffic.js` | The notches of traffic, the bunches it comes in, the three kinds of drivers: plain numbers |
@@ -48,11 +49,39 @@ A vehicle is in one of these states: `LANE` (follows the road and the car in fro
 - Trucks stopped like cars. Now 5.4 m/s2 is the best they can do.
 - Hardly anybody was unsettled by an accident more than 75 m ahead, and the nearby driver who makes sure that something comes of it (`S.fate`) was late and satisfied with two victims.
 
-Nothing about a single crash was touched: metal, bounce, roll and blasts are what they were. *Normal* gives bit-identical traffic and crashes to those before there was a choice.
+After a minute those who arrive have seen the wreck from afar and come up slowly (`wary`); a new failure starts the clock again.
+
+| 29 failures, 3 seeds each, 30 s | before | now |
+|---|---|---|
+| vehicles involved after 12 s | 15.5 | 26.3 |
+| hard blows (over 6 m/s in a tenth of a second) in the first 12 s | 4.3 | 7.9 |
+| vehicles involved after 30 s | 103 | 102 |
+| on their side or roof, on the other carriageway, in the air | 23.6, 2.2, 0.9 | 25.0, 1.7, 1.0 |
+| runs that come to nothing | 16 % | 0 % |
+
+Nothing about a single crash was touched: metal, bounce, roll and blasts are what they were. *Normal* gives the same traffic and, for the same seed, the same crashes as before there was a choice, bit for bit, except for two faults that were mended (below).
 
 **Little traffic.** Below *Rush hour* traffic comes in bunches (`duty`, `bunch()`, `herd()`): closer together inside, empty road between. Failures look for a bunch, also those that belong to a place, like the deer (`AHEAD` in `failures.js`). So a pileup stays one with half the vehicles.
 
 **Slip roads.** Whoever finds no gap must be able to stop at the line, and nobody moves over into a lane somebody is about to come into (`mood.merge`). Before, one quiet road in twenty had an accident of its own within 90 seconds.
+
+**What it costs.** The simulation is the largest part, before drawing. Whatever is below was found with `docs/tools/road-cost.mjs`, which imitates a phone in the real page (processor slowed four times, drawing by software and therefore only counted):
+
+- `level()`: a body on flat, hard road asks for the ground once every few meters instead of for each of its points in each step.
+- Heaps trembled for ever, so that thirty cars were still being worked out two minutes later. Whatever has not left its spot for three seconds lies down (`settle()`, also in `loose.js`: torn-off mirrors).
+- Sleeping trucks went on tugging at their trailers, and vehicles more than 5 m up in the air alarmed the wrong carriageway by a leftover note. These are the two faults.
+- Only the used part of a changed row goes to the graphics chip (`touch()` in `fleet-view.js`): 110 to 210 KB a picture in a pileup instead of 220 to 850.
+
+Milliseconds of the test machine for one second of simulation, old and new side by side, means of six accidents:
+
+| | quiet | 10 to 20 s after | 30 to 40 s | 80 to 90 s |
+|---|---|---|---|---|
+| before | 38 | 83 | 170 | 83 |
+| now, same traffic and drivers | 37 | 82 | 143 | 41 |
+| now, *Busy* and reckless: what a phone starts with | 33 | 78 | 148 | 38 |
+| now, *Sunday* and reckless | 17 | 41 | 54 | 43 |
+
+So the peak itself is only a sixth cheaper; it consists of contacts between bodies (`pair()`, `solve()`). What helps a slow phone there is less traffic.
 
 **Which side.** An accident makes only its own carriageway nervous (`S.heat(side)`). The other one drives on until a vehicle or a load reaches it, or, rarely and late, until somebody stares too long (`gape()`).
 
@@ -84,6 +113,35 @@ The cameras add their own, broader search to `S.forecast` (`cam-host.js`): toget
 
 In a page opened with `?manual&app=road`, `window.__road` offers `tick(dt)`, `fail(key)`, `S`, `G`, `V`, `tape`, `setCam`, `setTs`, `watch()`, `leave()`, `help()`, `report()` and `ready()`, which waits until all vehicle meshes are built. `&seed=5` repeats the same traffic.
 
+## The hill road
+
+Two lanes up and two down on a hillside: 1.7 km between two tunnels, 118 m of climb, seven per cent and less in the two hairpins. Nothing but a double yellow line in the middle, a rock face on one side, a guardrail and a long way down on the other. The legs lie above each other, so whatever leaves the upper road can end on the slope, against a tree, in the valley or on the road below. Chosen like any other stretch, by Map or in the main menu (*Hill road*, *Hairpin*, *Runaway ramp*); `?zone=hill` opens there. The flat map stays the default.
+
+**A place is (s, d), not x.** The road doubles back, so x does not say where on it one is. `s` is metres along the centre line, uphill, 0 in the middle; `d` metres to the right of it. `along(x, z)`, `across(x, z)`, `spot(s, d)` and `dirAt(s)` in `lay.js` translate, and on the flat map `along` is simply x. In the simulation `S.sx(i)` and `S.sd(i)` give both for a body. `S.scene.x`, `S.mx`, `S.fogs[].x`, `S.ghosts[].x` and `X.x` are places along the road; `S.impacts`, events and slicks are places in the world. Code that works with the road uses these and never x.
+
+`setMap('flat' | 'hill')` exchanges what `lay.js` exports (live bindings, so importers notice nothing). It is called between two simulations only.
+
+| File | Role |
+|---|---|
+| `hill.js` | The line, heights, hillside, ramp, lay-by, what stands there. Ground is read from squares of 16 m, worked out when first asked for |
+| `hill-sim.js` | What `sim.js` and `drivers.js` do differently there: bends, grades, rails, no brakes |
+| `hill-failures.js` | Failures that differ there, and two that only exist there |
+| `hill-view.js` | Drawing: a ribbon along the road, a coarser net round it, tunnels, rails, trees, boulders |
+| `hill-cam.js`, `hill-main.js` | What the cameras, the emergency services and the claim form need to know |
+
+- **Traffic**: bends limit the speed (`VMAX`, 0.32 g), with braking in good time; heavy trucks crawl uphill by their weight and hold back coming down. The speed limit is stored apart (45 mph at first).
+- **Gravity**: drivers hold the hill with the pedals (`foot()`). Whoever has no brakes, or is out, does not. A truck without brakes gathers speed until a bend is too much for it, or steers for the gravel ramp above the upper hairpin.
+- **Guardrail**: pieces of 4 m that hold a scrape, bend, and tear out with their posts; the next ones then hold less. `node docs/tools/hill.mjs rail`: a sedan at 45 mph is held at 12 degrees and stopped among torn posts at 20; at 60 mph and 25 degrees it goes through, and so do trucks and buses. Everything torn out stays where it lands.
+- **Trees and boulders** a vehicle can reach are solid (`give`, looked up by place). Trees break off and lie where they fall.
+- **Failures** that differ: *Over the edge* takes the place of the ditch, *Merging bus* leaves the lay-by, *Brakes fail* and *Runaway wheel* go downhill. Only here: *Rockslide* and *Missing rail*.
+- **Cameras**: heights count from the level of the road (`level()`), so that a camera beside the drop hovers over the valley; `ground()` keeps the lens clear of rock faces.
+
+`node docs/tools/hill.mjs quiet | rail | fail <key | all> [seeds]` checks it without graphics: no invalid numbers, nothing below the ground, no energy from nowhere.
+
+Counted at quality `phone` in an upright picture, both maps in the same run: hill 50 to 54 draw calls and 0.14 to 0.19 million triangles, flat map 45 to 49 and 0.18 to 0.34. Script about the same, 2 to 4 ms a picture.
+
+Gaps: fuel does not run downhill; the wet patch of a slick is drawn as a circle; forecasts are straight lines and therefore poorer in bends; fire engines stay near the road and do not climb down to a wreck in the valley, crews on foot do if the slope allows it.
+
 ## Known gaps
 
 - The deer and the balls are seen by the drivers, but do not push large vehicles.
@@ -93,6 +151,7 @@ In a page opened with `?manual&app=road`, `window.__road` offers `tick(dt)`, `fa
 - Snow does not pile up in front of wheels, and tracks off the road show only where something slid.
 - The camera on the bank can end up behind a sound barrier.
 - Without module workers the vehicle meshes are built on the main thread, one a frame: 1 to 4 ms each, 10 to 18 ms for the finest level. The Android app has not been tried.
-- The figures above were counted with software rendering; frame rates on a phone have not been measured.
+- The figures above were counted with software rendering and a slowed-down desktop processor; frame rates on a phone have not been measured.
+- In very dense traffic two buses can still touch where the slip road meets the street above.
 
 **Flip a semi** (`tip`): trailer and tractor are thrown onto their side and the driver brakes. The hitch now passes roll on: past a few degrees a trailer that goes over takes its tractor along, in every crash. `node docs/tools/tip.mjs [seeds]` checks it without graphics.
