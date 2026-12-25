@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
   WebView web; ValueCallback<Uri[]> waiting; // the page's file input, while the picker is open
 
   @Override protected void onCreate(Bundle b) {
-    super.onCreate(b);
+    super.onCreate(b); setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     if (Build.VERSION.SDK_INT >= 28) try { // draw beside the camera cutout
       WindowManager.LayoutParams p = getWindow().getAttributes(); p.getClass().getField("layoutInDisplayCutoutMode").setInt(p, 1); getWindow().setAttributes(p);
