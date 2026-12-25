@@ -4,7 +4,7 @@
      X: { x (where the camera looks), rr(a, b), spill(type, i), note(text) }      i: a chosen vehicle, or -1 to let it choose
      An action returns the vehicle or place it happened to: { i } or { x, z }, for the camera and the claim form.
      victim(S, X, test) finds a likely vehicle near the camera, driving, with traffic behind it.
-     TOOLS = { key: [button, action(S, X, i, point, direction)] }   touch mode                                           */
+     TOOLS = { key: [button, hint, action(S, X, i, point, direction)] }   touch mode                                           */
 import { LANE, BODY, FREE, FIXED, WN } from './sim.js';
 import { centre, slope, height, laneD, LANES, INNER, OUTER, EDGE, END, RAMPS } from './lay.js';
 const { abs, sin, cos, sign, atan, hypot, max, min, PI } = Math;
@@ -48,11 +48,11 @@ export function start(S, X, k, i = -1) { const q = FAILS[k][2](S, X, i); if (!q 
 export const GROUPS = ['Cars', 'Drivers', 'Trucks', 'Loads', 'Road', 'Extreme'];
 export const QUICK = ['flip', 'blow', 'stop', 'jack', 'load', 'ice', 'wrong', 'bomb'];
 export const TOOLS = {
-  flip: ['Flip', (S, X, i) => FAILS.flip[2](S, X, i)],
-  shove: ['Shove', (S, X, i, p, d) => { S.promote(i, 'shove'); const m = S.mass[i], a = i * 3, l = hypot(d.x, d.z) || 1; S.push(i, [d.x / l * m * 7, m * .6, d.z / l * m * 7], [p.x - S.P[a], .1, p.z - S.P[a + 2]]); const D = S.dr[i]; if (D) S.act(i, 'swerve', 1.4); return { i }; }],
-  tyre: ['Burst tyre', (S, X, i, p) => { let b = 0, bd = 1e9; for (let k = 0; k < S.nw[i]; k++) { const o = (i * WN + k) * 8, q = S.point(i, S.wh[o] + S.cg[i * 3], S.wh[o + 3], S.wh[o + 2] + S.cg[i * 3 + 2]), e = hypot(q[0] - p.x, q[1] - p.y, q[2] - p.z); if (e < bd && !S.flat[i * WN + k]) { bd = e; b = k; } } S.begin(S.P[i * 3]); S.burst(i, b); return { i }; }],
-  halt: ['Stop dead', (S, X, i) => { if (S.tug[i] >= 0) i = S.tug[i]; S.begin(S.P[i * 3]); S.promote(i, 'halt'); const D = S.dr[i]; if (D) { D.act = 'lockup'; D.till = S.time + 9; D.halt = true; } S.V[i * 3] *= .55; S.V[i * 3 + 2] *= .55; return { i }; }],
-  boom: ['Detonate', (S, X, i) => FAILS.bomb[2](S, X, i)] };
+  flip: ['Flip', 'Tap a vehicle to turn it over.', (S, X, i) => FAILS.flip[2](S, X, i)],
+  shove: ['Shove', 'Tap a vehicle. It goes the way you are looking.', (S, X, i, p, d) => { S.promote(i, 'shove'); const m = S.mass[i], a = i * 3, l = hypot(d.x, d.z) || 1; S.push(i, [d.x / l * m * 7, m * .6, d.z / l * m * 7], [p.x - S.P[a], .1, p.z - S.P[a + 2]]); const D = S.dr[i]; if (D) S.act(i, 'swerve', 1.4); return { i }; }],
+  tyre: ['Burst tyre', 'Tap near a wheel to let the air out.', (S, X, i, p) => { let b = 0, bd = 1e9; for (let k = 0; k < S.nw[i]; k++) { const o = (i * WN + k) * 8, q = S.point(i, S.wh[o] + S.cg[i * 3], S.wh[o + 3], S.wh[o + 2] + S.cg[i * 3 + 2]), e = hypot(q[0] - p.x, q[1] - p.y, q[2] - p.z); if (e < bd && !S.flat[i * WN + k]) { bd = e; b = k; } } S.begin(S.P[i * 3]); S.burst(i, b); return { i }; }],
+  halt: ['Stop dead', 'Tap a vehicle and it stops. The others may not.', (S, X, i) => { if (S.tug[i] >= 0) i = S.tug[i]; S.begin(S.P[i * 3]); S.promote(i, 'halt'); const D = S.dr[i]; if (D) { D.act = 'lockup'; D.till = S.time + 9; D.halt = true; } S.V[i * 3] *= .55; S.V[i * 3 + 2] *= .55; return { i }; }],
+  boom: ['Detonate', 'Tap a vehicle. Stand back first.', (S, X, i) => FAILS.bomb[2](S, X, i)] };
 /* what falls off, as heavy bodies: big pieces go into the simulation itself, small ones to X.small */
 export function drop(S, X, what, i) {
   const a = i * 3, tr = S.tow[i] >= 0 ? S.tow[i] : i, b = tr * 3, back = S.dir[i], rr = X.rr, V = [S.V[a], S.V[a + 1], S.V[a + 2]], top = S.half[b + 1] * 2 + S.P[b + 1] - S.cg[b + 1], x0 = S.P[b] - back * S.half[b] * .5, z0 = S.P[b + 2], yaw = -atan(slope(x0)); let first = -1; const big = o => { const j = S.thing({ yaw, ...o }); if (first < 0) first = j; return j; };

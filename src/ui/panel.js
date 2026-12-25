@@ -6,6 +6,7 @@
          { kind: 'switch',  label, hint?, get(), set(bool) }
          { kind: 'range',   label, hint?, min, max, step, get(), set(n), show?(n) }
          { kind: 'text',    text() }
+         { kind: 'pairs',   label, list: [[what, line]...] }     a small table
          { kind: 'rows',    label, empty, list: () => [{ id, title, sub?, acts: [[act, text]...] }], rename?(id, text), pick(id, act) }
          { kind: 'fold',    list: () => [{ id, label, item | items }] }   collapsible groups inside a section
    A section may have note() (its current value, shown on its heading) and key() (redrawn when that changes). */
@@ -13,17 +14,18 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const fold = (title, open, onflip) => { const box = el('section', 'fold'), b = el('button', 'fold-h'), t = el('span', '', title), n = el('em'), body = el('div', 'fold-b'); b.append(t, n); b.setAttribute('aria-expanded', open); body.hidden = !open; b.addEventListener('click', () => { const on = body.hidden; body.hidden = !on; b.setAttribute('aria-expanded', on); onflip(on, body); }); box.append(b, body); return { box, body, note: n }; };
 /* Collapsible sections in one list, or a single one by itself (open(id, true)). What is folded out stays folded out. */
 export class Panel {
-  constructor(root, button) {
+  constructor(root, button, { id = 'side', order = [] } = {}) {
+    this.root = root; this.order = order;
     this.sections = []; this.unfolded = new Set(['start']); this.solo = null; this.button = button; this.live = [];
-    const p = this.el = el('aside', 'sheet side'); p.id = 'j-side'; p.hidden = true; p.setAttribute('aria-label', 'Menu');
+    const p = this.el = el('aside', 'sheet side'); p.id = id; p.hidden = true; p.setAttribute('aria-label', 'Menu');
     const top = el('div', 'side-top'); this.title = el('h2', '', 'Menu'); const x = el('button', 'side-x', 'Close'); x.addEventListener('click', () => this.close()); top.append(this.title, x);
     this.body = el('div', 'side-body'); p.append(top, this.body); root.append(p); button.addEventListener('click', () => p.hidden || this.solo ? this.open() : this.close());
     for (const k of ['pointerdown', 'wheel']) p.addEventListener(k, e => e.stopPropagation());
   }
-  add(s) { this.sections.push(s); return this; }
+  add(s) { const at = q => { const i = this.order.indexOf(q.id); return i < 0 ? 99 : i; }; this.sections.push(s); this.sections.sort((a, b) => at(a) - at(b)); return this; }
   toggle(id) { if (!this.el.hidden && this.solo === id) this.close(); else this.open(id, true); }
-  open(id, solo) { this.solo = solo ? id : null; if (id && !solo) { this.unfolded.clear(); this.unfolded.add(id); } this.el.hidden = false; document.body.classList.add('side-open'); this.button.setAttribute('aria-expanded', !solo); this.draw(); this.onstate?.(); if (id && !solo) this.body.querySelector(`[data-sec="${id}"]`)?.scrollIntoView({ block: 'start' }); }
-  close() { this.el.hidden = true; this.solo = null; document.body.classList.remove('side-open'); this.button.setAttribute('aria-expanded', 'false'); this.onstate?.(); }
+  open(id, solo) { this.solo = solo ? id : null; if (id && !solo) { this.unfolded.clear(); this.unfolded.add(id); } this.el.hidden = false; this.root.classList.add('side-open'); this.button.setAttribute('aria-expanded', !solo); this.draw(); this.onstate?.(); if (id && !solo) this.body.querySelector(`[data-sec="${id}"]`)?.scrollIntoView({ block: 'start' }); }
+  close() { this.el.hidden = true; this.solo = null; this.root.classList.remove('side-open'); this.button.setAttribute('aria-expanded', 'false'); this.onstate?.(); }
   fill(s, body) { const keep = this.live; this.live = []; body.replaceChildren(...(typeof s.items === 'function' ? s.items() : s.items).map(i => this.item(i))); s.live = this.live; this.live = keep; s.was = s.key?.(); s.body = body; for (const f of s.live) f(); }
   draw() {
     for (const s of this.sections) s.live = null; const one = this.solo && this.sections.find(q => q.id === this.solo); this.title.textContent = one ? one.title : 'Menu'; this.body.scrollTop = 0;
@@ -35,6 +37,7 @@ export class Panel {
     if (i.kind === 'fold') { const box = el('div', 'folds'); for (const q of i.list()) { this.inner ||= new Set(); const f = fold(q.label, this.inner.has(q.id), on => on ? this.inner.add(q.id) : this.inner.delete(q.id)); f.body.append(...(q.items || [q.item]).map(k => this.item(k))); box.append(f.box); } return box; }
     const box = el('section', 'opt'), id = 'opt' + (Panel.n = (Panel.n || 0) + 1);
     if (i.kind === 'text') { const p = el('p'); this.live.push(() => { p.textContent = i.text(); }); box.append(p); return box; }
+    if (i.kind === 'pairs') { box.append(el('h3', 'opt-h', i.label)); const d = el('dl', 'pairs'); for (const [a, b] of i.list) { const r = el('div'); r.append(el('dt', '', a), el('dd', '', b)); d.append(r); } box.append(d); return box; }
     const head = el(i.kind === 'range' || i.kind === 'switch' ? 'label' : 'h3', 'opt-h', i.label || ''); if (i.label) box.append(head);
     if (i.kind === 'range') { const out = el('output'), r = el('input'); r.type = 'range'; r.id = id; head.htmlFor = id; Object.assign(r, { min: i.min, max: i.max, step: i.step ?? 'any' }); head.append(out); const say = () => { out.textContent = i.show ? i.show(+r.value) : (+r.value).toFixed(2); }; r.addEventListener('input', () => { i.set(+r.value); say(); }); this.live.push(() => { r.value = i.get(); say(); }); box.append(r); }
     else if (i.kind === 'switch') { const b = el('button', 'tog'); b.id = id; b.setAttribute('role', 'switch'); head.htmlFor = id; b.setAttribute('aria-label', i.label); b.addEventListener('click', () => { i.set(!i.get()); this.refresh(); }); this.live.push(() => { const on = !!i.get(); b.setAttribute('aria-checked', on); b.textContent = on ? 'On' : 'Off'; }); head.append(b); }
