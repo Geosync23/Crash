@@ -62,7 +62,7 @@ export class Herd {
       if (this.kit && D[o + 3] === 0) l = LV; else {
         const x = X - p.x, y = Y - p.y, z = Z - p.z, e = sqrt(x * x + y * y + z * z), d = max(.1, e - r); if (d < close) close = d; while (l < LV - 1 && CELLS[l + 1] * px / d < NEAR[l + 1] * (was > l && was < LV ? 1.12 : 1)) l++;
         w = 2; const pad = r + .6 + .12 * e; for (let k = 0; k < 4; k++) if (F[k].normal.x * X + F[k].normal.y * Y + F[k].normal.z * Z + F[k].constant < -pad) { w = 0; break; }
-        let s = r * px / d > 5; if (s && sun) { const a = X - T.x, b = Y - T.y, c = Z - T.z, t = a * SD.x + b * SD.y + c * SD.z; s = a * a + b * b + c * c - t * t < (W + r) * (W + r); } this.l = l; this.s = s; this.rule(i, d); if (this.whose && !this.l && this.whose[i] >= 0 && !this.top[this.whose[i]]) this.l = 1; if (tend.full) { this.l = 0; this.s = true; w = 2; } l = this.l; if (this.s) w |= 1; if (!w) l = LV;
+        let s = r * px / d > 5; if (s && sun) { const a = X - T.x, b = Y - T.y, c = Z - T.z, t = a * SD.x + b * SD.y + c * SD.z; s = a * a + b * b + c * c - t * t < (W + r) * (W + r); } this.l = l; this.s = s; this.rule(i, d); if (this.whose && !this.l && tend.things < 9 && this.whose[i] >= 0 && !this.top[this.whose[i]]) this.l = 1; if (tend.full) { this.l = 0; this.s = true; w = 2; } l = this.l; if (this.s) w |= 1; if (!w) l = LV;
       }
       if (l !== was || w !== this.show[i]) { this.level[i] = l; this.show[i] = w; diff = true; }
     }
@@ -70,7 +70,7 @@ export class Herd {
     this.n = k; this.ix.clearUpdateRanges(); this.ix.addUpdateRange(0, k); this.ix.needsUpdate = true; this.g.setDrawRange(this.a, k - this.a);
   }
 }
-export function tend(camera, height, sun) { if (!ALL.size) return; camera.updateMatrixWorld(); FR.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); camera.getWorldDirection(FW); const px = height / (2 * tan(camera.fov * PI / 360)); crowd(camera.position); for (const h of ALL) h.frame(camera, px, sun); }
+export function tend(camera, height, sun) { if (!ALL.size) return; camera.updateMatrixWorld(); FR.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); camera.getWorldDirection(FW); const px = height / (2 * tan(camera.fov * PI / 360)); crowd(camera.position); for (const h of ALL) h.frame(camera, px * tend.things, sun); }
 let turn_ = 0; const FULL = 6, C = [];
 function crowd(p) { if (++turn_ % 6) return; C.length = 0; for (const h of ALL) { if (!h.folk || !h.m.visible || !h.m.parent) continue; const D = h.data; h.folk.forEach((q, k) => { const o = q[0] * 8; if (h.kit && D[o + 3] === 0) { h.top[k] = 0; return; } const x = D[o] - p.x, y = D[o + 1] - p.y, z = D[o + 2] - p.z, d = x * x + y * y + z * z; if (d < 120) C.push([h.top[k] ? d * .8 : d, h, k]); else h.top[k] = 0; }); } C.sort((a, b) => a[0] - b[0]); C.forEach(([, h, k], i) => { const on = i < FULL ? 1 : 0; if (h.top[k] !== on) { h.top[k] = on; h.age = 99; } }); }
-tend.on = tend.full = false; /* full: everything as it is, for comparing pictures (docs/tools/pop.js) */
+tend.on = tend.full = false; tend.things = tend.crumbs = 1; /* graphics settings: finer above 1, coarser below; 9 and more is everything in full, only not what is outside the picture */ /* full: everything as it is, for comparing pictures (docs/tools/pop.js) */

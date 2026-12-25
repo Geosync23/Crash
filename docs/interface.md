@@ -38,8 +38,10 @@ A place never moves. What a mode does not have just now is grey or empty.
 - **Touch**: the tools in a grid and one line about the chosen one. Switched on it stays on while other trays open; Fail or one of the mode's own trays ends it.
 - **After a crash**: *Start over*, *Watch replay*, *Claim form*, in this order.
 - **Replay**: Pause, timeline, time, Mark; marks; steps; then the bar.
-- **Menu**: Flight, Voyage or Test, All failures, Mid-air collision, Touch tools, Replays, Physics, Display, Help. A mode shows the ones it has, always in this order.
+- **Menu**: Flight, Voyage or Test, All failures, Mid-air collision, Touch tools, Replays, Physics, Graphics, Display, Help. A mode shows the ones it has, always in this order.
 - What is open is remembered for all modes together (`tl-trays`).
+
+**Graphics** (`src/gfx.js`) is the same section in every mode, and one set of settings for all of them (`tl-gfx`). On top six presets from *Minimum* to *Maximum*, and *Custom* once a single thing has been changed; below them the groups Picture, Shadows, Effects, World and Post-processing, folded in. A mode shows only what it has. Everything applies at once except *Landscape*, which is built at the start; a button starts the game over with it. *Read-out* shows pictures a second, resolution and the share of the speed that is kept, at the right edge below the icons. What the settings do: [rendering.md](rendering.md#graphics-settings).
 
 **Planning sheets** (cars, ship) are pink paper with the red start button at the lower right. Only the menu icon is at the top right then.
 
@@ -118,6 +120,6 @@ The owner found the first menu (a photograph under a gradient, bold type, rounde
 - **Exhibits** are files in `src/ui/hall/`: `<id>.bin` (pieces) and `<id>.webp` (what is painted on them). `node docs/tools/hang.mjs . all` takes them from the running game: the sheets are painted into a flat picture by the game's own shader, seats, people and engines keep their colours. `node docs/tools/hang-road.mjs .` makes the van and the coupe. Run them again when a vehicle has changed. Format at the top of `hang.mjs`.
 - **`hall.js`** moves each piece through a small table on the graphics chip (`Exhibit.pose`): assembled, hung, falling. `LOOK` says per vehicle how far apart it hangs and how it is turned. 10,000 to 70,000 triangles, one shadow map; thrown away once a mode is up.
 - **Photographs** of the locations: `src/ui/hall/places/<mode>-<id>.webp`, 480 x 300. A new location needs one.
-- **Entrance** (only when the app starts, `intro` in `home.js`): the room is dark, the title is on the floor, the lamp flickers on over a vehicle in one piece; a tap or any key takes it apart and the lettering appears. The dark first second also covers the loading of the 3D. Nothing red or bright may flash before it: `#load` and the app's own window are nearly black.
+- **Entrance** (only when the app starts, `intro` in `home.js`): the room is dark, the title is on the floor, the light comes up slowly over a vehicle in one piece (it flickered once; the owner found that jarring); a tap or any key takes it apart and the lettering appears. The dark first second also covers the loading of the 3D. Nothing red or bright may flash before it: `#load` and the app's own window are nearly black.
 - **Start**: `leave()` lets everything fall; `#load` then writes on the heap (`body.heap`); `close()` fades into the game.
 - A new mode or vehicle needs: an entry in `EXHIBITS` (`home.js`), its files, a wall colour that white text can be read on (4.5 to 1).

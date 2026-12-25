@@ -44,6 +44,7 @@ Then read [docs/decisions.md](docs/decisions.md), [docs/overview.md](docs/overvi
 | What people look like, everywhere but on the highway | `src/people/figure.js`, `crowd.js` (trains), `idle.js`; uniforms in `src/jet/people.js`, `rescue-models.js` |
 | Failure for aircraft | `src/jet/failures.js` |
 | Loose things and walls, pieces hitting each other, cargo charges | `src/jet/walls.js`, `rub.js`, `charge.js`; check with `docs/tools/charge.mjs` |
+| Graphics settings, resolution, post-processing | `src/gfx.js`, `src/screen.js`; whatever the physics meets goes by `gfx.device()`, never by a setting; compare presets with `docs/tools/gfx.js` |
 | Triangles on a phone | `src/jet/herd.js`, `lean.js`; count with `docs/tools/triangles.js`, look for popping with `docs/tools/pop.js` |
 | New aircraft | `src/jet/craft/light.js` as the pattern |
 | Pilots, landing | `src/jet/pilot.js`, `heli.js`, `site.js` |

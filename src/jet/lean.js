@@ -71,12 +71,12 @@ class Crumbs {
   frame(cam, px) {
     const p = cam.position, b = this.b, zoom = max(.6, min(6, px / 1450)); let close = 1e9;
     for (const N of this.near) {
-      const { m, q, d, id, cap } = N; m.geometry = tend.full ? N.fine : N.plain; if (tend.full) { N.U.value = 0; q.visible = false; continue; } const A = m.instanceMatrix.array, n = b.cnt[N.k], z = b.sz, at = b.off[N.k], R = px / N.least, R2 = R * R; let c = 0;
+      const { m, q, d, id, cap } = N; const all = tend.full || tend.crumbs >= 9; m.geometry = all ? N.fine : N.plain; if (all) { N.U.value = 0; q.visible = false; continue; } const A = m.instanceMatrix.array, n = b.cnt[N.k], z = b.sz, at = b.off[N.k], R = px / N.least, R2 = R * R; let c = 0;
       for (let i = 0, o = 12; i < n; i++, o += 16) { const x = A[o] - p.x, y = A[o + 1] - p.y, w = A[o + 2] - p.z, g = z[at + i], e = x * x + y * y + w * w; if (e < close) close = e; if (e < R2 * g * g) { d[c] = e / (g * g); id[c++] = i; } }
       let r = R; if (c > cap) { const s = Float32Array.from(d.subarray(0, c)).sort(); r = Math.sqrt(s[cap - 1]) * .999; } N.U.value = r; const M = q.instanceMatrix.array, C = q.instanceColor?.array, F = m.instanceColor?.array; let j = 0; for (let e = 0; e < c && j < cap; e++) if (d[e] < r * r * 1.001) { const i = id[e]; for (let k = 0; k < 16; k++) M[j * 16 + k] = A[i * 16 + k]; if (C) for (let k = 0; k < 3; k++) C[j * 3 + k] = F[i * 3 + k]; j++; }
       q.count = j; q.visible = j > 0 && m.visible; if (j) for (const a of [q.instanceMatrix, q.instanceColor]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, j * a.itemSize); a.needsUpdate = true; }
     }
-    this.far = !tend.full && close > (32 * zoom) ** 2;
+    this.far = !tend.full && tend.crumbs < 9 && close > (32 * zoom) ** 2;
   }
 }
 
@@ -84,5 +84,5 @@ export class Lean {
   constructor({ bits, camera, scene, sun }) { this.camera = camera; this.sun = sun; this.crumbs = new Crumbs(bits, scene); this.holds = []; tend.on = true; }
   craft(cargo, skin, whole) { for (const h of this.holds) h.dispose(); this.holds.length = 0; this.other(cargo, skin, whole); }
   other(cargo, skin, whole) { this.holds.push(new Hold(cargo, whole)); thin(skin, this.camera); }
-  frame(height) { const c = this.camera; tend(c, height, this.sun()); this.crumbs.frame(c, height / (2 * tan(c.fov * PI / 360))); }
+  frame(height) { const c = this.camera; tend(c, height, this.sun()); this.crumbs.frame(c, height / (2 * tan(c.fov * PI / 360)) * min(3, tend.crumbs)); }
 }

@@ -495,8 +495,8 @@ function baleGeo() { const m = mesher(), k = 12, r = .75, w = .62, c = [.46, .34
 export class World {
   static MAPS = MAPS;
   constructor(renderer, scene, opts = {}) {
-    this.r = renderer; this.scene = scene; this.opts = opts; this.q = { phone: .65, low: .4, high: 1 }[opts.quality] ?? (+opts.quality || 1); this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; scene.add(this.group);
-    this.sunDir = SUN.clone(); this.shadowSize = 16; this.maxHeight = 0; this.hazeChunk = hazeChunk; this.hazeUniforms = hazeUniforms; this.fogColor = new THREE.Color(.60, .50, .42);
+    this.r = renderer; this.scene = scene; this.opts = opts; this.q = { phone: .65, low: .4, high: 1 }[opts.quality] ?? (+opts.quality || 1); /* what the physics meets does not go by the graphics settings */ this.solid = { phone: .65, low: .4, high: 1 }[opts.solid] ?? this.q; this.group = new THREE.Group(); this.group.matrixAutoUpdate = false; scene.add(this.group);
+    this.sunDir = SUN.clone(); this.shadowSize = 16; this.shadowK = this.treeK = this.grassK = 1; /* graphics settings: reach of the shadows, of the woods and of the grass */ this.maxHeight = 0; this.hazeChunk = hazeChunk; this.hazeUniforms = hazeUniforms; this.fogColor = new THREE.Color(.60, .50, .42);
     const s = this.sun = new THREE.DirectionalLight(0xffffff, 6.4); s.castShadow = true; const m = this.q < .7 ? 1024 : 2048; s.shadow.mapSize.set(m, m); s.shadow.bias = -.0006; s.shadow.normalBias = .03; s.shadow.camera.near = 1; s.shadow.camera.far = 260; scene.add(s, s.target);
     this.HB = room(Float32Array, GN * GN * 2); this.lids = room(Float32Array, 8192); this.H = this.HB.subarray(0, GN * GN); this.comp = opts.comp; this.overlay = opts.overlay || []; this.choose(opts.map || 'valley'); this.soil = new Soil((x, z) => this.base(x, z)); this.soil.lock = (x, z) => !DIGS[this.kind(x, z)]; this.trees = { near: (x, z, r) => this._near(x, z, r), tree: i => this.trunks[i], fell: (i, dx, dz, t) => this._fell(i, dx, dz, t), unfell: () => this._unfell(), count: 0 }; this.wood = new Wood(this);
     this.trunks = []; this.res = []; this.hits = []; this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.box = new THREE.Box3(); this.felled = new Map(); this.marks = []; this.clearReq = true; this.fwd = new THREE.Vector3(); this.drift = new THREE.Vector2(); this.tmp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -564,7 +564,7 @@ export class World {
       }
       await b.breathe();
     }
-    if (WILD && D.erode && !D.fill) await erode(H, GN, CELL, D.erode * (this.q < .7 ? .6 : 1), RNG(33), () => b.breathe(), f => P(.02 + f * .07, 'Eroding, briefly'));
+    if (WILD && D.erode && !D.fill) await erode(H, GN, CELL, D.erode * (this.solid < .7 ? .6 : 1), RNG(33), () => b.breathe(), f => P(.02 + f * .07, 'Eroding, briefly'));
     // the home tile: the same land with room made for whatever stands there, back to normal at its edges
     if (this.two && !D.fill) { const O = this.H, { air, town } = this; for (let j = 0; j < GN; j++) { const z = j < 512 ? j * CELL : j * CELL - T; for (let i = 0; i < GN; i++) { const x = i < 512 ? i * CELL : i * CELL - T, o = j * GN + i, h0 = H[o], E = 1 - ss(1840, 2030, Math.max(Math.abs(x), Math.abs(z))); let h = h0; if (E > 0 && !D.same) { if (D.sea || this.land) h = D.height(i * k, j * k, x, z, pn, air || true); else { if (town) h += (town.elev - h) * (1 - ss(0, 95, town.away(x, z))); h = air.flat(x, z, h); } h = h0 + (h - h0) * E; } O[o] = h; if (Math.abs(z) < 400 && h > mx) mx = h; } if (!(j & 31)) await b.breathe(); } }
     if (this.land) this.grown = new Grow(this, pn).settle();
@@ -614,7 +614,7 @@ export class World {
   // Forest density on a 16 m grid, then scatter trees, hedges, farms, bales.
   async _plant(b) {
     if (this.land) { const G = this.grown, L = await G.plant(b); this.F = G.F; this.farms = []; this.bales = G.sheep; this.strips = G.strips; this.woods = L.length; await this._pages(L, (x, z) => this.at(this.HA, x, z), b); return; }
-    const r = RNG(77), N = 256, F = new Float32Array(N * N), q = this.q, L = [], HA = this.HA, bA = (x, z) => this.at(HA, x, z), isle = this.two && (this.def.sea || this.def.isle); this.F = [F, F];
+    const r = RNG(77), N = 256, F = new Float32Array(N * N), q = this.solid, L = [], HA = this.HA, bA = (x, z) => this.at(HA, x, z), isle = this.two && (this.def.sea || this.def.isle); this.F = [F, F];
     for (let j = 0; j < N; j++) { const z = j < 128 ? j * 16 : j * 16 - T, v = j / N; for (let i = 0; i < N; i++) { const u = i / N, h = bA(i * 16, z), hx = bA(i * 16 + 16, z) - h, hz = bA(i * 16, z + 16) - h, sl = Math.hypot(hx, hz) / 16; if (WILD || this.def.open) { F[j * N + i] = this.def.forest(u, v, i * 16, z, h, sl, pn, null); continue; } const n = pn(u * 11, v * 11, 11, 31) + .5 * pn(u * 27, v * 27, 27, 32) + .3 * pn(u * 63, v * 63, 63, 33); F[j * N + i] = ss(-.12, .10, n + .10) * ss(370, 520, Math.abs(z) + 160 * n) * (1 - ss(230, 350, h + 90 * n)) * (1 - ss(.62, .85, sl)); } }
     const dens = (x, z) => { x /= 16; z /= 16; const a = Math.floor(x), c = Math.floor(z), u = x - a, v = z - c, g = (i, j) => F[(c + j & 255) * N + (a + i & 255)]; return (g(0, 0) * (1 - u) + g(1, 0) * u) * (1 - v) + (g(0, 1) * (1 - u) + g(1, 1) * u) * v; };
     const add = (x, z, sp, h) => { x = ((x % T) + T) % T; z = wrap(z); if (z >= H2) z -= T; L.push([x, z, sp, h]); };
@@ -790,11 +790,11 @@ export class World {
     let ch = this.shDirty; this.shDirty = null; for (const [k, f] of this.felled) { const d = t >= f[1]; if (d !== f[2]) { f[2] = d; this.hid[k] = d ? 255 : this.mark0[k]; (ch ||= []).push(k); this.tx.hid.needsUpdate = true; } } if (ch) this._reshade(ch);
     this._trees(cam, cx, cy, cz); this.airport?.update(cam); this.city?.update(cam, t); this._shadow(focus || cam.position);
     // grass only when the camera is low
-    const ag = cy - this.height(cx, cz), G = this.grass; G.visible = ag < 11 && MAPN !== 1; if (G.visible) { const d = cam.getWorldDirection(this.fwd), l = Math.hypot(d.x, d.z) || 1, n = this.gN, off = n * .16 * .78 * Math.min(1, l * 1.2), gx = cx + d.x / l * off, gz = cz + d.z / l * off, u = G.material.uniforms; u.uGr.value.set(Math.round(gx / .32) - n / 2, Math.round(gz / .32) - n / 2, gx, gz); this._inView(cam, G, u, n); u.uFade.value = 1 - ss(6, 11, ag); }
+    const ag = cy - this.height(cx, cz), G = this.grass; G.visible = ag < 11 && MAPN !== 1 && this.grassK > 0; if (G.visible) { const d = cam.getWorldDirection(this.fwd), l = Math.hypot(d.x, d.z) || 1, n = this.gN * this.grassK / 2 << 1, off = n * .16 * .78 * Math.min(1, l * 1.2), gx = cx + d.x / l * off, gz = cz + d.z / l * off, u = G.material.uniforms; u.uN.value = n; u.uGr.value.set(Math.round(gx / .32) - n / 2, Math.round(gz / .32) - n / 2, gx, gz); this._inView(cam, G, u, n); u.uFade.value = 1 - ss(6, 11, ag); }
     if (this.sea) this.sea.update(cam, t, dt, focus); this.own?.update(cam, t, dt, focus);
   }
   _trees(cam, cx, cy, cz) {
-    const D = this.D, R = this.q >= .7 ? 130 : 80, far = this.q >= .7 ? 2300 : 1500, B = this.box, pg = this.far3.geometry.attributes.page, pa = pg.array, L = this.dist; let n = 0, m = 0;
+    const D = this.D, R = (this.q >= .7 ? 130 : 80) * Math.min(1, this.treeK), far = (this.q >= .7 ? 2300 : 1500) * this.treeK, B = this.box, pg = this.far3.geometry.attributes.page, pa = pg.array, L = this.dist; let n = 0, m = 0;
     const j0 = Math.floor((cz - far) / 128), j1 = Math.floor((cz + far) / 128), i0 = Math.floor((cx - far) / 128), i1 = Math.floor((cx + far) / 128), bins = this.bins ||= [0, 1, 2, 3].map(() => []); for (const b of bins) b.length = 0;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const c = ((j & 31) << 5) + (i & 31), a = this.cellAt[c], e = this.cellAt[c + 1]; if (a === e) continue; const x = i * 128, z = j * 128, dx = Math.max(x - cx, 0, cx - x - 128), dz = Math.max(z - cz, 0, cz - z - 128), d = Math.hypot(dx, dz); if (d > far) continue;
@@ -811,7 +811,7 @@ export class World {
     this.near3.forEach((q, s) => { const g = q.geometry; g.instanceCount = N[s]; q.visible = N[s] > 0; for (const a of [g.attributes.a, g.attributes.b]) { a.clearUpdateRanges(); a.addUpdateRange(0, N[s] * 4); a.needsUpdate = true; } });
   }
   _shadow(f) {                                                          // texel-snapped ortho box around the wreck
-    const s = this.sun, c = s.shadow.camera, z = this.shadowSize, [r, u, p] = this.tmp; if (c.right !== z) { c.left = c.bottom = -z; c.right = c.top = z; c.updateProjectionMatrix(); }
+    const s = this.sun, c = s.shadow.camera, z = this.shadowSize * this.shadowK, [r, u, p] = this.tmp; if (c.right !== z) { c.left = c.bottom = -z; c.right = c.top = z; c.updateProjectionMatrix(); }
     r.set(0, 1, 0).cross(SUN).normalize(); u.copy(SUN).cross(r); const k = 2 * z / s.shadow.mapSize.x, a = f.dot(r), b = f.dot(u); p.copy(f).addScaledVector(r, Math.round(a / k) * k - a).addScaledVector(u, Math.round(b / k) * k - b); s.target.position.copy(p); s.position.copy(p).addScaledVector(SUN, 130); s.target.updateMatrixWorld(); s.updateMatrixWorld();
   }
   // let go of everything that belongs to the current map; the light, the soil grid and the shared uniforms stay

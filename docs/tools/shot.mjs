@@ -14,7 +14,7 @@
 //
 //   node docs/tools/shot.mjs jet /tmp/a "__jet.fail('wing')" "__jet.setTs('1')" "hit 40" "run 1" shot
 //
-// Environment: SIZE=960x540  Q=low|phone|high  PHONE=1 (touch screen)  QUERY='map=alps' (more address parameters)  SEED=3 (the same accident every time)
+// Environment: SIZE=960x540  Q=low|phone|high  PHONE=1 (touch screen)  QUERY='map=alps' (more address parameters)  SEED=3 (the same accident every time)  DPR=3 (pixels of the screen for each one of the page)
 // Needs Playwright with Chromium, either in node_modules or installed globally, and node_modules/three (docs/development.md).
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module'; import { execSync } from 'child_process';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), [, , mode = 'jet', name = 'shot', ...steps] = process.argv, env = process.env;
@@ -22,7 +22,7 @@ let play; try { play = createRequire(root + '/')('playwright'); } catch { play =
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
 const server = http.createServer((q, r) => { const u = q.url.split('?')[0], f = path.join(root, u === '/' ? 'index.html' : path.normalize(u)); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f)); }).listen(0);
 const [width, height] = (env.SIZE || '960x540').split('x').map(Number), browser = await play.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width, height }, hasTouch: !!env.PHONE, isMobile: !!env.PHONE });
+const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: +env.DPR || 1, hasTouch: !!env.PHONE, isMobile: !!env.PHONE });
 page.on('pageerror', e => { console.log('PAGE ERROR', e.stack.slice(0, 900)); process.exitCode = 1; });
 page.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|ERR_FAILED/.test(m.text())) console.log(m.type(), m.text().slice(0, 900)); });
 // the library comes from node_modules instead of the network, and the web font is left out

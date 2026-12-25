@@ -9,8 +9,10 @@ import { attach } from './car-solver.js';
 import { CARS } from './garage.js';
 import { Car, template, PART_INFO } from './car.js';
 import { Stage, CarView } from './view.js';
-import { Sparks, Smoke, GlassSet, Chunks, TriGrid } from './fx.js';
-import { Pacer, LONG, ASKED } from './pace.js';
+import { Sparks, Smoke, thick, GlassSet, Chunks, TriGrid } from './fx.js';
+import { Pacer } from './pace.js';
+import { gfx } from './gfx.js';
+import { Screen } from './screen.js';
 import { Bar } from './ui/bar.js';
 import { MISHAPS, TOOLS, Mischief } from './car-mishaps.js';
 import { flip } from './cams/invert.js';
@@ -45,7 +47,7 @@ const tests_ = () => G.town ? TOWN : TESTS;
 const PROPS = { wall: { name: 'Concrete wall', hx: .45, hz: 2.6, h: 1.5 }, pole: { name: 'Lamp post', hx: .16, hz: .16, h: 6 }, ramp: { name: 'Launch ramp', hx: 4, hz: 1.5, h: 1.3 } };
 
 const G = { mode: 'load', items: [], sel: -1, cars: [], views: [], glass: [], loose: [], ts: 1, tsUser: 'auto', cam: 'auto', real: 0, acc: 0, shake: 0, total: 0, shown: 0, unit: store.get('unit', 'mph'), belts: true, town: false, org: [0, 0], claims: [], test: 0, best: store.get('best', 0) };
-let cams = null, street = null, rep, stage, W, sparks, smoke, chunks, controls, grid = new TriGrid(), overlay, focus = new THREE.Vector3(0, .6, 0);
+let cams = null, street = null, rep, stage, view, W, sparks, smoke, chunks, controls, grid = new TriGrid(), overlay, focus = new THREE.Vector3(0, .6, 0);
 const spd = v => Math.round(v * (G.unit === 'mph' ? MPH : KPH)), unitName = () => G.unit === 'mph' ? 'mph' : 'km/h';
 
 // ---- world <-> scene -------------------------------------------------------
@@ -204,23 +206,20 @@ function camera(rt, st) {
   shakes(C, rt, sway);
 }
 function shakes(C, rt, sway) {
-  const slo = G.mode === 'run' ? clamp(G.ts / .07, .15) : 1; G.shT = (G.shT || 0) + rt * slo; const s = G.shake * G.shake * .13 * sway * slo, t = G.shT * 31; C.position.x += Math.sin(t * 1.7) * s; C.position.y = Math.max(.18, C.position.y + Math.sin(t * 2.3 + 1) * s); C.rotateZ(Math.sin(t * 1.3 + 2) * s * .25);
+  const slo = G.mode === 'run' ? clamp(G.ts / .07, .15) : 1; G.shT = (G.shT || 0) + rt * slo; const s = G.shake * G.shake * .13 * sway * slo * gfx.v.shake, t = G.shT * 31; C.position.x += Math.sin(t * 1.7) * s; C.position.y = Math.max(.18, C.position.y + Math.sin(t * 2.3 + 1) * s); C.rotateZ(Math.sin(t * 1.3 + 2) * s * .25);
 }
 
 // ---- main loop -------------------------------------------------------------
-let last = 0, slow = 0; const app = { on: true };
-export function active(on) { app.on = on; if (on && stage) stage.resize(); }
+let last = 0; const app = { on: true };
+export function active(on) { app.on = on; if (on && stage) view.size(); }
 const clock = new Clock(), pacer = new Pacer(); function frame(now) {
-  requestAnimationFrame(frame); if (!app.on || G.moving) { last = now; return; } const most = G.tsUser === 'auto' ? LONG : ASKED, rt = Math.min(most, (now - last) / 1000 || .016); last = now; tick(clock.even(rt, most)); auto(rt);
-}
-function auto(rt) { // drop render resolution if the machine cannot keep up
-  if (G.locked) return; slow = lerp(slow, rt > .024 ? 1 : 0, .02); if (slow > .75 && stage.quality > .5) { stage.quality -= .2; slow = 0; stage.resize(); if (stage.quality < .65) stage.mirrorOn = false; }
+  requestAnimationFrame(frame); if (!app.on || G.moving) { last = now; return; } if (!view.due(now)) return; const most = view.most(G.tsUser !== 'auto'), rt = Math.min(most, (now - last) / 1000 || .016); last = now; const t0 = performance.now(); tick(clock.even(rt, most)); view.quiet = !!G.locked; view.keepUp(rt, (performance.now() - t0) / 1000);
 }
 export function tick(rt) {
   G.real += rt; let steps = 0, st = 0;
   if (rep.on) { G.snap = rep.want !== undefined; st = rep.play(rt); }
   else if (G.mode === 'run') {
-    G.ts = lerp(G.ts, timeScale(), G.first < 0 && G.near ? 1 : 1 - Math.exp(-rt * 14)); const want = timeScale(); if (G.tsUser === '0') G.ts = 0; else if (Math.abs(G.ts - want) < want * .03) G.ts = want; pacer.free = !!G.locked; const acc0 = G.acc; G.acc += pacer.next(rt, G.ts, H, G.tsUser !== 'auto'); if (W.tick % 4 === 0) W.fine = G.ts < .3; const t0 = performance.now();
+    G.ts = lerp(G.ts, timeScale(), G.first < 0 && G.near ? 1 : 1 - Math.exp(-rt * 14)); const want = timeScale(); if (G.tsUser === '0') G.ts = 0; else if (Math.abs(G.ts - want) < want * .03) G.ts = want; pacer.free = !!G.locked; const acc0 = G.acc; G.acc += pacer.next(rt, G.ts, H, view.asked(G.tsUser !== 'auto')); if (W.tick % 4 === 0) W.fine = G.ts < .3; const t0 = performance.now();
     while (G.acc >= H) { G.acc -= H; if (G.still > 1.2) W.idle(); else W.step(); steps++; if (W.tick % 12 === 0) monitor(12 * H); if (W.broken.length) { for (const i of W.broken) onBreak(i); W.broken.length = 0; } rep.tick(); if (!G.near && G.first < 0) { if (W.pn > 0 || G.town && (W.tick & 7) === 0 && street.near(W) || W.statics.some(s => !s.ramp ? W.parts.some(q => !q.dummy && q.box[3] > s.box[0] && q.box[0] < s.box[3] && q.box[5] > s.box[2] && q.box[2] < s.box[5] && q.box[1] < s.box[4]) : false)) { G.near = true; if (G.tsUser === 'auto') { G.acc = 0; break; } } } if ((steps & 3) === 0 && pacer.over(t0)) { G.acc %= H; break; } }
     pacer.done(steps, performance.now() - t0); if (G.town) street.step(steps * H); st = Math.max(0, steps * H + G.acc - acc0); if (G.first >= 0 && W.time > G.first + 1 && G.cars.every(q => Math.hypot(...q.vel()) < .35) && !(G.town && !street.resting && W.time < G.first + 25)) { G.still += st; W.calm = G.still > .35; } else if (G.still < 1.2) { G.still = 0; W.calm = false; }
     if (G.first >= 0) for (const q of G.cars) if (q.hitAt >= 0) { inspect(q); if (q.bags) q.bags += st; }
@@ -322,7 +321,7 @@ function controls_() {
     keys: { x: () => detonate(), t: () => { if (cams.free) cams.setTrack(!cams.track); } }, plan: { delete: () => $('del')?.click(), backspace: () => $('del')?.click() }, help: [['X', 'Detonate'], ['Delete', 'Remove what is selected while planning'], ['Escape', 'From a test back to planning']] });
   bar.panel.add({ id: 'start', title: 'Test', note: () => tests_()[G.test]?.[0] || 'Your own', items: [{ kind: 'choice', label: 'Set-up', list: () => tests_().map(([n], i) => [i, n]), get: () => G.test, set: i => { pickTest(i); } }, { kind: 'switch', label: 'Seat belts', hint: 'From the next run on.', get: () => G.belts, set: on => { G.belts = on; $('belts').setAttribute('aria-pressed', on); save(); } }] })
     .add({ id: 'replays', title: 'Replays', items: [{ kind: 'text', text: () => rep.on ? 'Playing back this crash.' : G.mode === 'run' && rep.ready ? 'This test is being recorded.' : 'Nothing recorded yet.' }, { kind: 'buttons', label: 'This crash', hint: 'Car tests cannot be saved to a file yet.', list: () => [{ id: 'watch', text: rep.on ? 'Exit' : 'Watch replay', off: G.mode !== 'run' || !rep.ready }], pick: () => { rep.on ? leave() : watch(); if (innerWidth < 900) bar.panel.close(); } }] })
-    .add({ id: 'look', title: 'Display', items: [{ kind: 'choice', label: 'Units', list: () => [['mph', 'mph'], ['kph', 'km/h']], get: () => G.unit, set: v => { G.unit = v; store.set('unit', v); ui(); } }] });
+    .add(gfx.section(() => view)).add({ id: 'look', title: 'Display', items: [{ kind: 'choice', label: 'Units', list: () => [['mph', 'mph'], ['kph', 'km/h']], get: () => G.unit, set: v => { G.unit = v; store.set('unit', v); ui(); } }] });
 }
 /* a test chosen while another one runs starts at once */
 function pickTest(i) { const run = G.mode === 'run'; if (rep.on) leave(); if (run) back(); loadTest(i); if (run) again(); bar.panel.refresh(); }
@@ -335,7 +334,7 @@ function wire() {
   { let dx = 0, dy = 0; const v = $('view'); v.addEventListener('pointerdown', e => { dx = e.isPrimary ? e.clientX : -99; dy = e.clientY; }); v.addEventListener('pointerup', e => { if (e.isPrimary && bar.touching && G.mode === 'run' && !rep.on && Math.hypot(e.clientX - dx, e.clientY - dy) < 9 && !mischief.touch(G.tool, e.clientX, e.clientY)) note('Nothing there to break.'); }); }
   const e = $('scrub'); e.addEventListener('input', () => { rep.hold = true; rep.want = +e.value; }); for (const k of ['change', 'pointerup', 'blur']) e.addEventListener(k, () => { rep.hold = false; });
   frames = new Frames($('reel'), { t: () => rep.t, zero: () => Math.max(rep.T[0], rep.firstT), range: () => [rep.T[0], rep.end], live: () => rep.on, go: t => { rep.want = t; }, play: () => { if (G.tsUser === '0') toggle(); }, run: () => rep.T, place: t => (t - rep.T[0]) / Math.max(1e-3, rep.end - rep.T[0]), pause: () => { if (G.tsUser !== '0') toggle(); } });
-  addEventListener('resize', () => app.on && stage.resize());
+  addEventListener('resize', () => app.on && view.size());
 }
 /* the hall or the town. The town shares its land with the flying maps, so if one of those is open the page starts over */
 export const inTown = () => !!street;
@@ -343,15 +342,16 @@ const places = () => { for (const b of document.querySelectorAll('[data-place]')
 async function goPlace(id, first) {
   const town = id === 'town'; if (town === G.town || G.moving) return; store.set('place', id); if (town && !street && window.tlLand) { const u = new URLSearchParams(location.search); u.set('app', 'cars'); location.replace(location.pathname + '?' + u); return; }
   G.moving = true; if (town && !street) { const L = $('load'); L.hidden = false; const say = async (f, m) => { $('prog').style.width = f * 100 + '%'; if (m) $('msg').textContent = m; await new Promise(r => setTimeout(r, 0)); }; try { await say(.01, 'Closing the road'); const { Street } = await import('./street.js'), t = new Street({ stage, W, smoke, sparks, chunks }); await t.load(say); street = t; rep.town = t.track; } catch (e) { console.error(e); store.set('place', 'hall'); if (!first) L.hidden = true; G.moving = false; note('Downtown would not load.'); return; } if (!first) L.hidden = true; }
-  G.moving = false; G.town = town; if (town) street.open(); else { street?.close(); W.town = null; } const s = store.get(town ? 'scene-town' : 'scene', null); if (s && Array.isArray(s.items) && s.items.length && s.items.every(o => (o.t === 'car' ? CARS : PROPS)[o.key]) && (!town || Array.isArray(s.org))) { G.items = s.items.map(o => ({ ...o })); G.org = s.org || [0, 0]; G.test = s.test ?? -1; if (!first) { tests(); build(); refresh(); homeCam(); inspector(); } } else if (first) { G.test = 0; G.items = tests_()[0][1](); G.org = [0, 0]; } else loadTest(0); places();
+  G.moving = false; G.town = town; if (town) street.open(); else { street?.close(); W.town = null; } graphics(null, gfx.v); const s = store.get(town ? 'scene-town' : 'scene', null); if (s && Array.isArray(s.items) && s.items.length && s.items.every(o => (o.t === 'car' ? CARS : PROPS)[o.key]) && (!town || Array.isArray(s.org))) { G.items = s.items.map(o => ({ ...o })); G.org = s.org || [0, 0]; G.test = s.test ?? -1; if (!first) { tests(); build(); refresh(); homeCam(); inspector(); } } else if (first) { G.test = 0; G.items = tests_()[0][1](); G.org = [0, 0]; } else loadTest(0); places();
 }
+function graphics(C, v) { thick.k = v.thick; sparks.m.geometry.instanceCount = Math.ceil(sparks.n * v.sparks); if (!C || C.has('water') || C.has('res')) stage.mirrorOn = v.water > 1; const L = street?.land; if (L) { L.shadowK = v.reach; L.treeK = v.trees; L.grassK = v.grass; } for (const k of ['reach', 'trees', 'grass']) view.has[street?.on ? 'add' : 'delete'](k); view.shadows(); }
 export async function boot() {
   const keys = Object.keys(CARS), msg = $('msg'), meter = $('prog'); const paint = () => new Promise(r => setTimeout(r, 20));
   try { stage = new Stage($('view')); } catch (e) { msg.textContent = 'This needs WebGL 2, which this browser has switched off.'; console.error(e); return; }
-  W = new World(); if (!new URLSearchParams(location.search).has('js')) attach(W); sparks = new Sparks(stage.scene); smoke = new Smoke(stage.scene); chunks = new Chunks(stage.scene); pointer($('view')); controls = flip(new OrbitControls(stage.camera, $('view'))); controls.enableDamping = true; controls.maxPolarAngle = 1.53; controls.minDistance = 2.5; controls.maxDistance = 48; makeOverlay();
+  W = new World(); if (!new URLSearchParams(location.search).has('js')) attach(W); sparks = new Sparks(stage.scene); smoke = new Smoke(stage.scene); chunks = new Chunks(stage.scene); pointer($('view')); view = stage.view = new Screen({ id: 'cars', R3: stage.renderer, comp: stage.composer, camera: stage.camera, bloom: stage.bloom, fin: stage.fin, sun: () => street?.on && street.land?.sun || stage.sun, k: 1.25, part: 1, shade: 2, coarse: .024, fine: .024, has: ['thick', 'sparks', 'mirror', 'ripple'], sized: d => stage.sized(d), live: () => app.on, kept: () => pacer.k, lower: s => { if (s < .65) stage.mirrorOn = false; }, change: graphics }); view.start(); controls = flip(new OrbitControls(stage.camera, $('view'))); controls.enableDamping = true; controls.maxPolarAngle = 1.53; controls.minDistance = 2.5; controls.maxDistance = 48; makeOverlay();
   rep = new Replay({ G, W, stage, sparks, smoke, chunks, onRewind: () => { $('feed').innerHTML = ''; } }); chunks.tap = (i, a, b, c) => rep.on || rep.ev.push([W.time, () => chunks.look(i, a, b, c)]);
   for (let i = 0; i < keys.length; i++) { msg.textContent = `Building ${CARS[keys[i]].name}`; meter.style.width = `${(i + .5) / keys.length * 100}%`; await paint(); template(keys[i], CARS[keys[i]]); } meter.style.width = '100%'; msg.textContent = 'Fuelling'; await paint();
   const s = store.get('scene', null); G.test = 0; G.items = TESTS[0][1](); if (s && Array.isArray(s.items) && s.items.length && s.items.every(o => (o.t === 'car' ? CARS : PROPS)[o.key])) { G.items = s.items.map(o => ({ ...o })); G.belts = s.belts !== false; G.test = s.test ?? -1; }
   cams = new CarCams({ G, W, rep, stage, controls, focus, street: () => street }); Object.assign(G.view, store.get('views', {}));
-  controls_(); wire(); bar.tool('kick'); if (store.get('place', 'hall') === 'town') await goPlace('town', true); places(); tests(); build(); G.mode = 'setup'; refresh(); homeCam(); ui();  window.__tl = { bar, get mischief() { return mischief; }, tick, cams, get street() { return street; }, goPlace, get sel() { return G.sel; }, rep, watch, leave, G, W, stage, tick, start, back, loadTest, detonate, setCam, setTs, get smoke() { return smoke; }, sparks, chunks }; if (!new URLSearchParams(location.search).has('manual')) requestAnimationFrame(frame);
+  controls_(); wire(); bar.tool('kick'); if (store.get('place', 'hall') === 'town') await goPlace('town', true); places(); tests(); build(); G.mode = 'setup'; refresh(); homeCam(); ui();  window.__tl = { bar, gfx, view, get mischief() { return mischief; }, tick, cams, get street() { return street; }, goPlace, get sel() { return G.sel; }, rep, watch, leave, G, W, stage, tick, start, back, loadTest, detonate, setCam, setTs, get smoke() { return smoke; }, sparks, chunks }; if (!new URLSearchParams(location.search).has('manual')) requestAnimationFrame(frame);
 }

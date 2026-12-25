@@ -6,6 +6,7 @@
 //   T.begin([x, z])  a fresh scene round this spot: town mended, lamp posts and trees as obstacles, traffic held back
 //   T.contact(W)  every physics step   T.step(dt)  after them   T.draw(t, focus)  before the picture   T.near(W)  about to hit something?
 //   T.boxes()  footprints for the planner   T.clear(p, t)  moves a camera out of a building   T.cost()   T.track  for the replay
+import { gfx } from './gfx.js';
 import * as THREE from 'three';
 import { World as Land } from './jet/world.js';
 import { Building } from './jet/building.js';
@@ -14,7 +15,7 @@ const { hypot, abs, floor, min, max } = Math, rr = (a, b) => a + (b - a) * Math.
 export class Street {
   constructor(o) { Object.assign(this, o); this.on = false; this.at = [0, 0]; this.track = Building.track; this.puffs = 0; }
   async load(progress) {
-    const { stage, W } = this, touch = matchMedia('(pointer: coarse)').matches, q = new URLSearchParams(location.search).get('q') || (touch ? 'phone' : 'high'); const L = this.land = new Land(stage.renderer, stage.scene, { quality: q, comp: stage.composer, map: 'street' }); L.shadowSize = 24; const seen = new Set(stage.scene.children); await L.build((f, m) => progress(f * .97, m)); this.own = [L.group, L.sun, L.sun.target, ...stage.scene.children.filter(c => !seen.has(c) && c !== Building.yard.crowd?.mesh)]; this.vis = new Map(this.own.map(o => [o, o.visible]));
+    const { stage, W } = this, q = gfx.quality(); const L = this.land = new Land(stage.renderer, stage.scene, { quality: q, solid: gfx.device(), comp: stage.composer, map: 'street' }); L.shadowSize = 24; const seen = new Set(stage.scene.children); await L.build((f, m) => progress(f * .97, m)); this.own = [L.group, L.sun, L.sun.target, ...stage.scene.children.filter(c => !seen.has(c) && c !== Building.yard.crowd?.mesh)]; this.vis = new Map(this.own.map(o => [o, o.visible]));
     this.parked = L.city.P.parked.slice(); const run = L.city.traffic.bind(L.city); L.city.traffic = (t, put) => run(t, (x, z, a, k, s) => { if (hypot(x - this.at[0], z - this.at[1]) > 62) put(x, z, a, k, s); }); /* the police have closed the block */
     const U = { tPaint: { value: stage.paintRT.texture } }, m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: U, vertexShader: 'varying vec2 q;void main(){q=vec2(position.x,-position.z)+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 q;uniform sampler2D tPaint;void main(){vec4 p=texture2D(tPaint,q);float r=min(p.r,1.)*.78,g=min(p.g,1.)*.55,b=smoothstep(.15,.6,p.b)*.8;vec3 c=mix(mix(vec3(.012),vec3(.34,.33,.33),g/(g+r+.001)),vec3(.02,.022,.024),b);float a=max(max(r,g),b);if(a<.01)discard;gl_FragColor=vec4(c,a);}` }); this.decal = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m); this.decal.scale.setScalar(stage.paintSize); this.decal.position.y = .02; this.decal.renderOrder = 1; stage.scene.add(this.decal); this.own.push(this.decal);
     const h = Building.hooks, live = () => this.on && !Building.yard.showing; h.time = () => W.time;
