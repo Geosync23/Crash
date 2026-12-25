@@ -69,7 +69,9 @@ Two classes are called `World`. The one in `src/physics.js` is the cars' soft-bo
 | `src/jet/evac.js`, `ways-out.js`, `triage.js` | The people aboard after a crash: who is well, where the exits are, how they leave |
 | `src/jet/tape.js`, `tape-file.js` | Recorder, replay files, library |
 | `src/jet/cams.js`, `sight.js`, `follow.js` | Camera styles, line of sight, which piece to follow |
-| `src/jet/deck.js`, `panel.js`, `stick.js`, `touch.js`, `tune.js` | Bottom bar, menu, flying controls, touch damage, physics settings |
+| `src/ui/bar.js`, `panel.js` | The controls of all modes: bar, trays, menu, replay bar, keys; see [interface.md](interface.md) |
+| `src/car-mishaps.js` | Failures and touch tools of the cars |
+| `src/jet/stick.js`, `touch.js`, `tune.js` | Flying controls, touch damage, physics settings |
 | `src/jet/skin.js`, `gear-mesh.js`, `vol.js` | Drawing the hull, the landing gear, the smoke |
 | `src/ship/` | The ship; see [ship.md](ship.md) |
 | `src/road/` | The highway; see [highway.md](highway.md) |
@@ -158,7 +160,8 @@ Each mode keeps its state in one object, `G`. Choices are stored in `localStorag
 |---|---|---|
 | `tl-app` | app | last mode |
 | `tl.` | cars | `scene`, `scene-town`, `place`, `unit`, `best`; also `tl.fps`, the frame rate of the stepper in all modes |
-| `tl-jet-` | aircraft | `map`, `views`, `quick-<craft>`, `tune`, `pilots`, `trays`, `best-<craft>` |
+| `tl-jet-` | aircraft | `map`, `views`, `quick-<craft>`, `tune`, `pilots`, `best-<craft>` |
+| `tl-trays` | all modes | which trays are open, figures folded away |
 | `tl-ship-` | ship | `kn`, `deg`, `berg`, `views`, `gain` |
 
 Saved flight replays are in IndexedDB, database `total-loss-replays`.

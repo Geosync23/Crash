@@ -12,8 +12,8 @@ import { hazed, box, cyl, ball, pill } from '../jet/debris.js';
 import { XS, at, half, keelY, Y, HULL } from './ship.js';
 const { abs, max, min, hypot, sin, cos, sqrt, PI } = Math, R = Math.random, rr = (a, b) => a + (b - a) * R(), clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, G9 = 9.81, pick = L => L[R() * L.length | 0];
 export const LIST = [
-  ['snap', 'Snap her in half'], ['weight', 'Drop a weight'], ['rogue', 'Rogue wave'], ['torpedo', 'Torpedo'], ['whale', 'Whale'], ['lift', 'Lift and drop'], ['boiler', 'Boiler explosion'], ['fire', 'Engine room fire'], ['hail', 'Giant hail'], ['missile', 'Missile'],
-  ['unzip', 'Unzip a seam'], ['scuttle', 'Open the sea valves'], ['shift', 'Cargo shifts'], ['tip', 'Tip her over'], ['funnel', 'Lose the funnel'], ['unbolt', 'Unbolt everything'], ['ahead', 'Stuck full ahead'], ['rudder', 'Jam the rudder'], ['dark', 'Lights out'], ['falls', 'Snap a boat rope'],
+  ['snap', 'Snap her in half', 'self'], ['weight', 'Drop a weight', 'hits'], ['rogue', 'Rogue wave', 'hits'], ['torpedo', 'Torpedo', 'hits'], ['whale', 'Whale', 'hits'], ['lift', 'Lift and drop', 'odd'], ['boiler', 'Boiler explosion', 'self'], ['fire', 'Engine room fire', 'self'], ['hail', 'Giant hail', 'hits'], ['missile', 'Missile', 'hits'],
+  ['unzip', 'Unzip a seam', 'self'], ['scuttle', 'Open the sea valves', 'self'], ['shift', 'Cargo shifts', 'self'], ['tip', 'Tip her over', 'odd'], ['funnel', 'Lose the funnel', 'self'], ['unbolt', 'Unbolt everything', 'self'], ['ahead', 'Stuck full ahead', 'self'], ['rudder', 'Jam the rudder', 'self'], ['dark', 'Lights out', 'self'], ['falls', 'Snap a boat rope', 'self'],
 ];
 /* what can fall or swim into her: mass in tonnes, spheres she feels (x, y, z, r), parts to draw */
 const plate = (x, y, z, w, h, d, c, r = .5, m = .6) => box(x, y, z, w, h, d, c, r, m);
@@ -88,7 +88,7 @@ export class Mishaps {
   blaze(x, y, z, k) { this.fires.push({ x, y, z, k, t: this.c.M.time, n: 0 }); }
   // ---- one structural step
   step(h) {
-    const { M, S, G } = this.c, t = M.time; let busy = false; for (const j of this.jobs) { j.t += h; if (this['job_' + j.id](j, h) === false) j.over = true; else if (j.id !== 'spread') busy = true; } if (this.jobs.some(j => j.over)) this.jobs = this.jobs.filter(j => !j.over);
+    const { M, S, G } = this.c, t = M.time; let busy = !!this.c.hand?.()?.busy_; S.hand?.(h); /* somebody has a hand on her: ship/hand.js */ for (const j of this.jobs) { j.t += h; if (this['job_' + j.id](j, h) === false) j.over = true; else if (j.id !== 'spread') busy = true; } if (this.jobs.some(j => j.over)) this.jobs = this.jobs.filter(j => !j.over);
     for (const b of this.b) if (b.live) { this.move(b, h); if (!b.gone) busy = true; } if (this.wave && abs(this.crest(t) - this.dotShip()) < 90) busy = true; M.busyFx = busy; if (busy) M.quiet = 0;
     if (this.b.length && t - this.last > .024) { this.last = t; const L = this.b.filter(b => b.live), A = new Float32Array(L.length * 8); L.forEach((b, i) => { A[i * 8] = b.id; A.set(b.p, i * 8 + 1); A.set(b.q, i * 8 + 4); }); this.tr.push({ t, A, k: L.map(b => b.k) }); }
     this.tune(t);

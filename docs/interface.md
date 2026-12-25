@@ -1,37 +1,54 @@
 # Interface
 
-Markup for cars and aircraft is in `index.html`, styles in `style.css`. The ship adds its own from `src/ship/ship-ui.js`. Element ids start with `j-` for aircraft and `s-` for the ship; the cars use plain ids.
+Everything the modes have in common is one module, `src/ui/bar.js`: the bar, the trays, the icons at the top right, the row after a crash, the replay bar, the menu (`src/ui/panel.js`), the keys, and their styles. A mode hands it what it has (failures, tools, speeds, two places of its own, what the buttons do); where things sit and what they are called is decided there. Each mode adds its canvas, its figures, its claim form and its planning sheet: cars and aircraft in `index.html`, ship, highway and trains in their own `*-ui.js`. `style.css` holds the paper, the header, the menu and the flying controls. Ids carry a prefix: none for cars, `j-`, `s-`, `r-`, `t-`.
 
 The look: pink carbon-copy paper, red for things that break something, dark see-through strips over the picture, the typeface Archivo.
 
-## Aircraft screen
+## The screen, in every mode
 
 | Place | Content |
 |---|---|
-| Top left | Mode switch, claim so far, speed, height, rivets, pieces, peak load, the crew's line, the last few claims |
-| Top right | Pause, restart, hide the controls |
-| Bottom | One bar: Fail, Camera, speed, Touch, Physics, Fly, Replay, More |
-| Above the bar | Trays, opened by the first three buttons |
-| Right side, or bottom on an upright phone | The menu, from More; Physics opens just its own section |
+| Top left | Mode switch, claim so far (tap it to fold the figures away), the mode's figures, the crew's or rescue's line, the last few claims |
+| Top right | Pause, start over, hide the controls. On an upright phone below each other, so that a claim of eight figures has room |
+| Bottom | The bar, eight places |
+| Above the bar | One tray at a time on a phone (the speeds may stand beside the tools); on wide screens the cameras stay up beside the others. Messages and, on an upright phone, the camera's caption |
+| Right side, or bottom on an upright phone | The menu |
 
-**Trays** (`deck.js`): a tray stays open until closed, and the choice is remembered. Failures and speed share a place, so opening one closes the other. The failure tray steps aside once something has been chosen. Touch mode and flying replace some trays; pressing such a tray's button leaves the mode.
+| Place | Aircraft | Ship | Highway | Trains | Cars | In a replay |
+|---|---|---|---|---|---|---|
+| 1 | Fail | Fail | Fail | Fail | Fail | grey |
+| 2 | Camera | Camera | Camera | Camera | Camera | Camera |
+| 3 | Speed | Speed | Speed | Speed | Speed | Speed |
+| 4 | Touch | Touch | Touch | Touch | Touch | Save, where the mode can |
+| 5 | Fly | Rescue | Rescue | Crossing | Test | |
+| 6 | Physics | Ship | Traffic | Train | Edit | |
+| 7 | Replay | Replay | Replay | Replay | Replay | Exit |
+| 8 | More | More | More | More | More | More |
 
-**Menu** (`panel.js`): sections that fold, described as plain data. The file header lists the kinds of item: `buttons`, `choice`, `switch`, `range`, `text`, `rows`, `fold`. To add a setting:
+A place never moves. What a mode does not have just now is grey or empty.
+
+- **Fail**: eight failures, *All failures*, *Edit list*. Up to twelve of one's own choice, kept per mode (per aircraft in the air). The tray steps aside at the first damage and comes back with the next start; opened again by hand it stays.
+- **Speed**: Auto, 1x, 1/4, 1/20, 1/100, 1/400; the ship has 4x, 16x and 60x after them. The word under the icon is the speed there is, not the one asked for: `rateText()` in `pace.js`, "1x" only when it is.
+- **Touch**: the tools in a grid and one line about the chosen one. Switched on it stays on while other trays open; Fail or one of the mode's own trays ends it.
+- **After a crash**: *Start over*, *Watch replay*, *Claim form*, in this order.
+- **Replay**: Pause, timeline, time, Mark; marks; steps; then the bar.
+- **Menu**: Flight, Voyage or Test, Place, All failures, Mid-air collision, Touch tools, Replays, Physics, Display, Help. A mode shows the ones it has, always in this order.
+- What is open is remembered for all modes together (`tl-trays`).
+
+**Planning sheets** (cars, ship) are pink paper with the red start button at the lower right. Only the menu icon is at the top right then.
+
+**Menu items** are plain data. The header of `panel.js` lists the kinds: `buttons`, `choice`, `cards`, `switch`, `range`, `text`, `pairs`, `rows`, `fold`. To add a setting:
 
 ```js
-panel.add({ id: 'extra', title: 'Extra', note: () => G.extra ? 'On' : '', items: [
+bar.panel.add({ id: 'extra', title: 'Extra', note: () => G.extra ? 'On' : '', items: [
   { kind: 'switch', label: 'Extra bolts', hint: 'They were left over.', get: () => !!G.extra, set: on => { G.extra = on; store.set('extra', on); } }] });
 ```
-
-Sections today: Flight, All failures, Place, Mid-air collision, Touch tools, Replays, Physics, Display.
-
-**After a crash**: "Fly again" and "Watch replay" appear above the bar. The claim form comes when the wreck is still and the crews have been at work.
 
 ### Cameras
 
 The tray is the same in every mode that uses `src/cams/tray.js`: views in the first row, styles in the second, and below them what the chosen camera can be told. The names of its views stand there; tapping the camera again goes to the next one. The choice is stored. Which camera exists where, and why one is missing: [cameras.md](cameras.md).
 
-After a crash with a rescue, *Claim form* is a button next to *Fly again* and *Watch replay* until the scene has calmed down; then the form opens by itself.
+After a crash with a rescue, *Claim form* is a button next to *Start over* and *Watch replay* until the scene has calmed down; then the form opens by itself.
 
 The Rescue camera has three views: Crews (goes by itself to whatever is happening), Press line, Investigators.
 
@@ -39,7 +56,7 @@ In Free, one finger turns, two fingers move the view sideways and up and down (k
 
 ### Touch mode
 
-The tools Poke, Pull, Cut, Hole, Hammer, Rivets and Burn take the place of the failures. The first finger on the hull works; fingers elsewhere, or a second one, move the camera. Size and force are in the menu under Touch tools.
+The first finger on the metal works; fingers elsewhere, or a second one, move the camera. Aircraft, trains and the ship share `jet/touch.js`: Poke, Pull, Cut, Hole, Hammer, Rivets, Burn; trains add Uncouple, Rail and Blast (`train/hand.js`), the ship Blast (`ship/hand.js`; a hole below the waterline floods her). Highway and cars take single taps (`road/failures.js`, `car-mishaps.js`). For aircraft, size and force are in the menu under Touch tools.
 
 ### Flying
 
@@ -47,35 +64,30 @@ Stick with horizon, rudder, throttle, and switches for gear, flaps and brakes. T
 
 ## Keys
 
-| Key | Aircraft | Cars | Ship |
-|---|---|---|---|
-| Space | pause, play | start, pause, play | pause, play |
-| R | restart | run again | sail again |
-| V | replay on, off | replay on, off | replay on, off |
-| C | next camera | next camera | next camera |
-| 1 to 9 | pinned failures | 1 to 5: camera | |
-| X | | detonate | |
-| Delete | | remove the selected item while planning | |
-| Arrow left, right | frame steps in the replay, with Shift ten | same | same |
-| W A S D, Q E, Shift | wander in Free | | same |
-| T | tracking on, off | same | same |
-| Escape | leave the replay | leave the replay, or go back to planning | leave the replay |
-| Arrows, Z X, + -, G, F, B | stick, rudder, throttle, gear, flaps, brakes while flying | | |
+| Key | Everywhere |
+|---|---|
+| Space | pause, play; on the cars' planning sheet and before sailing: start |
+| R | start over |
+| V, Escape | replay on and off; leave the replay, or close the menu |
+| C | next camera |
+| 1 to 9 | the failures on the main screen |
+| H | hide or show the controls |
+| T | tracking of the free camera on, off |
+| Arrow left, right | frame steps in the replay, with Shift ten |
+| M, B | set a mark, back to it |
 
-## Cars and ship
-
-The ship and the highway have the same bar as the aircraft, with their own buttons: ship Fail, Camera, Speed, Rescue, Ship, Replay; highway Fail, Camera, Speed, Touch, Traffic, Replay. Pause, start again and hide are icons at the top right. The cars keep an older layout: a dock while planning (tests, vehicles, start) and strips while running.
+Only here: X detonates (cars) or looks through the hull (ship); Escape goes back to planning, Delete removes the selected item (cars); W A S D, Q E, Shift wander in Free (aircraft, ship); arrows, Z X, + -, G, F, B fly the aircraft.
 
 ## Conventions
 
 - **Pause is pause.** Choosing a speed while paused only chooses it. Play starts.
 - **Tapping an active camera** shows its next view, in every mode that has views.
 - **Nothing covers the crash.** New controls go into a tray or the menu, not onto the screen. If a button belongs to a moment, show it only then.
-- **Touch targets** are at least 40 px high. Test at 390 x 844, 844 x 390 and on a wide screen.
+- **Touch targets** are at least 44 px high and wide in the bar and trays; the bar runs edge to edge on a phone because eight of them do not fit otherwise. The replay's step buttons are narrower. Test at 390 x 844, 844 x 390 and on a wide screen.
 - **Pressed state** is `aria-pressed`, open state `aria-expanded`; styles hang on those, so assistive technology sees the same. Icon buttons have an `aria-label`.
 - **`prefers-reduced-motion`** turns interface animation off.
 - **Text from files or keyboards** passes `label()` or `esc()` before it reaches the page.
-- **Events are delegated** from the root element by `data-` attributes: `data-fail`, `data-jcam`, `data-jts`, `data-menu`.
+- **Events are delegated** from the root element by `data-` attributes: `data-fail`, `data-open` (tray), `data-ts` (speed), `data-tool`, `data-menu`.
 
 ## Texts
 
@@ -89,5 +101,5 @@ English, short, dry. The voice is a claims department that has seen worse.
 
 ## Known gaps
 
-- The menu is built for the aircraft only; the other modes have no settings page.
+- Ship voyages and car tests cannot be saved to a file; Physics exists for the aircraft only.
 - There is one language, and texts are spread through the code.

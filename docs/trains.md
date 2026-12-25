@@ -48,6 +48,9 @@ GAUGE = 1.435
 The ground object handed to the sim is the same as for aircraft: `height(x,z)`, `heightN`, `kind`, `over`, `soil`, plus `solids.contact(shell)` for
 bridge decks and parapets, tunnel walls, embankment walls and buildings.
 
+### Windows
+`pane-edge.js` listens while car-paint.js paints the relief and writes the distance to the nearest edge of glass into its alpha channel; car-skin.js cuts sheet, shadow and pane there. Painters need not list windows: whatever is painted in GLASS or VOID counts, and whatever is painted over it later is taken off again. Known shapes are listed at the top of the file; a new kind of path needs a line there.
+
 ### Physics
 - A car body is a `Shell` of 500 to 900 nodes. Undisturbed cars run as rigid bodies on two bogies (cheap); a car wakes to full soft-body when the
   load on it passes a limit, and sleeps again when it lies still. Aim: ten cars awake at once on a desktop, five or six on a phone.
@@ -71,8 +74,11 @@ over the left rail, so the load must be read from the other side; missing that o
 - A failure that needs a certain place skips ahead (`near` in main.js) if that place is far away.
 - On phones: simpler bogies, cushions, stones and scraps, no shadows from small loose things, and inside parts cast none beyond 16 m.
 
+### Loads that meet (strays.js)
+Inside its own wagon a load looks after itself (freight-loads.js). What has fallen out meets the loads of other wagons and other wagons themselves in `strays.js`, once a picture. Only things of 60 kg or .42 m and more, and coal; coal does not bother with coal and takes turns. A thing is a rod with round ends, sorted along x to find neighbours; a wagon or container is a row of boxes between its rings, wherever those are still whole. Sheet metal gives way, a wagon in one piece does not. A thing asleep on another wakes when that one leaves. Measured on this machine with phone settings: .2 to .6 ms a picture on average, 3 to 12 ms at worst. `THROUGH=1` with trains.mjs counts what ended up inside something else (26, 5 and 26 things before in three freight wrecks, 5, 0 and 1 after); `APART=1` switches it off for comparison.
+
 ### Replays as files (train-file.js)
-Save is in the replay's bar, *Open a replay file* in the Train tray. The train is not stored but built again: `set.plan = { seed, few, list, two }`, with every
+Save is in the replay's bar; *Export file* and *Load file* are in the menu under Replays. The train is not stored but built again: `set.plan = { seed, few, list, two }`, with every
 car, load and crossing object made inside `seeded()`. Code that decides which seats, people or loads exist must therefore ask `Math.random()` at that moment and never
 keep a copy of the function from start-up. Everything else is differences, squeezed; about a third of the recording in memory.
 A file is something a stranger sent: `unpack` and `install` check every kind, size, index and number, and nothing is changed until all of it is right.
@@ -97,6 +103,8 @@ Driving, walking, queues, medics, tape and late arrivals are the aircraft's own 
 - A building recipe for barn.js needs a roof at least 10 cm high: less gives sheets without size, a mass of NaN, and a wreck full of broken numbers.
 - The claim form is a button while there is something to watch and opens by itself once `settled`.
 - Live only: `pause()` clears the scene for a replay and brings everybody back. The recording ends when the crews are called and goes on if the wreck is touched.
+
+Many injured: whoever is hurt but can walk (harm under .8) gets up when a stretcher sets off nearby and goes along to the gathering place, up to four at a time, from inside a car through the same door once the stretcher is out (`TrainCare.along`, `p.helped`). The walking map lets people through woods. "Too fast" with the commuter: 21 still waiting 210 s after the call before, 1 now; head-on 1 after 120 s.
 
 ### Tests
 - `trains.mjs <train> [n] [seed]` random crashes; `FAIL=`, `PLACE=`, `NOTCH=` choose. `trains.mjs all cross` every train against every crossing object, each in its own process:

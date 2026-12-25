@@ -19,6 +19,7 @@ export const blend = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a
 export const noise = (t, k) => (sin(t * 1.31 + k) + .6 * sin(t * 2.17 + k * 2.3) + .4 * sin(t * 3.73 + k * 4.1)) / 2;
 
 export function spring(s, x, w, dt, vmax = 1e9) {
+  if (!(dt > 0)) return s.x;
   /* exact for any length of step, so a slow phone and a fast one see the same move */
   const e = exp(-w * dt), d = s.x - x, q = (s.v + w * d) * dt, was = s.x;
   s.x = x + (d + q) * e; s.v = (s.v - w * q) * e;

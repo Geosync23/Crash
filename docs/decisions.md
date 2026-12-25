@@ -53,6 +53,8 @@ Changes 3 to 5 took the ship from "running pretty poorly" to "pretty smooth" on 
 - A director's place is chosen by score (distance, angle, clear sight, nothing in front of the lens) and then left alone; few cuts, slow drift.
 - At a hit the order is: contact from outside, the room behind the tear, along the damage, then the consequences.
 - One slim bar with trays in every mode. Whole rows of buttons covered a third of an upright phone before.
+- **A hand that has learned one mode knows them all.** Eight fixed places, the same words and icons; a place never moves, it goes grey or empty. Replay and Exit share a place, so the thumb goes in and out at the same spot.
+- On a phone one tray at a time: two of them hid the crash.
 - Choosing a speed while paused only chooses. Marks: *Back to mark* returns and plays, because that is what marks are for.
 
 ## Humour and tone
@@ -65,6 +67,7 @@ The frame is an insurance claim: running total, feed of dry entries, a form with
 - **Feature there, nobody saw it.** The press had worked for two versions, but the claim form covered it and no camera turned to it. Check when and where a player looks, not only whether something exists.
 - **A strict order beats distance rules.** Queues in which everybody stops for whoever is close lock up. Row, aisle, exit, and always the one nearer to being out first: no cycles, no deadlock.
 - **People are drawn elsewhere, not moved.** The simulated bodies stay where the crash left them, so nothing afterwards can alter the physics or the tape.
+- **The injured who can walk, walk.** More stretchers did not help at a train wreck, the ways are too long. Those able to stand go along with the next stretcher, in small groups.
 
 ## Testing without a graphics card
 
