@@ -24,7 +24,7 @@ class Tumbler {
   }
   step(dt, at, of) {
     const { c, X, n, L, T, V, flags, held } = this, { S, g } = c, f = !g.sea && g.field; if (!this.ok || !f || !within(f.H) || !within(f.soil.D)) return false; const soil = f.soil;
-    if (at === 0) this.load();
+    if (at === 0) { this.load(); this.any = false; for (let i = 0; i < n; i++) if ((flags[i] & 3) === 1) { this.any = true; break; } } if (!this.any) { c.awake = 0; return true; } /* nothing is loose */
     for (let i = 0; i < n; i++) { const q = L[i]; if (!(flags[i] & 1) || !q.person?.calm) continue; const o = i * ROW, k = 1 + dt * .006 * Math.hypot(T[o + 3], T[o + 4], T[o + 5]); T[o + 3] *= k; T[o + 4] *= k; T[o + 5] *= k; } /* there is no headwind inside a hull: what the module is about to take off is put on first */
     X.tumble(T.byteOffset, flags.byteOffset, n, dt, c.grav); const solids = g.solids?.list.length ? g.solids : null, { brick, wood } = g; for (let i = 0; i < n; i++) if ((flags[i] & 3) === 1) { const a = i * ROW, r = T[a + 16]; let hit = held[i]; if (solids && solids.bit(T, V, a, r)) hit = 1; if (brick && g.brick(T, V, a, r * 1.2)) hit = 1; if (wood && wood.bit(T, V, a, r)) hit = 1; T[a + 18] = hit; }
     X.on(f); soil.lend(X); c.awake = X.lands(T.byteOffset, flags.byteOffset, n, dt, S.head && S.crashed && S.pn >= 0 ? 1 : 0, 1 / S.cell); soil.take(X); X.tone(exp(-dt * 2.2), exp(-dt * 7)); X.joints(T.byteOffset, flags.byteOffset, this.up.byteOffset, this.folk.byteOffset, this.still.byteOffset, c.people.length, dt); if (at === of - 1) this.store(); return true;
