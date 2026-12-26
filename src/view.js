@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Geo } from './geo.js';
+import { Occupants } from './occupants.js';
 
 const NOISE = `
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -129,7 +130,7 @@ function attGeos(T) {
   for (const { a, P, N, C, M, I, idx } of by.values()) a.geo = bufferFrom({ P: new Float32Array(P), N: new Float32Array(N), C: new Float32Array(C), M: new Float32Array(M), I: new Float32Array(I), idx: new Uint32Array(idx) });
 }
 export class CarView {
-  constructor(stage, car) {
+  constructor(stage, car, n = 0) {
     this.car = car; this.stage = stage; const T = car.T, g = this.group = new THREE.Group(); stage.scene.add(g);
     if (!T.gSolid) { T.gSolid = bufferFrom(T.solid); T.gGlass = bufferFrom(T.glass); T.tCells = new THREE.DataTexture(T.cellTex, 2, T.cells.length, THREE.RGBAFormat, THREE.FloatType); T.tCells.needsUpdate = true; }
     const rows = Math.ceil((car.n1 - car.n0) / 32); this.data = new Float32Array(32 * rows * 4); this.tNodes = new THREE.DataTexture(this.data, 32, rows, THREE.RGBAFormat, THREE.FloatType);
@@ -138,11 +139,8 @@ export class CarView {
     this.solid = add(T.gSolid, carMaterial({ skin: true }, uni), true); this.solid.customDepthMaterial = depthMaterial(uni);
     this.glass = add(T.gGlass, carMaterial({ skin: true, glass: true }, uni), false); this.glass.renderOrder = 5;
     const [wg, cg] = wheelGeo(car.d, T.wd); this.wheels = car.wheels.map(() => { const a = add(wg, rigid(), true), b = add(cg, rigid(), true); a.matrixAutoUpdate = b.matrixAutoUpdate = false; return [a, b]; });
-    // dummies
-    const suit = new THREE.MeshStandardMaterial({ color: '#d98a1f', roughness: .6 }), dark = new THREE.MeshStandardMaterial({ color: '#17181a', roughness: .5 }), headM = new THREE.MeshStandardMaterial({ map: stage.headTex, roughness: .4 });
-    const cyl = new THREE.CylinderGeometry(1, 1, 1, 12), sph = new THREE.SphereGeometry(1, 18, 12);
-    this.dum = T.dummies.map(q => { const L = (a, b, r, m = suit) => { const e = add(cyl, m, true); e.matrixAutoUpdate = false; return [e, q.nodes[a] + car.n0, q.nodes[b] + car.n0, r]; }, J = (a, r, m = dark) => { const e = add(sph, m, true); e.matrixAutoUpdate = false; return [e, q.nodes[a] + car.n0, r]; };
-      return { q, limbs: [L('sl', 'el', .045), L('sr', 'er', .045), L('el', 'hl', .036), L('er', 'hr', .036), L('pl', 'kl', .07), L('pr', 'kr', .07), L('kl', 'fl', .05), L('kr', 'fr', .05), L('sl', 'sr', .06), L('pl', 'pr', .1)], joints: [J('el', .05), J('er', .05), J('kl', .066), J('kr', .066), J('hl', .05, suit), J('hr', .05, suit), J('fl', .062), J('fr', .062), J('sl', .068), J('sr', .068)], torso: J('sp', 1, suit), head: J('hd', .115, headM), neck: L('sp', 'hd', .045, dark) }; });
+    // the people in it
+    const sph = new THREE.SphereGeometry(1, 18, 12); this.folk = new Occupants(car, n, add);
     // airbags, lamp flares, pools of light
     const bag = new THREE.MeshStandardMaterial({ color: '#e9e6dd', roughness: .9 }); this.bags = [-1, 1].map(() => { const m = add(sph, bag, true); m.visible = false; return m; });
     this.flares = T.panes.filter(p => p.kind === 'lamp' || p.kind === 'tail').map(p => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: stage.glowTex, color: p.kind === 'lamp' ? '#dfeaff' : '#ff1408', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.userData = p; g.add(s); return s; });
@@ -154,15 +152,8 @@ export class CarView {
   update(dt = 0) {
     const { car, data } = this, W = car.world, P = W.p, D = W.dmg; for (let i = car.n0, o = 0; i < car.n1; i++, o += 4) { data[o] = P[i * 3]; data[o + 1] = P[i * 3 + 1]; data[o + 2] = P[i * 3 + 2]; data[o + 3] = D[i]; } this.tNodes.needsUpdate = true;
     car.wheels.forEach((w, i) => { const [a, b] = this.wheels[i]; if (!w.on) { a.visible = b.visible = false; return; } a.visible = b.visible = true; this.wheelBasis(w); const s = w.r / w.r0; a.matrix.copy(M4).multiply(new THREE.Matrix4().makeRotationZ(-(w.ang - w.w * (W.lag || 0)) * w.side)).scale(v1.set(s, s, 1)); b.matrix.copy(M4); a.matrixWorldNeedsUpdate = b.matrixWorldNeedsUpdate = true; });
-    const at = (n, v) => v.set(P[n * 3], P[n * 3 + 1], P[n * 3 + 2]);
-    const link = ([m, a, b, r]) => { at(a, v1); at(b, v2); v3.subVectors(v2, v1); const l = v3.length(); q1.setFromUnitVectors(UP, v3.divideScalar(l || 1)); m.matrix.compose(v1.add(v2).multiplyScalar(.5), q1, v2.set(r, l, r)); };
-    const joint = ([m, a, r]) => m.matrix.compose(at(a, v1), q1.identity(), v2.set(r, r, r));
-    for (const d of this.dum) {
-      d.limbs.forEach(link); d.joints.forEach(joint); link(d.neck); const n = d.q.nodes, o = car.n0; const sl = at(n.sl + o, new THREE.Vector3()), sr = at(n.sr + o, new THREE.Vector3()), pl = at(n.pl + o, new THREE.Vector3()), pr = at(n.pr + o, new THREE.Vector3());
-      const z = sr.clone().sub(sl).normalize(), top = sl.add(sr).multiplyScalar(.5), bot = pl.add(pr).multiplyScalar(.5), y = top.clone().sub(bot), h = y.length(); y.normalize(); const x = y.clone().cross(z).normalize(); z.crossVectors(x, y); M4.makeBasis(x, y, z).setPosition(top.add(bot).multiplyScalar(.5)); d.torso[0].matrix.copy(M4).scale(v1.set(.115, h * .62, .19));
-      const hy = at(n.hd + o, v1).clone().sub(at(n.sp + o, v2)).normalize(), hz = z.clone(), hx = hy.clone().cross(hz).normalize(); hz.crossVectors(hx, hy); M4.makeBasis(hx, hy, hz).setPosition(v1); d.head[0].matrix.copy(M4).scale(v2.set(.112, .135, .1));
-    }
-    if (car.bags > 0) this.bags.forEach((m, i) => { const q = this.dum[i], n = q.q.nodes, a = car.bags, s = a < .05 ? a / .05 : Math.max(.35, 1 - (a - .05) * .5); if (!m.userData.e) { const T = car.T; m.userData.e = T.find([T.hipX + (i ? .52 : .36), T.hipY + .4, q.q.seatZ], 0); } const p = car.point(m.userData.e); m.visible = true; m.position.set(...p); m.scale.set(.2 * s, .24 * s, .25 * s); m.rotation.y = car.yaw; }); else for (const m of this.bags) m.visible = false;
+    this.folk.update(P);
+    if (car.bags > 0) this.bags.forEach((m, i) => { const q = car.T.dummies[i], a = car.bags, s = a < .05 ? a / .05 : Math.max(.35, 1 - (a - .05) * .5); if (!m.userData.e) { const T = car.T; m.userData.e = T.find([T.hipX + (i ? .52 : .36), T.hipY + .4, q.seatZ], 0); } const p = car.point(m.userData.e); m.visible = true; m.position.set(...p); m.scale.set(.2 * s, .24 * s, .25 * s); m.rotation.y = car.yaw; }); else for (const m of this.bags) m.visible = false;
     const lamp = this.uni.uLamp.value, cam = this.stage.camera.position; let on = 0;
     for (const s of this.flares) { const p = s.userData, ok = car.paneState[p.id] < 2, e = car.point(p.mid), f = car.point(p.edge[0]), g = car.point(p.edge[1]), h = car.point(p.edge[2]); v1.set(g[0] - f[0], g[1] - f[1], g[2] - f[2]); v2.set(h[0] - f[0], h[1] - f[1], h[2] - f[2]); v3.crossVectors(v1, v2).normalize(); const cc = car.centre(); v1.set(e[0] - cc[0], 0, e[2] - cc[2]); if (v3.dot(v1) < 0) v3.negate(); v2.set(cam.x - e[0], cam.y - e[1], cam.z - e[2]); const dist = v2.length(), fa = Math.max(0, v3.dot(v2) / dist), k = p.kind === 'lamp' ? lamp.x : lamp.y * .6; s.visible = ok && k * fa > .02; s.position.set(e[0] + v3.x * .06, e[1], e[2] + v3.z * .06); const z = (p.kind === 'lamp' ? .3 + fa * fa * .75 : .3) * (.6 + dist * .04); s.scale.set(z, z, 1); s.material.opacity = k * fa * (p.kind === 'lamp' ? .6 : .4); if (ok && p.kind === 'lamp') on++; }
     const c = car.point(car.T.panes.find(p => p.kind === 'screen').mid), v = car.T, f = car.world.p, i0 = (v.N(0, 2, 1) + car.n0) * 3, i1 = (v.N(v.xs.length - 1, 2, 1) + car.n0) * 3; const fx = f[i0] - f[i1], fz = f[i0 + 2] - f[i1 + 2], fl = Math.hypot(fx, fz) || 1; this.beam.visible = on > 0 && f[i0 + 1] < 1.3; this.beam.position.set(f[i0] + fx / fl * 5.2, .012, f[i0 + 2] + fz / fl * 5.2); this.beam.rotation.y = -Math.atan2(fz, fx); this.beam.scale.set(10, 1, 6); this.beam.material.opacity = .35 * on / 2 * lamp.x;
@@ -185,7 +176,6 @@ export class Stage {
     const S = this.scene = new THREE.Scene(); S.background = new THREE.Color(SKY); S.fog = new THREE.Fog(SKY, 22, 70); this.camera = new THREE.PerspectiveCamera(42, 1, .1, 400);
     this.glowTex = canvasTex(128, 128, (c, w) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.08, 'rgba(255,255,255,.75)'); g.addColorStop(.25, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
     this.beamTex = canvasTex(256, 128, (c, w, h) => { const im = c.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w, v = Math.abs(y / h - .5) * 2, s = .16 + u * .75, k = Math.max(0, 1 - (v / s) ** 2) ** 1.5 * Math.min(1, u * 5) * (1 - u) ** 1.4, i = (y * w + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255 * k; im.data[i + 3] = 255; } c.putImageData(im, 0, 0); });
-    this.headTex = canvasTex(256, 128, (c, w, h) => { c.fillStyle = '#e0a032'; c.fillRect(0, 0, w, h); for (const x of [0, 64, 128, 192, 256]) { c.save(); c.translate(x, 60); c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, 15, 0, 7); c.fill(); c.fillStyle = '#111'; for (const a of [0, Math.PI]) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 15, a, a + Math.PI / 2); c.fill(); } c.restore(); } });
     this.buildEnv(); this.buildFloor();
     const L = this.sun = new THREE.DirectionalLight('#fff1dd', 2.1); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.bias = -.0004; L.shadow.normalBias = .03; const C = L.shadow.camera; C.left = C.bottom = -13; C.right = C.top = 13; C.near = 1; C.far = 60; S.add(L, L.target); S.add(new THREE.HemisphereLight('#a9c4c9', '#4a4038', .55));
     const rim = new THREE.DirectionalLight('#7fc7e0', 1.1); rim.position.set(-14, 9, -18); S.add(rim); this.hall = [L, rim, ...S.children.filter(o => o.isHemisphereLight), this.floor, this.pan]; /* what goes when the doors open on the town */

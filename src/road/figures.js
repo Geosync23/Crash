@@ -1,9 +1,9 @@
-/* People as ten jointed pieces, for seats, saddles and the tarmac. No three.js.
+/* Where people sit: ten jointed pieces, for seats, saddles and the tarmac. What they look like comes from src/people/body.js (people() in body-parts.js);
+   `look` holds only what is special here: leathers, helmets, caps. No three.js.
      figure(seat) -> { pose, look, parts:[{ name, c, h, m, up, joint }] }
    c = centre and joint = socket on the parent, both in vehicle coordinates; h half size; up = parent index (-1 torso).
    Masses add up to 75 kg. Order: torso, head, then right and left upper arm, forearm, thigh, shin. */
-const SKIN = ['#f0c8a4', '#d9a273', '#a86f45', '#6f452b', '#e6b48c', '#87593a'], HAIR = ['#2a1c14', '#6b4427', '#c59a55', '#141210', '#8d8f8f', '#7d2f1c'];
-const TOP = ['#e9ebe8', '#2f4d66', '#7a3b46', '#4d6350', '#c9a24b', '#3c3f46', '#b9c6cf', '#d9603b', '#6b4b8a', '#2f7d74', '#f2d5dc', '#a3a83f'], LEG = ['#24303d', '#3a3a3c', '#54483a', '#1f2224', '#5d6b7a'];
+const HAT = ['#e9ebe8', '#2f4d66', '#7a3b46', '#4d6350', '#c9a24b', '#3c3f46', '#b9c6cf', '#d9603b', '#6b4b8a', '#2f7d74', '#f2d5dc', '#a3a83f'];
 const LEATHER = [['#17181a', '#d3121a'], ['#17181a', '#e9e9e6'], ['#2b4fa8', '#f1f1ee'], ['#c7d916', '#17181a'], ['#7a1f1f', '#17181a'], ['#e07b1a', '#1c1d20']];
 export const NAMES = ['Torso', 'Head', 'Right upper arm', 'Right forearm', 'Right thigh', 'Right shin', 'Left upper arm', 'Left forearm', 'Left thigh', 'Left shin'];
 
@@ -25,5 +25,5 @@ export function figure(s) {
     put(o + 2, h, kn, .07, 8.2, 0); put(o + 3, kn, ft, .05, 5, o + 2);
   }
   const L = LEATHER[i % 6];
-  return { pose: k, size, look: { skin: SKIN[i * 5 % 6], hair: HAIR[i * 7 % 6], long: i % 3 === 1, top: bike ? L[0] : TOP[i % 12], leg: bike ? L[0] : LEG[i % 5], trim: bike ? L[1] : '', helmet: bike ? (i % 2 ? L[1] : L[0]) : '', hat: !bike && i % 13 === 0 ? TOP[(i + 3) % 12] : '', short: i % 2 === 0 }, parts: P };
+  return { pose: k, size, look: { top: bike ? L[0] : '', leg: bike ? L[0] : '', trim: bike ? L[1] : '', helmet: bike ? (i % 2 ? L[1] : L[0]) : '', hat: !bike && i % 13 === 0 ? HAT[(i + 3) % 12] : '' }, parts: P };
 }

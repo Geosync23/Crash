@@ -74,6 +74,6 @@ This makes a sheet of all pages for each of four screen sizes and reports text t
 
 ## Known gaps
 
-- The highway and cars have no page about people: the highway does not keep a health record, and the cars carry dummies.
+- The highway and cars have no page about people: the highway does not keep a health record, and the two people in a car have none either.
 - A replay loaded from a file has no report, as before.
 - Speeds in the transcript and warnings follow simple rules (sink rate, bank angle, seconds to the ground), not those of a real warning system.

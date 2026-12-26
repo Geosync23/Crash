@@ -5,7 +5,7 @@ Cars were the first mode. They have their own engine (`src/physics.js`), rendere
 ## What the player gets
 
 1. **Plan.** Drag vehicles on the floor, turn them with the white handle, set speed (0 to 60 m/s) and colour, add obstacles. Lines show the paths and a marker shows where contact is expected. Up to six vehicles and six obstacles.
-2. **Run.** Time slows down just before contact. Cameras: Director, Free, Chase, Dummy, Overhead. "Detonate" blows up a fuel tank, up to three times a run.
+2. **Run.** Time slows down just before contact. Cameras: Director, Free, Chase, In the car, Overhead. "Detonate" blows up a fuel tank, up to three times a run.
 3. **Replay** with timeline, speeds and frame steps.
 4. **Claim form** with cost per vehicle and dry remarks.
 

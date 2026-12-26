@@ -18,7 +18,7 @@ Code: `src/ship/`. The simulation files (`ship.js`, `ship-sim.js`, `flood.js`, `
 | | |
 |---|---|
 | Steel | Snap her in half, Unzip a seam, Lose the funnel, Unbolt everything |
-| From above | Drop a weight (iron, safe, piano, engine in turn), Giant hail, Missile |
+| From above | Giant blade: hangs over her until a place has been chosen, then cuts her there, up to three times. Drop a weight (iron, safe, piano, engine in turn), Giant hail, Missile |
 | From the sea | Rogue wave, Torpedo, Whale (it swims off unharmed) |
 | From inside | Boiler explosion, Engine room fire, Cargo shifts, Open the sea valves, Lights out |
 | Handling | Lift and drop, Tip her over, Stuck full ahead, Jam the rudder |
@@ -144,3 +144,5 @@ Add the names of its views to `VIEWS` in `cams.js`, its id to `CAMS` in `main.js
 - The ship has no physics settings. Funnel and roofs can be dented by hand but not cut or punched: `touch.js` takes their kinds for inner walls.
 - Far below the surface a sunken hull can be thrown about at absurd speeds by the simulation. Nobody sees it; the rescue service ignores a wreck below 26 m or faster than 22 m/s.
 - People who go down inside the ship are out of the rescuers' reach.
+
+**The giant blade** (`blade.js`): `fail('blade')` only starts the aiming (`aiming()` in `main.js`: slider, tap on the ship, time at a tenth); `dropIt()` fires it. As the slanted edge passes a corner of the plating, `Shell.divide()` splits it into a sheet for each side of the line, and frames that still span the line are severed. `M.win` tells `sort()` which two pieces are the ship from then on, those next to the first cut; `snap()` does the rest as for any broken back. Pieces cut off later are flotsam.
