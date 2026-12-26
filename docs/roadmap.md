@@ -6,8 +6,7 @@ This page tells what is under way, what is wished for, and what is known not to 
 
 | What | Content |
 |---|---|
-| People on board (`limp-people`) | They pass out far too easily, and arms and legs go through the hull |
-| Cameras (`cams-2`) | Moving the director's picture with two fingers until the next cut; the free camera follows the cockpit section or the largest piece left |
+| None at the moment | |
 
 ## Wished for next
 
