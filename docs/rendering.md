@@ -39,9 +39,10 @@ Cars work differently: each vertex is bound to a cell of eight nodes, looked up 
 
 ### People
 
-Everybody in aircraft, trains and the ship, and every rescuer, is the same figure with other clothes: `src/people/figure.js`. `look(number, wishes)` decides on build, age, skin, hair and
+Everybody in every mode is the same figure with other clothes: `src/people/body.js` (free of three.js, so that workers can use it) and `figure.js` (the same, with geometry for three.js). `look(number, wishes)` decides on build, age, skin, hair and
 clothes, `figure(look, sizes, level)` makes the ten jointed parts. Uniforms are in `people.js` (`DRESS`) and `rescue-models.js` (`clothes`). The parts are only clothing over the
-bodies of the physics: sizes, joints and masses are in `people.js` and do not depend on the looks. The highway has figures of its own.
+bodies of the physics: sizes, joints and masses are in `people.js` and do not depend on the looks. Elsewhere `frame()` hangs the
+ten parts on given joints: the seats of the highway (`people()` in `road/body-parts.js`, joints from `road/figures.js`, close up level 1 and 2, further away 3) and the ragdolls of the cars mode (`src/occupants.js`, level 0).
 
 - **Drawn, not lifelike**: the figure on an airline safety card is the model. A smooth head whose outline carries the character, dark eyes without whites, bold brows, a small mouth, hair and
   beards as solid pieces with an edge. Faces are shapes laid on the head (`oval`, `stroke` in `head()`); `MOODS` has the seven expressions, all of them concerned. With this few triangles an

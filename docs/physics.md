@@ -112,7 +112,7 @@ To compare the two versions: `new Shell(n, b, t, { js: true })` keeps the JavaSc
 - `garage.js` describes a car in about ten lines of dimensions. `car.js` turns that into 480 to 560 nodes and about 4000 beams, and embeds a mesh of some 27,000 triangles in the cells between them.
 - Beam types: `SOLID`; `PUSH`, which only resists being squashed (what keeps the dummies out of the dashboard, or a door that has come open against its frame); `STRUT`, the suspension with its end stops; `ROPE`, which only resists being pulled and is not used by any car at present.
 - Four wheels run on real suspension with tyre slip. Doors, bonnet and lid hang on hinges and latches made of beams.
-- Two dummies per car are parts of the same `World`. With belts off, the belt beams have a very low breaking load.
+- Two people per car (`dummies` in the code) are parts of the same `World`. With belts off, the belt beams have a very low breaking load.
 - `broadphase()` looks for parts that may touch and is repeated less often once speeds are low. `solvePairs()` handles contact.
 - Wheels, bumper bits and boxes that come off become rigid `Body` objects.
 - When the cars have stood still for a while, `W.idle()` only advances loose bodies and the clock.

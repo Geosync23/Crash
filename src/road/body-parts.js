@@ -4,7 +4,8 @@
 import { shapeOf, lerp, clamp, smooth } from './shape.js';
 import { MAT } from './kit.js';
 import { noise, PEOPLE, WHEELS } from './mesh.js';
-import { figure } from './figures.js';
+import { figure as figure10 } from './figures.js';
+import { look, figure, frame, REACH, SEAT } from '../people/body.js';
 import { uvOf } from './atlas.js';
 
 const DARK = '#141517', TRIM = '#1c1d1f', CHROME = '#d5dadd', STEEL = '#8d959a';
@@ -278,19 +279,29 @@ function inside(v, L, S, near, M, X) {
 }
 
 /* ------------------------------------------------------------------------------------------------------- people */
+/* The same people as everywhere (src/people/body.js), hung on the joints of figures.js. Kept: a rush hour has more seats than faces */
+const DRESSED = new Map(), KEYS = ['to', 'he', 'uaR', 'faR', 'thR', 'shR', 'uaL', 'faL', 'thL', 'shL'], SIDE = [0, 0, 1], LONG = REACH(SEAT), FR = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+const belt = g => ({ body: (s, { lay }) => lay(.99, .16, y => g * lerp(.075, -.105, clamp((.99 - y) / .83)) - .021, y => g * lerp(.075, -.105, clamp((.99 - y) / .83)) + .021, '#17191b', .012, .6) }); /* from the shoulder at the window to the buckle */
+function dressed(who, O, bike, near, side) {
+  const n = who % 90, key = `${n} ${near} ${side} ${bike ? O.top + O.trim : O.hat}`; let q = DRESSED.get(key); if (q) return q;
+  const L = look(n * 7 + 3, bike ? { wear: 'jumper', top: O.top, leg: O.leg, skirt: false, hat: '', glove: O.trim, boot: true, shoe: '#121213', bulk: .010, cover: true } : { hat: O.hat ? 'cap' : '', hatk: O.hat || undefined, scarf: '', extra: near ? belt(side) : undefined }), A = figure(L, SEAT, near ? 1 : 3), B = near ? figure(L, SEAT, 2) : A;
+  q = KEYS.map((k, i) => { const s = (near && i < 2 ? A : B)[k], N = s.normals, C = new Uint8Array(s.c.length); for (let e = 0; e < C.length; e++) C[e] = Math.sqrt(Math.min(1, s.c[e])) * 255; return { p: s.p, N, C, m: s.m, i: s.i }; }); if (DRESSED.size > 240) DRESSED.clear(); DRESSED.set(key, q); return q;
+}
+function put(M, s, F) { const [X, Y, Z, O] = F, { p, N, C, m, i } = s, base = M.n, c = M.c = [0, 0, 0], lx = 1 / Math.hypot(...X), ly = 1 / Math.hypot(...Y), lz = 1 / Math.hypot(...Z); for (let a = 0, n = p.length; a < n; a += 3) { const x = p[a], y = p[a + 1], z = p[a + 2], u = N[a] * lx, v = N[a + 1] * ly, w = N[a + 2] * lz; c[0] = C[a]; c[1] = C[a + 1]; c[2] = C[a + 2]; M.r = m[a / 3 * 2]; M.v(O[0] + x * X[0] + y * Y[0] + z * Z[0], O[1] + x * X[1] + y * Y[1] + z * Z[1], O[2] + x * X[2] + y * Y[2] + z * Z[2], u * X[0] + v * Y[0] + w * Z[0], u * X[1] + v * Y[1] + w * Z[1], u * X[2] + v * Y[2] + w * Z[2]); } for (let e = 0; e < i.length; e += 3) M.t(base + i[e], base + i[e + 1], base + i[e + 2]); }
 function people(v, q, M) {
-  const near = q === 2; let n = 0;
+  const near = q === 2, bike = !!v.look.bike; let n = 0;
   for (const s of v.seats) {
-    if (!s.who || n > 10) continue; const f = figure(s), O = f.look, P = f.parts, b0 = PEOPLE + n++ * 10, ao = v.look.bike || v.look.open ? 1 : .85; M.pane = 0;
-    const set = (i, col, r = .85, k = MAT.INSIDE) => M.set({ bone: b0 + i, col, r, k: v.look.bike && k === MAT.INSIDE ? 0 : k, ao, dent: 0, wear: 0, buckle: 0 });
-    // torso: hip to neck, wider at the shoulders
+    if (!s.who || n > 10) continue; const f = figure10(s), O = f.look, P = f.parts, b0 = PEOPLE + n++ * 10, ao = bike || v.look.open ? 1 : .85, D = dressed(s.who, O, bike, near, s.z < 0 ? -1 : 1); M.pane = 0;
+    const set = (i, col, r = .85, k = MAT.INSIDE) => M.set({ bone: b0 + i, col, r, k: bike && k === MAT.INSIDE ? 0 : k, ao, dent: 0, wear: 0, buckle: 0 });
     const [T, H] = P, w = T.h[2], U = [T.b[0] - T.a[0], T.b[1] - T.a[1], T.b[2] - T.a[2]], l = Math.hypot(...U), at = (t, x = 0, z = 0) => [T.a[0] + U[0] * t + U[1] / l * x, T.a[1] + U[1] * t - U[0] / l * x, T.a[2] + z], pitch = Math.atan2(U[1], U[0]) - Math.PI / 2;
-    set(0, O.top); if (near) { M.ball(at(.72), [.115 * f.size, .17 * f.size, w * .98], 10); M.ball(at(.3), [.115 * f.size, .19 * f.size, w * .82], 10); set(0, O.leg); M.ball(at(-.02), [.13 * f.size, .1, w * .88], 8); if (O.trim) { set(0, O.trim, .4); M.box(at(.62, .108 * f.size), [.012, .1, w * .55], .006, { pitch }); M.box(at(.6, -.112 * f.size), [.012, .12, w * .6], .006, { pitch }); } else { set(0, '#17191b', .6); if (!v.look.bike) M.box(at(.45, .105 * f.size, .02), [.008, .24 * f.size, .022], 0, { pitch, roll: .5 }); } } else { M.box(at(.45), [.1 * f.size, .3 * f.size, w * .9], 0, { pitch }); }
-    // head
-    const c = H.c, r = H.h; set(1, O.helmet || O.skin, O.helmet ? .12 : .6, O.helmet ? 0 : MAT.INSIDE);
-    if (O.helmet) { M.ball([c[0], c[1] + .02, c[2]], [.145, .15, .125], near ? 14 : 7); set(1, '#0b0e10', .04, 0); M.ball([c[0] + .035, c[1] + .03, c[2]], [.118, .06, .108], near ? 12 : 6); if (near) { set(1, O.trim, .15, 0); M.ball([c[0] + .03, c[1] - .07, c[2]], [.12, .05, .1], 10); } }
-    else { M.ball(c, [r[0] * .95, r[1] * .95, r[2] * .92], near ? 12 : 6); if (near) { M.ball([c[0] + r[0] * .95, c[1] - .01, c[2]], [.018, .022, .013], 5); M.cyl(P[1].a, [c[0], c[1] - .06, c[2]], .046, .045, 7, { open: 1 }); set(1, '#1b1d20', .3); for (const g of [1, -1]) M.ball([c[0] + r[0] * .84, c[1] + .02, c[2] + g * .033], [.012, .011, .013], 5); set(1, '#9c4b42'); M.box([c[0] + r[0] * .87, c[1] - .055, c[2]], [.006, .004, .02]); } set(1, O.hat || O.hair, .95); M.ball([c[0] - .03, c[1] + .04, c[2]], [r[0] * .92, r[1] * .84, r[2] * 1.03], near ? 10 : 6); if (O.long) M.ball([c[0] - .06, c[1] - .06, c[2]], [.055, .13, .085], near ? 8 : 5); if (O.hat && near) M.box([c[0] + .1, c[1] + .06, c[2]], [.06, .006, .07], .005); }
-    for (let i = 2; i < 10; i++) { const p = P[i], arm = i % 4 === 2 || i % 4 === 3, lower = i % 4 === 3 || i % 4 === 1; set(i, arm ? (lower && O.short && !O.trim ? O.skin : O.top) : O.leg); const m = near ? 8 : 4, r0 = p.r, r1 = p.r * (lower ? .78 : .86); M.cyl(p.a, p.b, r0, r1, m, { open: 1 }); if (near) { M.ball(p.a, [r0, r0, r0], 6); if (!lower) M.ball(p.b, [r1, r1, r1], 6); } if (lower) { set(i, arm ? (O.trim || O.skin) : '#17130f', .7); M.ball([p.b[0] + (arm ? .02 : .06), p.b[1] - (arm ? 0 : .02), p.b[2]], arm ? [.045, .03, .035] : [.12, .045, .045], near ? 7 : 5); } }
+    // torso, from the hip joints to the shoulders
+    set(0, '#888888'); const hip = at(-.06 * f.size / l), top = at(.40 * f.size / l); put(M, D[0], frame(top, hip, SIDE, SEAT.shoulder, f.size, FR).map((e, i) => i === 3 ? hip : e));
+    if (near) { if (O.trim) { set(0, O.trim, .4); M.box(at(.62, .118 * f.size), [.012, .1, w * .55], .006, { pitch }); M.box(at(.6, -.122 * f.size), [.012, .12, w * .6], .006, { pitch }); } }
+    // head: a helmet, or a face that looks where the road goes, however the back leans
+    const c = H.c;
+    if (O.helmet) { set(1, O.helmet, .12, 0); M.ball([c[0], c[1] + .02, c[2]], [.145, .15, .125], near ? 14 : 7); set(1, '#0b0e10', .04, 0); M.ball([c[0] + .043, c[1] + .028, c[2]], [.114, .072, .112], near ? 12 : 6); if (near) { set(1, O.trim, .15, 0); M.ball([c[0] + .03, c[1] - .07, c[2]], [.12, .05, .1], 10); } }
+    else { set(1, '#888888'); const a = pitch * .25, e = f.size; put(M, D[1], [[Math.cos(a) * e, Math.sin(a) * e, 0], [-Math.sin(a) * e, Math.cos(a) * e, 0], [0, 0, e], [c[0], c[1] - .022 * e, c[2]]]); }
+    for (let i = 2; i < 10; i++) { const p = P[i]; set(i, '#888888'); put(M, D[i], frame(p.a, p.b, SIDE, LONG[KEYS[i].slice(0, 2)], f.size, FR)); }
   }
   M.reset();
 }
