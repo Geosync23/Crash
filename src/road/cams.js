@@ -12,7 +12,7 @@ import { Grip } from '../cams/grip.js';
 import { trail } from '../cams/steady.js';
 import { Pan } from '../cams/pan.js';
 import { wear, setHere } from '../cams/wear.js';
-import { STYLES, DIRECTORS, row, STYLED } from '../cams/list.js';
+import { STYLES, DIRECTORS, row } from '../cams/list.js';
 import { spot, height, laneD, LAY } from './lay.js';
 import { RoadHost } from './cam-host.js';
 const V3 = THREE.Vector3, { sin, exp } = Math;
@@ -20,7 +20,7 @@ export const IDS = ['auto', 'orbit', 'place', 'chase', 'inside', 'ground', 'dron
 const VIEWS = { auto: DIRECTORS, chase: ['Standard', 'Close, low', 'High, far', 'Looking back'], inside: ['Driver', 'Dashcam', 'Passenger', 'Back seat'], ground: ['Passer-by', 'In its path', 'Hill'], drone: ['Follow', 'Along the queue'] };
 export const viewsOf = id => VIEWS[id] || [];
 export class Cams {
-  constructor(camera, controls, ctx) { this.pan = new Pan(); this.c = camera; this.o = controls; this.ctx = ctx; this.focus = new V3(); this.at = new V3(); this.t = new V3(); this.cut = true; this.name = 'auto'; this.view = 0; this.look = { yaw: 0, pitch: 0 }; this.jolt = new V3(); this.track = true; this.host = new RoadHost(ctx); this.crew = new Studio(this.host); this.places = this.crew.places = new Places('road'); this.slow = 0; this.tag = ''; this.driver = null; this.cutNow = false; this.grip = new Grip(controls.domElement, { on: () => (this.name === 'auto' || STYLED.has(this.name)) && !ctx().touching, key: () => this.name + this.view, K: () => 1 }); }
+  constructor(camera, controls, ctx) { this.pan = new Pan(); this.c = camera; this.o = controls; this.ctx = ctx; this.focus = new V3(); this.at = new V3(); this.t = new V3(); this.cut = true; this.name = 'auto'; this.view = 0; this.look = { yaw: 0, pitch: 0 }; this.jolt = new V3(); this.track = true; this.host = new RoadHost(ctx); this.crew = new Studio(this.host); this.places = this.crew.places = new Places('road'); this.slow = 0; this.tag = ''; this.driver = null; this.cutNow = false; this.grip = new Grip(controls.domElement, { on: () => !this.free && !this.aboard && this.name !== 'place', key: () => this.name + this.view, K: () => 1 }); }
   clear() { this.host.clear(); this.cut = true; }
   /* another map: nothing of the old one is worth remembering */
   moved() { this.host.T = null; this.clear(); this.was = this.hw = null; this.hero(this.focus); }
@@ -40,7 +40,7 @@ export class Cams {
   kindName() { return this.crew.kind; }
   hero(o = this.at) { const { S, hero: i } = this.ctx(), q = this.host.at(i); if (q) return o.set(q.x, q.y, q.z); /* as drawn, between two steps of the physics */ const p = spot(S.scene?.x ?? 0, (S.scene?.side ?? 1) * laneD(1.5)); return o.set(p[0], LAY.hill ? p[1] + 1 : 1, p[2]); }
   update() {
-    const g = this.grip, h = this.host; g.before(this.c); this.shoot(); const i = this.crew.subject, on = (this.name === 'seat' || this.name === 'wreck') && !this.free; g.after(this.c, this.ctx().rt, { id: i, at: i => { const q = h.at(i); return q && [q.x, q.y, q.z]; }, inside: on, frame: i => { const F = h.frameOf(i); return F && new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(this.t.set(...F.x), new V3(...F.y), new V3(...F.z))).toArray(); }, ground: (x, z) => h.ground(x, z), solid: p => h.inside(p, .5, 0) });
+    const g = this.grip, h = this.host; g.before(this.c); this.shoot(); const i = this.crew.subject, on = (this.name === 'seat' || this.name === 'wreck') && !this.free; g.after(this.c, this.ctx().rt, { id: i, cut: this.cutNow, eye: this.name === 'rescue' ? this.crew.eye : null, at: i => { const q = h.at(i); return q && [q.x, q.y, q.z]; }, inside: on, frame: i => { const F = h.frameOf(i); return F && new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(this.t.set(...F.x), new V3(...F.y), new V3(...F.z))).toArray(); }, ground: (x, z) => h.ground(x, z), solid: p => h.inside(p, .5, 0) });
   }
   shoot() {
     const c = this.ctx(), { rt, real, S } = c, cam = this.c; cam.position.sub(this.jolt); this.jolt.set(0, 0, 0); this.slow = 0; this.tag = ''; this.driver = null; this.cutNow = false; this.wasFree = this.free;

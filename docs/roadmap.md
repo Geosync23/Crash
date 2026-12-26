@@ -4,23 +4,20 @@ This page tells what is under way, what is wished for, and what is known not to 
 
 ## In progress on other branches
 
-None of this is in the version described here.
-
 | What | Content |
 |---|---|
-| Trains | A new mode. The design is in [trains.md](trains.md): four trains, a field with a level crossing, a mountain line with tunnels, a bridge and trestles |
+| None at the moment | |
 
 ## Wished for next
 
-- **Trains in the city map**, once the train mode stands by itself.
+- **Trains in the city map**, and the highway in a real city.
+- **Sound**: brick and timber for buildings, sound in replays loaded from a file, whatever listening on a real phone brings up.
 - **More modes** after the trains. Not decided yet.
 
 ## Ideas, not promised
 
 - Airport terminal and tower that break
-- A low graphics mode in the menu
 - Saving cars' and ship's replays to files
-- The bottom bar and trays for cars and ship
 - Rescue crews in the cars' Downtown
 
 ## Known limitations
@@ -33,6 +30,9 @@ None of this is in the version described here.
 | Aircraft | Replay files stop working when the structure of that aircraft changes |
 | Aircraft | One strip of 640 by 160 m can be dug per crash; beyond it the ground is hard |
 | Aircraft | Terminal and tower do not break |
+| Sound | A replay loaded from a file is silent |
+| Trains | Slow derailments end on their side; the light rail hardly ever goes right over |
+| Highway | Fire engines do not climb down to wrecks in the valley of the hill road |
 | Cars | Lamp posts and trees in Downtown do not break when a car hits them |
 | Cars | At most six vehicles and six obstacles |
 | Ship | A line in `ship-sim.js` is partly commented out by accident; see the gap in [physics.md](physics.md) |

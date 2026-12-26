@@ -9,6 +9,8 @@
      C.subject, C.point                      id of what it is looking at, or the place itself        C.kind   name of the shot, for tests
      C.handover(p, d, fov)                   glide on from there instead of cutting
 
+     C.eye                                   where the lens is meant to look, or null when it is bolted to something
+
    host, everything in metres and seconds, positions as [x, y, z]:
      star()               id of what matters most just now, or -1
      at(id)               { x, y, z, vx, vy, vz, hx, hz, len, high, group, show } or null; show: how much of it a close picture needs, if not all; hx, hz is where its nose points
@@ -65,7 +67,7 @@ export class Studio {
     this.was = f.now; o.tag = ''; o.slow = 0; o.q = null; o.sharp = false; this.point = null;
     const q = id === 'auto' ? DIRECTING[view | 0].call(this, c) : STYLE[id]?.call(this, c, view | 0); if (!q) return null;
     o.cut = !!this.jump; this.jump = false; this.first = false;
-    if (q.basis) { this.bolt(q, o.cut); return o; }
+    if (q.basis) { this.eye = null; this.bolt(q, o.cut); return o; } this.eye = q.look;
     q.pos = this.free(q, c); if (this.host.brisk) { q.turn = (q.turn ?? 60) * this.host.brisk; q.quick = (q.quick ?? 6) * 1.5; } this.m.to(q, c.rt, o.cut); o.p = this.m.p; o.f = this.m.f; o.r = this.m.r; o.u = q.up || UP;
     if (q.up) { const d = [0, 1, 2].map(k => q.look[k] - this.m.p[k]), l = hypot(...d) || 1; o.d = d.map(v => v / l); } else o.d = this.m.d;
     return o;

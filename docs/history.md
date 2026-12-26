@@ -31,6 +31,7 @@ What each version brought. The first commit in this repository's present history
 | 0.33 | Highway: hill road (guardrails, hairpins, a long drop). Sound for trains and highway. Trains really go over now (0.31 had a mistake that kept it from working in the game). |
 | 0.34 | Highway: wilder pileups (drivers careful, normal or reckless), traffic in six notches as a graphics setting, less work for phones; brakes fail on the hill. |
 | 0.35 | Sound in every mode. Highway: cars out of sight no longer stand about as ghosts. Menu: a semi for the highway, a whole helicopter, wreckage that lies flat. An eye with three steps hides the interface; every failure is on the pages; one name, See total loss. |
+| 0.36 | The claim is a small presentation: seven pages with black box, graphs and findings from the crash that has just happened. People stay awake and inside the hull. Two fingers move the director's picture until the next cut; the free camera follows the cockpit section or the largest piece left. |
 
 What is being worked on elsewhere is in [roadmap.md](roadmap.md).
 

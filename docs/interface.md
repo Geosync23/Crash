@@ -58,9 +58,11 @@ The tray is the same in every mode that uses `src/cams/tray.js`: views in the fi
 
   *See total loss* opens the claim. It opens by itself when the rescue is over, because who was saved is part of the outcome; the button brings it forward while the rescue goes on, and opens it again afterwards.
 
+The form is the first of about seven pages, swiped sideways or turned with the arrows below or the arrow keys: [claim.md](claim.md).
+
 The Rescue camera has three views: Crews (goes by itself to whatever is happening), Press line, Investigators.
 
-In Free, one finger turns, two fingers move the view sideways and up and down (kept as an offset while tracking), pinching zooms, a double tap glides to a spot on the ground. In inside views, dragging turns the head. While a director or style is at work, a drag turns the picture and pinch or wheel zooms, until the next cut.
+In Free, one finger turns, two fingers move the view sideways and up and down (kept as an offset while tracking), pinching zooms, a double tap glides to a spot on the ground. In inside views, dragging turns the head. In every other camera that films by itself, one finger turns the picture, two move it and pinch zooms, until the next cut; with a mouse the right or middle button, or Shift, moves.
 
 ### Touch mode
 

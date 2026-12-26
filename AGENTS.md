@@ -42,6 +42,7 @@ Then read [docs/decisions.md](docs/decisions.md), [docs/overview.md](docs/overvi
 | Metal, tearing, sleeping | `src/jet/shell.js`, `solver.js`; compiled twin `fast.js`, both have to change together; measure with `docs/tools/cost.mjs`, `where.js` |
 | Aircraft loop, cameras, menu | `src/jet/main.js` |
 | What people look like, everywhere but on the highway | `src/people/figure.js`, `crowd.js` (trains), `idle.js`; uniforms in `src/jet/people.js`, `rescue-models.js` |
+| Limbs of people in their seats, who passes out | `src/jet/posture.js`, `triage.js`, `cabin-crew.js`, `seats.js`; check with `docs/tools/limp.mjs` |
 | Failure for aircraft | `src/jet/failures.js` |
 | Loose things and walls, pieces hitting each other, cargo charges | `src/jet/walls.js`, `rub.js`, `charge.js`; check with `docs/tools/charge.mjs` |
 | Graphics settings, resolution, post-processing | `src/gfx.js`, `src/screen.js`; whatever the physics meets goes by `gfx.device()`, never by a setting; compare presets with `docs/tools/gfx.js` |
@@ -52,6 +53,7 @@ Then read [docs/decisions.md](docs/decisions.md), [docs/overview.md](docs/overvi
 | Maps, ground | `src/jet/maps.js`, `world.js`, `soil.js` |
 | Water, waves, floating debris | `src/jet/basin.js`, `sea.js`, `lake.js`, `swell.js`, `ripples.js`, `flotsam.js`, `water.js` |
 | Buildings, farms | `src/jet/building.js`, `barn.js` |
+| Claim report | `src/ui/claim.js`, `claim-draw.js`, one `claim-*.js` per mode; check with `docs/tools/claim.mjs` |
 | Replay files | `src/jet/tape.js`, `tape-file.js` |
 | Cars | `src/main.js`, `car.js`, `garage.js`, `physics.js` |
 | Ship | `src/ship/main.js`, `ship-sim.js`, `failures.js` |

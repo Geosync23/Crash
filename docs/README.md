@@ -37,6 +37,7 @@ They describe the code on the branch they are stored in. Features being built el
 | [rendering.md](rendering.md) | Skins, smoke, sea, quality, warm-up |
 | [replay.md](replay.md) | Recording, tracks, file format, compatibility |
 | [interface.md](interface.md) | Bar, trays, menu, cameras, keys, texts |
+| [claim.md](claim.md) | The claim report: pages per mode, where the numbers come from, adding a page or a line |
 | [cameras.md](cameras.md) | Every camera, where it is, how a shot is chosen, why pictures tremble |
 | [development.md](development.md) | Running, tools, measuring, conventions, traps |
 | [release.md](release.md) | Versions, web, Android, checklist |

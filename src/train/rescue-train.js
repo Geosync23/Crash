@@ -45,7 +45,7 @@ class CarToll extends Toll {
   constructor(e) { super({ S: e.c.S, cargo: { items: [] } }); this.e = e; this.cargo = e.load; this.seed = floor(Math.random() * 977); this.L = e.load.people.map((P, i) => ({ c: P.body, i, g: 0, dose: 0, H: [], out: false })); }
   step(t) {
     if (t - this.t < .018) return; const dt = min(.1, t - this.t), { c: w } = this.e; this.t = t; if (w.still) return; const V = w.S.v; for (const m of this.L) { const { c, H } = m, a = c.a; let x, y, z; if (c.on) [x, y, z] = c.v; else if (w.soft) { x = (V[a[0] * 3] + V[a[1] * 3] + V[a[2] * 3]) / 3; y = (V[a[0] * 3 + 1] + V[a[1] * 3 + 1] + V[a[2] * 3 + 1]) / 3; z = (V[a[0] * 3 + 2] + V[a[1] * 3 + 2] + V[a[2] * 3 + 2]) / 3; } else [x, y, z] = w.V;
-      if (c.on !== m.out) { m.out = c.on; m.v0 = hypot(x, y, z); H.length = 0; } H.push([t, x, y, z]); while (H.length > 2 && H[1][0] < t - .08) H.shift(); const o = H[0], s = t - o[0]; if (s < .05) continue; const g = hypot(x - o[1], y - o[2], z - o[3]) / s / 9.81; m.g = max(m.g, g); if (g > 12) m.dose += (g - 12) * dt; }
+      if (c.on !== m.out) { m.out = c.on; m.v0 = hypot(x - w.V[0], y - w.V[1], z - w.V[2]); /* seen from the car: a train that runs fast hurts nobody by that */ H.length = 0; } H.push([t, x, y, z]); while (H.length > 2 && H[1][0] < t - .08) H.shift(); const o = H[0], s = t - o[0]; if (s < .05) continue; const g = hypot(x - o[1], y - o[2], z - o[3]) / s / 9.81; m.g = max(m.g, g); if (g > 12) m.dose += (g - 12) * dt; }
   }
 }
 /* the ways out of all cars. Stations run through the whole train at even steps; x means that running measure everywhere outside this class */

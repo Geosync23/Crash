@@ -1,5 +1,5 @@
 // Passengers and crew. Each is a jointed body: torso, head, upper and lower arms and legs. Belted in, the torso rides its
-// seat and the limbs swing from it; once the seat or belt goes, the whole body is loose and tumbles as one.
+// seat and posture.js moves the limbs; once the seat or belt goes, the whole body is loose and tumbles as one.
 import * as THREE from 'three';
 import { TYPES, addTypes, col, pad, box, cyl, COL as C } from './debris.js';
 import { look as someone, figure, Sheet, SEAT } from '../people/figure.js';
@@ -45,12 +45,11 @@ export function populate(L, kinds = 12) { /* kinds: how many different passenger
 }
 const rot = (q, v) => { const [x, y, z, w] = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a]; };
 const X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-export const hang = c => { const u = c.up, a = rot(u.q, c.ja), b = rot(u.q, c.jb); for (let k = 0; k < 3; k++) c.p[k] = u.p[k] + a[k] - b[k]; for (let k = 0; k < 4; k++) c.q[k] = u.q[k]; };
+export const hang = c => { const u = c.up; const q = c.sit ? qmul(c.person.body.q, c.sit) : u.q, a = rot(u.q, c.ja), b = rot(q, c.jb); for (let k = 0; k < 3; k++) c.p[k] = u.p[k] + a[k] - b[k]; for (let k = 0; k < 4; k++) c.q[k] = q[k]; }; /* c.sit: how this limb lies in the seat (posture.js) */
 const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
-// P.held: hold on in the pose given by c.hq (a turn against the part above); P.limp: nobody is holding on (cabin-crew.js)
 // joints: impulses that hold each socket together, muscle tone that fades once the body is loose, and limits on bending
 export function joints(people, dt) {
-  for (const P of people) { if (!P.live || P.asleep) continue; const loose = P.body.on; let fast = 0;
+  for (const P of people) { if (!P.live || P.asleep || !P.body.on) continue; /* belted in: posture.js */ const loose = P.body.on; let fast = 0;
     for (let it = 0; it < 5; it++) for (const c of P.parts) { const u = c.up; if (!u) continue; const fixed = !u.on, uq = u.q, cq = c.q, ja = c.ja, jb = c.jb, uv = u.v, uw = u.w, cv = c.v, cw = c.w;
       let x = uq[0], y = uq[1], z = uq[2], w = uq[3], p = 2 * (y * ja[2] - z * ja[1]), q = 2 * (z * ja[0] - x * ja[2]), r = 2 * (x * ja[1] - y * ja[0]); const a0 = ja[0] + w * p + y * r - z * q, a1 = ja[1] + w * q + z * p - x * r, a2 = ja[2] + w * r + x * q - y * p;
       x = cq[0]; y = cq[1]; z = cq[2]; w = cq[3]; p = 2 * (y * jb[2] - z * jb[1]); q = 2 * (z * jb[0] - x * jb[2]); r = 2 * (x * jb[1] - y * jb[0]); const b0 = jb[0] + w * p + y * r - z * q, b1 = jb[1] + w * q + z * p - x * r, b2 = jb[2] + w * r + x * q - y * p;
@@ -58,7 +57,7 @@ export function joints(people, dt) {
       const f = (e, v) => { e = e * .22 / dt; return -(v + (e < -9 ? -9 : e > 9 ? 9 : e)) / K; };
       const J0 = f(c.p[0] + b0 - u.p[0] - a0, cv[0] + cw[1] * b2 - cw[2] * b1 - uv[0] - (uw[1] * a2 - uw[2] * a1)), J1 = f(c.p[1] + b1 - u.p[1] - a1, cv[1] + cw[2] * b0 - cw[0] * b2 - uv[1] - (uw[2] * a0 - uw[0] * a2)), J2 = f(c.p[2] + b2 - u.p[2] - a2, cv[2] + cw[0] * b1 - cw[1] * b0 - uv[2] - (uw[0] * a1 - uw[1] * a0));
       cv[0] += J0 * ic; cv[1] += J1 * ic; cv[2] += J2 * ic; cw[0] += (b1 * J2 - b2 * J1) * kc; cw[1] += (b2 * J0 - b0 * J2) * kc; cw[2] += (b0 * J1 - b1 * J0) * kc; if (!fixed) { uv[0] -= J0 * iu; uv[1] -= J1 * iu; uv[2] -= J2 * iu; uw[0] -= (a1 * J2 - a2 * J1) * ku; uw[1] -= (a2 * J0 - a0 * J2) * ku; uw[2] -= (a0 * J1 - a1 * J0) * ku; } }
-    for (const c of P.parts) { const u = c.up; if (u) { const [x, y, z, w] = P.held && c.hq && !loose ? qmul(u.q, c.hq) : u.q, [i, j, k, l] = c.q; let ex = w * i - x * l - y * k + z * j, ey = w * j + x * k - y * l - z * i, ez = w * k - x * j + y * i - z * l; const el = w * l + x * i + y * j + z * k, s = el < 0 ? -1 : 1, m = Math.hypot(ex, ey, ez), ang = 2 * Math.atan2(m, Math.abs(el)), g = m > 1e-5 ? s / m : 0, e = rot([x, y, z, w], [ex * g, ey * g, ez * g]), lim = c.mass === 5 ? .7 : 1.45, pull = (loose || P.limp ? .5 : P.held ? 18 : 7) * ang + (ang > lim ? (ang - lim) * 22 : 0), f = 1 - Math.exp(-dt * (loose ? 2.2 : 7)); for (let n = 0; n < 3; n++) c.w[n] += (u.w[n] - c.w[n]) * f - e[n] * pull * Math.min(1, dt * 9); }
+    for (const c of P.parts) { const u = c.up; if (u) { const [x, y, z, w] = u.q, [i, j, k, l] = c.q; let ex = w * i - x * l - y * k + z * j, ey = w * j + x * k - y * l - z * i, ez = w * k - x * j + y * i - z * l; const el = w * l + x * i + y * j + z * k, s = el < 0 ? -1 : 1, m = Math.hypot(ex, ey, ez), ang = 2 * Math.atan2(m, Math.abs(el)), g = m > 1e-5 ? s / m : 0, e = rot([x, y, z, w], [ex * g, ey * g, ez * g]), lim = c.mass === 5 ? .7 : 1.45, pull = (loose ? .5 : 7) * ang + (ang > lim ? (ang - lim) * 22 : 0), f = 1 - Math.exp(-dt * (loose ? 2.2 : 7)); for (let n = 0; n < 3; n++) c.w[n] += (u.w[n] - c.w[n]) * f - e[n] * pull * Math.min(1, dt * 9); }
       fast = Math.max(fast, Math.hypot(...c.v) + .12 * Math.hypot(...c.w)); const wl = Math.hypot(...c.w); if (wl > 28) for (let n = 0; n < 3; n++) c.w[n] *= 28 / wl; }
     if (loose && fast < .4) { P.still += dt; if (P.still > .6) { P.asleep = true; for (const c of P.parts) c.asleep = true; } } else P.still = 0; }
 }
