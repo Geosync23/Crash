@@ -88,9 +88,10 @@ ${[o.five, o.six].map(q => q?.tray ? tray(q.id, q.tray) : '').join('')}${o.place
   // ---- states
   replay(on) { this.taped = on; this.root.classList.toggle('replaying', on); this.root.querySelector('.ui-bar .red').disabled = on; if (on) { this.after(false); this.skip(false); } this.show(); }
   /* See total loss, beside Start over and Watch replay: two buttons with one name, of which one is there at a time. While a rescue runs it brings the claim forward, afterwards it opens it again */
-  skip(on) { const b = this.$('skip'); if (b.hidden === !!on) b.hidden = !on; }
+  skip(on) { const b = this.$('skip'), see = !!on || !this.$('after').hidden && !this.formed; this.early = on; if (b.hidden === see) b.hidden = !see; }
   planning(on) { this.root.classList.toggle('planning', on); if (on && this.touching) this.touch(false); }
-  after(on, form) { const a = this.$('after'), f = this.$('form'); if (a.hidden === on) a.hidden = !on; if (form !== undefined && f.hidden === !!form) f.hidden = !form; }
+  /* whenever Start over is there, so is See total loss, in one form or the other */
+  after(on, form) { const a = this.$('after'), f = this.$('form'); if (a.hidden === !!on) a.hidden = !on; if (form !== undefined) { this.formed = !!form; if (f.hidden === !!form) f.hidden = !form; } this.skip(this.early); }
   /* the eye at the right edge: everything (0), without the buttons below (1), nothing but the picture (2), and round again. It says for a moment what it has done */
   bare(n = ((this.root.ownerDocument.body.dataset.bare | 0) + 1) % 3, quiet) { n = n === true ? 2 : +n; const c = document.body.classList; document.body.dataset.bare = n; c.toggle('low', n === 1); c.toggle('bare', n === 2); for (const q of BARS) { const b = q.$('bare'); b.setAttribute('aria-label', ['Hide the buttons', 'Hide everything', 'Show everything'][n]); b.querySelector('svg').innerHTML = EYE[n]; if (quiet) continue; b.querySelector('i').textContent = ['Everything back', 'Buttons hidden', 'Everything hidden'][n]; b.classList.remove('say'); void b.offsetWidth; b.classList.add('say'); } }
   time(v, last) { const no = v === '0'; for (const b of this.root.querySelectorAll('[data-ts]')) b.setAttribute('aria-pressed', b.dataset.ts === (no ? last || 'auto' : v)); this.$('play').textContent = no ? 'Play' : 'Pause'; const b = this.$('pause'), a = no ? 'Play' : 'Pause'; if (b.ariaLabel !== a) { b.setAttribute('aria-label', a); b.innerHTML = icon(no ? 'play' : 'pause'); } b.setAttribute('aria-pressed', no); }
