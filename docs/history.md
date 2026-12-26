@@ -34,6 +34,7 @@ What each version brought. The first commit in this repository's present history
 | 0.36 | The claim is a small presentation: seven pages with black box, graphs and findings from the crash that has just happened. People stay awake and inside the hull. Two fingers move the director's picture until the next cut; the free camera follows the cockpit section or the largest piece left. |
 | 0.37 | New people: drawn like the figures on a safety card instead of modelled after life. Clear faces with expressions, solid hair, necks and better proportions, in aircraft, trains, the ship and every rescue. Passengers across the room on the ship have faces too. |
 | 0.38 | The new people in the last two modes: drivers, passengers and riders on the highway, and two civilians in every car of the cars mode, where the crash test dummies used to sit. The ship gets a giant blade: choose the place, and it cuts right through her. |
+| 0.39 | Ship: the iceberg is a failure like the others, the first of them. She sails in open water; its sheet opens on demand, with the real ice lying ahead of her while it is made to measure. A ship already in trouble no longer sails through it. |
 
 What is being worked on elsewhere is in [roadmap.md](roadmap.md).
 

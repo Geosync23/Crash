@@ -18,7 +18,7 @@ export class Looks {
   reset() { this.s = null; this.m = null; this.over = false; this.hc = {}; this.so = { nx: 0, ny: 0, nz: 0 }; }
   tears() { const M = this.x.M, L = []; M.parts.forEach((P, i) => { for (const q of P.F.opens) { if (!q.hole || !(q.area > .02) || q.cut || (q.a >= 0 && q.b >= 0)) continue; const a = q.a >= 0 ? q.a : q.b, sp = M.J.spaces[a]; if (P.F.comps[a].off || (M.parts.length > 1 && (q.at[0] > M.cutX) !== (i === 1))) continue; if (M.broke >= 0 && abs(q.at[0] - M.cutX) < .05) continue; L.push({ at: q.at, A: q.area, sp: sp.id }); } }); return L; }
   // the side that is being torn: where the holes are, before that where the ice is
-  side() { const { M, I } = this.x; let a = 0; for (const t of this.tears()) a += t.A * sign(t.at[2]); if (abs(a) > .05) return sign(a); if (I && I.bodies[0]) { const z = this.c.local(I.bodies[0].p)[2]; if (abs(z) > 4) return sign(z); } return M.swing || 1; }
+  side() { const { M, I } = this.x; let a = 0; for (const t of this.tears()) a += t.A * sign(t.at[2]); if (abs(a) > .05) return sign(a); if (I && I.bodies[0] && !I.out) { const z = this.c.local(I.bodies[0].p)[2]; if (abs(z) > 4) return sign(z); } return M.swing || 1; }
   // bows on: the ice lies ahead, not beside her
   headOn() { const p = this.c.local(this.x.M.hitP); return this.x.G.deg <= 30 && p[0] > 19; }
   // nothing to fear at this ship point: sound steel around it, no ice, no water

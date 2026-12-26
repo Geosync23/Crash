@@ -18,7 +18,7 @@ Then go to http://localhost:8000. Add `?app=cars`, `jet`, `a320`, `dolphin`, `sh
 |---|---|
 | Cars | Place vehicles, set speeds, press Start. In the test hall or Downtown |
 | Jet, A320, Dolphin | Press Fail and choose what goes wrong, damage the aircraft by hand, or fly it yourself. Five places, takeoffs, landings, collisions, rescue crews |
-| Ship | Choose speed, angle, waves and iceberg, or one of twenty other mishaps |
+| Ship | Set out in open water, then send for an iceberg made to measure, or one of twenty other mishaps |
 
 ## Documentation
 

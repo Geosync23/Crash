@@ -1,12 +1,13 @@
 # Ship
 
-M/V *Total Loss*, port of registry "Port of Claims", is a 68 m expedition ship. Choose speed, angle, waves and an iceberg, or wreck her in one of twenty other ways. She floods room by room, lists, may break in two, and sinks.
+M/V *Total Loss*, port of registry "Port of Claims", is a 68 m expedition ship. She sails in open water; nothing happens until you say so. Send for an iceberg made to your wishes, or wreck her in one of twenty other ways. She floods room by room, lists, may break in two, and sinks.
 
 Code: `src/ship/`. The simulation files (`ship.js`, `ship-sim.js`, `flood.js`, `ways.js`, `waves.js`, `patch.js`) do no drawing. `ship-sim.js` can be run without a browser.
 
 ## What the player gets
 
-- **Set-up**: speed 3 to 24 knots, angle 0 to 90 degrees (0 is bows on, 90 a graze), waves from flat to absurd, three kinds of iceberg (Pinnacle, Slab, Dome) with dials for size (about 16 to 250 m), distance, how much stands above the water, jaggedness and hardness, watertight doors and pumps on or off. She steers for the ice and meets it at any setting.
+- **Set-up**: speed 3 to 24 knots, waves from flat to absurd, watertight doors and pumps on or off.
+- **Iceberg**, the first of the failures: time stands still, a sheet opens, and the ice lies where it will be, ahead of her. Angle 0 to 90 degrees (0 is bows on, 90 a graze), three shapes (Pinnacle, Slab, Dome), size (about 16 to 250 m), distance, how much stands above the water, jaggedness and hardness. *Send it* lets both go on, *Cancel* takes it away. Once a voyage, while she is whole and under way. She steers for the ice and meets it at any setting.
 - **Run**: a side view of the hull filling up, dials for trim, list and water aboard, a claim that climbs. Auto speed slows down for impacts and fast-forwards while nothing much happens; by hand from 1/400 to 60x.
 - **Cameras**: Director, Free, Flooding, Cutaway, Saloons, Cabins, Machinery, Bridge, Odd angles, Underwater, Drone, and Rescue once the service is out. Tapping the active one shows its next view.
 - **Replay** of the whole sinking, frame by frame if wanted.
@@ -146,3 +147,5 @@ Add the names of its views to `VIEWS` in `cams.js`, its id to `CAMS` in `main.js
 - People who go down inside the ship are out of the rescuers' reach.
 
 **The giant blade** (`blade.js`): `fail('blade')` only starts the aiming (`aiming()` in `main.js`: slider, tap on the ship, time at a tenth); `dropIt()` fires it. As the slanted edge passes a corner of the plating, `Shell.divide()` splits it into a sheet for each side of the line, and frames that still span the line are severed. `M.win` tells `sort()` which two pieces are the ship from then on, those next to the first cut; `snap()` does the rest as for any broken back. Pieces cut off later are flotsam.
+
+**The iceberg** is made behind the loading screen and waits out of the world (`Ice.park()`: `live` is false, nothing meets or draws it, snapshots mark it). `floe()` in `main.js` opens the sheet, `lay()` puts the ice on her course with `aim()`, `shift()` and `unshift()` carry it with its loose ice, `send()` makes it real (`M.bound`, `G.aimX`, `G.sent`). The bergs on the horizon follow the ship (`Ice.follow()`), so she never gets there. In tests: `__ship.ice()`.

@@ -5,6 +5,7 @@
 //     mode   jet | a320 | dolphin | ship | cars | road
 //     step   shot                 save <name>0.png, <name>1.png, ...
 //            run 3                let three simulated-screen seconds pass without drawing (time scale applies)
+//            (ship: start with "__ship.go();__ship.setTs('1');__ship.ice()", or nothing will be hit)
 //            hit 60               go on until something has crashed, for at most 60 screen seconds
 //            profile 1            how long the next screen second takes without drawing, and which functions take it
 //            seq 6 .5             a picture every half second for six seconds, named <name>-00.png, <name>-01.png, ...
