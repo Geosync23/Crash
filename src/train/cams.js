@@ -25,7 +25,9 @@ export class Cams {
   constructor(o) { Object.assign(this, o); this.pan = new Pan(); this.gap = new Gap(); /* another car, or a car that has come apart: the aim glides over */ this.focus = new V3(); this.look = new V3(); this.p = new V3(); this.t = new V3(); this.x = new V3(); this.y = new V3(); this.z = new V3(); this.f = new V3(); this.last = new V3(); this.seat = { yaw: 0, pitch: 0 }; this.q = new THREE.Quaternion(); this.m = new THREE.Matrix4(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.q2 = new THREE.Quaternion(); this.shot = ''; this.o = {}; this.n = 0; this.at = 0; this.stand = null; this.jolt = new V3();
     /* the shared crew (src/cams) beside the cameras in here: three of the directors, all styles, chase, overhead, placed cameras */
     const G = this.G; this.host = new TrainHost(this, { ask: t => { const a = !!G.ask; if (t) G.ask = false; return a; } }); this.crew = new Studio(this.host); this.places = this.crew.places = new Places('train'); this.slow = 0; this.tag = '';
-    this.grip = new Grip(this.ctl.domElement, { on: () => !this.free_ && !this.bolted && G.cam !== 'place' && G.active, key: () => G.cam + (G.view[G.cam] || 0), K: () => 1.6 }); }
+    this.grip = new Grip(this.ctl.domElement, { on: () => !this.free_ && !(this.bolted && ['cab', 'inside', 'window', 'bogie'].includes(G.cam)) && G.cam !== 'place' && G.active, key: () => G.cam + (G.view[G.cam] || 0), K: () => 1.6 }); }
+  /* a drag belongs to the hand on the director's picture */
+  get gripped() { return this.grip.x.on(); }
   get free_() { const { G } = this; return G.cam === 'orbit' || G.cam === 'place' && this.places.setting; }
   get crewed_() { const { G } = this; return !this.free_ && (['place', 'chase', 'over'].includes(G.cam) || STYLED.has(G.cam) || G.cam === 'auto' && (G.view.auto || 0) > 2); }
   setHere() { return setHere(this.camera, this.places, this.host, this.host.star(), this.x); }
@@ -80,7 +82,7 @@ export class Cams {
   clock() { return this.tape().on ? this.tape().t : this.train().time; }
   run(rt) {
     const g = this.grip, H = this.host, f = this.focus; g.before(this.camera); this.slow = 0; this.tag = ''; this.film(rt); const mine = this.shot === 'crew', i = mine ? this.crew.subject : -1;
-    g.after(this.camera, rt, { id: i, at: i => { if (i < 0) return [f.x, f.y, f.z]; const q = H.at(i); return q && [q.x, q.y, q.z]; }, inside: this.bolted || mine && !!this.crew.out.q, frame: i => { const F = H.frameOf(max(0, i)); return F && new THREE.Quaternion().setFromRotationMatrix(this.m.makeBasis(new V3(...F.x), new V3(...F.y), new V3(...F.z))).toArray(); }, ground: (x, z) => H.ground(x, z), solid: p => this.hid(p[0], p[1], p[2], .4) });
+    g.after(this.camera, rt, { id: i, cut: mine && this.crew.out.cut, hull: p => H.inside(p, .5), at: i => { if (i < 0) return [f.x, f.y, f.z]; const q = H.at(i); return q && [q.x, q.y, q.z]; }, inside: this.bolted || mine && !!this.crew.out.q, frame: i => { const F = H.frameOf(max(0, i)); return F && new THREE.Quaternion().setFromRotationMatrix(this.m.makeBasis(new V3(...F.x), new V3(...F.y), new V3(...F.z))).toArray(); }, ground: (x, z) => H.ground(x, z), solid: p => this.hid(p[0], p[1], p[2], .4) });
   }
   /* one picture by the crew. In a tunnel there is only the tunnel: that stays with the cameras in here */
   crewShot(rt) {
