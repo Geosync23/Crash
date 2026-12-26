@@ -43,7 +43,10 @@ Everybody in aircraft, trains and the ship, and every rescuer, is the same figur
 clothes, `figure(look, sizes, level)` makes the ten jointed parts. Uniforms are in `people.js` (`DRESS`) and `rescue-models.js` (`clothes`). The parts are only clothing over the
 bodies of the physics: sizes, joints and masses are in `people.js` and do not depend on the looks. The highway has figures of its own.
 
-- **Four levels**, about 3,200, 1,700, 820 and 260 triangles, made as such and not melted down. They hang on the shapes as `lod`. On a phone `lean.js` and `herd.js` take them and
+- **Drawn, not lifelike**: the figure on an airline safety card is the model. A smooth head whose outline carries the character, dark eyes without whites, bold brows, a small mouth, hair and
+  beards as solid pieces with an edge. Faces are shapes laid on the head (`oval`, `stroke` in `head()`); `MOODS` has the seven expressions, all of them concerned. With this few triangles an
+  attempt at realism looks wrong at once. `docs/tools/faces.mjs` draws a line-up to judge changes by.
+- **Four levels**, about 3,600, 1,600, 750 and 280 triangles, made as such and not melted down. They hang on the shapes as `lod`. On a phone `lean.js` and `herd.js` take them and
   draw at most the nearest six people in full; in trains `src/people/crowd.js` lists the level for each person in one mesh per car.
 - **Heads turn** now and then while somebody sits or stands belted in or holding on (`src/people/idle.js`): only in the picture, a function of time alone, so a replay shows the same.
 - Replay files compare what is aboard without its clothes (`bare` in `tape-file.js`), so people may change them. Trains compare the number of things aboard: never leave one out.
