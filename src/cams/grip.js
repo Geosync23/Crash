@@ -38,7 +38,7 @@ export class Grip {
   /* how far the first two fingers are apart */
   apart() { const [a, b] = this.f.values(); return b ? hypot(a[0] - b[0], a[1] - b[1]) : 0; }
   zoom(k) { this.want.z = clamp(this.want.z + log(k), -1.5, 3.2); }
-  slide(dx, dy) { const p = this.want.p, k = 1 / innerHeight; p.add(this.v.set(-dx * k, dy * k, 0).multiplyScalar(this.in ? 1 : exp(this.now.z) * this.near)); if (this.in) for (const a of ['x', 'y', 'z']) p[a] = clamp(p[a], -this.lean, this.lean); else p.clampLength(0, 4 * max(1, exp(this.now.z))); }
+  slide(dx, dy) { const p = this.want.p, k = 1 / innerHeight; p.add(this.v.set(-dx * k, dy * k, 0).multiplyScalar(this.in ? 1 : exp(this.now.z))); if (this.in) for (const a of ['x', 'y', 'z']) p[a] = clamp(p[a], -this.lean, this.lean); else p.clampLength(0, 4 * max(1, exp(this.now.z))); }
   get busy() { return this.f.size > 0 && this.moved || this.t - this.off < REST; }
   get used() { const { want: w, now: n } = this; return abs(w.yaw) + abs(w.pit) + abs(w.z) + abs(n.yaw) + abs(n.pit) + abs(n.z) + w.p.length() + n.p.length() > 1e-4; }
   reset() { for (const o of [this.want, this.now]) { o.yaw = o.pit = o.z = 0; o.p.set(0, 0, 0); } this.rel.identity(); this.held = null; this.near = this.pk = 1; }
@@ -59,7 +59,7 @@ export class Grip {
     const o = this.o.copy(c.position).sub(S), flat = hypot(o.x, o.z), el = Math.atan2(o.y, flat), aim = clamp(el + n.pit, min(-.5, el), max(1.5, el)); w.pit = clamp(w.pit, -.6 - el, 1.55 - el); this.q.setFromAxisAngle(UP, n.yaw); this.a.set(flat > .05 ? o.z : 1, 0, flat > .05 ? -o.x : 0).normalize().applyQuaternion(this.q); this.r.setFromAxisAngle(this.a, -(aim - el)); this.q.premultiply(this.r); o.applyQuaternion(this.q); c.quaternion.premultiply(this.q);
     const far = o.length(), Z = clamp(far * exp(n.z), 2.2 * this.x.K(), max(far, 900)); o.multiplyScalar(Z / far); /* a wall or a hill between: nearer, gently */ let free = 1; if (x.solid) for (free of [1, .8, .62, .46, .32]) if (!x.solid([S.x + o.x * free, S.y + o.y * free, S.z + o.z * free])) break; this.near += (free - this.near) * (1 - exp(-rt * (free < this.near ? 14 : 2))); o.multiplyScalar(this.near);
     c.position.copy(S).add(o); const g = x.ground(c.position.x, c.position.z) + .5 * min(1.5, this.x.K()); if (c.position.y < g) { this.a.copy(S).sub(c.position).normalize(); c.position.y = g; this.d.copy(S).sub(c.position).normalize(); c.quaternion.premultiply(this.r.setFromUnitVectors(this.a, this.d)); }
-    this.turned(c); if (n.p.lengthSq() > 1e-9) this.move(c, rt, x, this.D * T); this.cost = performance.now() - t0;
+    this.turned(c); if (n.p.lengthSq() > 1e-9) this.move(c, rt, x, this.D * T * this.near); this.cost = performance.now() - t0;
   }
   /* while a finger turns the picture, what has been moved stays where it is in space, so that it turns round the middle of the picture; else it rides along with the lens */
   turned(c) {
