@@ -28,6 +28,7 @@ npm install --no-save three@0.180.0 @fontsource-variable/archivo@5.3.1
 | `docs/tools/lead.mjs`, `lead-page.js` | which piece the free camera follows after every failure, how often it changes and how evenly; the second runs in the page, with replays and files |
 | `docs/tools/walkers.js` | page helper for `shot.mjs`: does anybody walk through closed skin after a crash |
 | `docs/tools/evac.mjs` | empty an undamaged aircraft without graphics: how long, how close, who is stuck |
+| `docs/tools/limp.mjs` | fly an aircraft with everybody aboard through its failures: who is out cold, dazed, hurt or loose and why, and how many hands and feet stick out of the hull |
 | `docs/tools/charge.mjs` | the same with everything loose aboard: sets off cargo charges or a failure, counts what came out through closed metal, watches energy and times |
 | `docs/tools/pileup.mjs` | play highway failures over many seeds without graphics: how bad, how soon, how many come to nothing |
 | `docs/tools/road-cost.mjs` | what the highway costs in the real page on an imitated phone: script by parts, draw calls, triangles, uploads |
