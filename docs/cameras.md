@@ -110,7 +110,10 @@ node docs/tools/pacing.mjs          # what the even clock does for a screen that
 - Long lens and Passer-by are hidden in up to a quarter of the time when trucks queue in front of them.
 - Blame needs about a second to glide to the next one, during which its subject is outside the picture.
 - An aircraft that breaks up does not fall where it was going to: Impact corrects its aim all the way down and is a little off for up to a tenth of the time.
-- While a cutaway of the ship is shown, turning by hand is off: the sea is opened for one direction only.
+- The rooms on board (Cabin, Cockpit, Cab, Saloons ...) and placed cameras have no two-finger move; there the first finger turns the head and a second one is ignored.
+- When something passes between or in front, or the camera is pressed against a wall, two fingers can only move it as far as there is room; close to a hull that is not much.
+- The point followed after an aircraft has broken up far apart crosses the gap in about a second: a fast pan.
+- While a cutaway of the ship is shown, turning and moving by hand is off: the sea is opened for one direction only.
 - In Downtown a tree can stand in front of a tripod; only houses, posts and the elevated line are looked at.
 - In a tunnel the trains' own cameras take over from the crew: there is only the bore to stand in.
 - Trackside cabinets of the railway are thin and a sampled sight line steps over them. Where the world offers `solids.cut` the cameras use it; without it they keep 2.2 m above the ground.
